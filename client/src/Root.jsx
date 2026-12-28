@@ -1,18 +1,20 @@
 import { lazy, Suspense } from "react";
+import { goToTracker, onLeetHost } from "./tracker/host";
 
-// leet.jesal.zip serves the same build as jesal.zip; pick the page by hostname so the
-// subdomain doesn't depend on host-level rewrites.
-const isLeet = typeof window !== "undefined" && window.location.hostname.startsWith("leet.");
+// leet.jesal.zip points to jesal.zip/tracker (see tracker/host.js for the one exception)
+const isLeet = typeof window !== "undefined" && onLeetHost();
+const leaving = isLeet && goToTracker();
 const Page = isLeet
-  ? lazy(() => import("./leetcode/LeetcodeApp.jsx"))
+  ? lazy(() => import("./tracker/TrackerApp.jsx"))
   : lazy(() => import("./App.jsx"));
 
-if (isLeet) document.title = "leetcode · jesal.zip";
+if (isLeet) document.title = "tracker · jesal.zip";
 
-const Root = () => (
-  <Suspense fallback={null}>
-    <Page />
-  </Suspense>
-);
+const Root = () =>
+  leaving ? null : (
+    <Suspense fallback={null}>
+      <Page />
+    </Suspense>
+  );
 
 export default Root;

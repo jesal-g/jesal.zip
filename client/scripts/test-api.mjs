@@ -27,7 +27,14 @@ const githubCommits = [
   { sha: "c1", commit: { message: "Initialize NeetCode solutions repository", author: { date: "2026-10-01T19:11:32Z" } } },
 ];
 let githubCalls = 0;
+let runner = null; // what the fake Compiler Explorer answers
+let runnerSaw = null;
 globalThis.fetch = async (url, opts) => {
+  if (String(url).startsWith("https://godbolt.org/")) {
+    runnerSaw = { url: String(url), body: JSON.parse(opts.body) };
+    if (runner === "down") throw new TypeError("fetch failed");
+    return { ok: true, json: async () => runner };
+  }
   if (String(url).startsWith("https://api.github.com/")) {
     githubCalls++;
     const since = new URL(url).searchParams.get("since");
@@ -54,6 +61,7 @@ const session = (await import(`${API}/session.js`)).default;
 const inbox = (await import(`${API}/inbox.js`)).default;
 const settings = (await import(`${API}/settings.js`)).default;
 const patterns = (await import(`${API}/patterns.js`)).default;
+const run = (await import(`${API}/run.js`)).default;
 function call(handler, { method = "GET", body, query, cookie, ip = "1.1.1.1" } = {}) {
   return new Promise((resolve) => {
     const res = { headers: {}, statusCode: 200, setHeader(k, v) { this.headers[k] = v; },
@@ -121,4 +129,23 @@ r = await call(patterns, { method: "PUT", body: { id: "Bad Id", pattern: "Greedy
 r = await call(patterns, { cookie }); assert(r.data.custom["jump-game"]?.pattern === "My Greedy", "custom pattern remembered");
 r = await call(patterns, { method: "DELETE", query: { id: "jump-game" }, cookie }); r = await call(patterns, { cookie }); assert(!r.data.custom["jump-game"], "undo a custom pattern");
 r = await call(patterns); assert(r.status === 401, "patterns need sign-in");
+// Drills: same database and login as the LeetCode problems
+const drill = { id: "cpp-log-line", site: "drill", note: "", attempts: [{ date: "2026-12-28", result: "ok" }], stage: 1, next: "2026-12-31", mastered: false, added: "2026-12-28" };
+r = await call(problems, { method: "PUT", body: { records: [drill] } }); assert(r.status === 401, "a drill result can't be saved without sign-in");
+r = await call(problems, { method: "PUT", body: { records: [drill] }, cookie }); assert(r.status === 200, "save a drill result");
+r = await call(problems, { cookie }); assert(r.data.problems["cpp-log-line"]?.site === "drill" && r.data.problems["duplicate-integer"], "drills sit next to the LeetCode problems");
+r = await call(problems, { method: "PUT", body: { records: [{ ...drill, site: "elsewhere" }] }, cookie }); assert(r.status === 400, "unknown site rejected");
+r = await call(patterns, { method: "PUT", body: { id: "cpp-log-line", site: "drill", pattern: "Greedy" }, cookie }); assert(r.status === 400, "drills stay out of the LeetCode patterns");
+const code = { lang: "cpp", source: "int main() {}" };
+r = await call(run, { method: "POST", body: code }); assert(r.status === 401 && !runnerSaw, "running code needs sign-in");
+r = await call(run, { cookie }); assert(r.status === 405, "run is POST only");
+r = await call(run, { method: "POST", body: { ...code, lang: "bash" }, cookie }); assert(r.status === 400 && !runnerSaw, "only C++ and Python run");
+r = await call(run, { method: "POST", body: { ...code, source: "x".repeat(65 * 1024) }, cookie }); assert(r.status === 413 && !runnerSaw, "code size is limited");
+runner = { code: 0, didExecute: true, timedOut: false, stdout: [{ text: "PASS  a" }, { text: "PASS  b" }], stderr: [], buildResult: { code: 0 } };
+r = await call(run, { method: "POST", body: code, cookie }); assert(r.data.compiled && r.data.stdout === "PASS  a\nPASS  b" && r.data.code === 0, "run returns the program's output");
+assert(/-std=c\+\+17 .*-fsanitize=address,undefined -pthread/.test(runnerSaw.body.options.userArguments) && runnerSaw.body.allowStoreCodeDebug === false, "C++17, warnings as errors, sanitizers, threads");
+runner = { code: -1, didExecute: false, timedOut: false, stdout: [], stderr: [{ text: "Build failed" }], buildResult: { code: 1, stdout: [], stderr: [{ text: "\u001b[01m\u001b[Kyour_code.cpp:3:5:\u001b[m\u001b[K error: no" }] } };
+r = await call(run, { method: "POST", body: code, cookie }); assert(!r.data.compiled && r.data.compileOutput === "your_code.cpp:3:5: error: no", "compile errors come back without color codes");
+runner = "down";
+r = await call(run, { method: "POST", body: code, cookie }); assert(r.status === 502 && /code runner/.test(r.data.error), "a runner outage gives a clear message");
 console.log("all API checks passed");

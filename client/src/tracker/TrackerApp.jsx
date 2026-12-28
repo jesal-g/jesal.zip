@@ -18,6 +18,9 @@ import { clearLegacy, loadLegacy, newerRecords, parseBackup, toBackup } from "./
 import { describe, useCatalog } from "./catalog";
 import ProblemSearch from "./ProblemSearch";
 import PatternWindow from "./PatternWindow";
+import DrillsWindow from "./DrillsWindow";
+import LoginForm from "./LoginForm";
+import { goToTracker } from "./host";
 
 const ReactiveBackground = lazy(() => import("../components/ReactiveBackground"));
 
@@ -43,11 +46,11 @@ function useToday() {
   return today;
 }
 
+// Drills open here; LeetCode problems open on their own site in a new tab
 const ProblemLink = ({ p }) => (
   <a
     href={p.url}
-    target="_blank"
-    rel="noopener noreferrer"
+    {...(p.site === "drill" ? {} : { target: "_blank", rel: "noopener noreferrer" })}
     className="font-bold text-blue-500 hover:underline break-words"
   >
     {p.title}
@@ -58,7 +61,7 @@ const Pill = ({ children, className = "bg-gray-100 text-gray-700" }) => (
   <span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${className}`}>{children}</span>
 );
 
-const LeetcodeApp = () => {
+const TrackerApp = () => {
   const { catalog, failed: catalogFailed } = useCatalog();
   const today = useToday();
   // auth: "checking" | "unconfigured" | "out" | "in"
@@ -66,9 +69,6 @@ const LeetcodeApp = () => {
   const [problems, setProblems] = useState({});
   const [loadError, setLoadError] = useState("");
   const [legacy, setLegacy] = useState(loadLegacy);
-  const [code, setCode] = useState("");
-  const [loginError, setLoginError] = useState("");
-  const [loggingIn, setLoggingIn] = useState(false);
   const [picked, setPicked] = useState(null); // problem chosen in the log form
   const [note, setNote] = useState("");
   const [toast, setToast] = useState("");
@@ -129,21 +129,6 @@ const LeetcodeApp = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const submitLogin = async (e) => {
-    e.preventDefault();
-    if (loggingIn) return;
-    setLoggingIn(true);
-    setLoginError("");
-    try {
-      await api.login(code.trim());
-      setCode("");
-      await loadProblems();
-    } catch (err) {
-      setLoginError(err.message);
-    }
-    setLoggingIn(false);
-  };
-
   const signOut = async () => {
     await api.logout().catch(() => {});
     setProblems({});
@@ -172,6 +157,11 @@ const LeetcodeApp = () => {
   const all = useMemo(() => {
     return Object.values(problems).map((p) => ({ ...p, ...describe(catalog, p) }));
   }, [problems, catalog]);
+
+  const leetcodeOnly = useMemo(
+    () => Object.fromEntries(Object.entries(problems).filter(([, p]) => p.site !== "drill")),
+    [problems]
+  );
 
   const active = all.filter((p) => !p.mastered && p.next);
   const byNext = (a, b) => a.next.localeCompare(b.next) || a.title.localeCompare(b.title);
@@ -323,7 +313,7 @@ const LeetcodeApp = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `neetcode-backup-${today}.json`;
+    a.download = `tracker-backup-${today}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -350,6 +340,7 @@ const LeetcodeApp = () => {
     if (await saveAll(legacyNew, `Uploaded ${legacyNew.length} problems from this browser`)) {
       clearLegacy();
       setLegacy({});
+      goToTracker(); // on leet.jesal.zip, nothing keeps us here any more
     }
   };
 
@@ -367,15 +358,15 @@ const LeetcodeApp = () => {
       </div>
 
       <main className="mx-auto max-w-3xl px-4 py-8 grid gap-6">
-        <Window width="w-full" height="h-auto" title="📝 leetcode/README.md">
+        <Window width="w-full" height="h-auto" title="📝 tracker/README.md">
           <div className="grid gap-3">
             <a href="https://jesal.zip" className="text-sm text-blue-500 hover:underline">← jesal.zip</a>
             <h1 className="font-title text-3xl sm:text-4xl leading-tight bg-gradient-to-r from-teal-500 via-green-500 to-teal-500 bg-clip-text text-transparent">
-              NEETCODE REVIEW QUEUE
+              PRACTICE TRACKER
             </h1>
             <p className="text-gray-700">
-              Log a NeetCode problem and how it went. Anything you fail comes back tomorrow, then at
-              3, 7, 14, 30 and 60 days as you solve it cleanly. Five clean solves in a row and it&apos;s mastered.
+              LeetCode problems and coding drills, on one schedule. Anything you fail comes back tomorrow, then at
+              3, 7, 14, 30 and 60 days as you solve it cleanly. Clean at every step and it&apos;s mastered.
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
@@ -468,29 +459,7 @@ const LeetcodeApp = () => {
 
         {auth === "out" && (
           <Window width="w-full" height="h-auto" title="🔐 login.sh">
-            <form onSubmit={submitLogin} className="grid gap-3 max-w-sm">
-              <label className="grid gap-1 text-sm text-gray-500">
-                Google Authenticator code
-                <input
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  placeholder="123456"
-                  autoFocus
-                  className="w-full text-2xl tracking-[0.3em] text-gray-900 border border-gray-300 rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </label>
-              {loginError && <p className="text-sm text-red-600">{loginError}</p>}
-              <button
-                type="submit"
-                disabled={code.length !== 6 || loggingIn}
-                className="justify-self-start bg-gray-800 hover:bg-gray-700 text-white px-4 py-1.5 rounded disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                {loggingIn ? "Checking…" : "Sign in"}
-              </button>
-              <p className="text-xs text-gray-500">This device stays signed in for 60 days.</p>
-            </form>
+            <LoginForm onSignedIn={loadProblems} />
           </Window>
         )}
 
@@ -519,7 +488,7 @@ const LeetcodeApp = () => {
           ) : due.length === 0 ? (
             <p className="text-gray-500">
               {all.length
-                ? "No reviews due today. Do a new problem and log it below."
+                ? "No reviews due today. Do a new drill, or a new problem and log it below."
                 : "Nothing here yet. Log your first attempt below, especially a failed one. Those are what this queue is for."}
             </p>
           ) : (
@@ -547,7 +516,11 @@ const LeetcodeApp = () => {
                       </details>
                     )}
                     <div className="flex flex-wrap gap-2">
-                      {RESULT_BUTTONS.map((b) => (
+                      {p.site === "drill" ? (
+                        <a href={p.url} className="bg-gray-800 hover:bg-gray-700 text-white text-sm px-3 py-1 rounded">
+                          Open drill
+                        </a>
+                      ) : RESULT_BUTTONS.map((b) => (
                         <button
                           key={b.result}
                           onClick={() => record(p, b.result)}
@@ -563,6 +536,8 @@ const LeetcodeApp = () => {
             </ul>
           )}
         </Window>
+
+        <DrillsWindow problems={problems} today={today} paused={onBreak} />
 
         <div id="log-attempt">
         <Window width="w-full" height="h-auto" title="➕ log_attempt.sh">
@@ -617,7 +592,7 @@ const LeetcodeApp = () => {
 
         <PatternWindow
           catalog={catalog}
-          problems={problems}
+          problems={leetcodeOnly}
           custom={customPatterns}
           today={today}
           onLog={logFromPatterns}
@@ -630,7 +605,7 @@ const LeetcodeApp = () => {
             <p className="text-gray-500">
               {upcoming.length
                 ? `Nothing in the next 30 days. ${upcoming.length} scheduled later.`
-                : "Nothing scheduled yet. Every problem you log gets a review date here."}
+                : "Nothing scheduled yet. Everything you do gets a review date here."}
             </p>
           ) : (
             <div className="grid divide-y divide-gray-200">
@@ -639,7 +614,7 @@ const LeetcodeApp = () => {
                   <div>
                     <div className="font-bold text-sm">{niceDate(d.date)}</div>
                     <div className="text-xs text-gray-500">
-                      {relative(d.date, today)} · {d.items.length} problem{d.items.length > 1 ? "s" : ""}
+                      {relative(d.date, today)} · {d.items.length} review{d.items.length > 1 ? "s" : ""}
                     </div>
                   </div>
                   <ul className="grid gap-1 min-w-0">
@@ -647,6 +622,7 @@ const LeetcodeApp = () => {
                       <li key={p.id} className="flex flex-wrap items-baseline gap-2 text-sm">
                         <ProblemLink p={p} />
                         {p.diff && <Pill className={DIFF_CLASS[p.diff]}>{DIFF[p.diff]}</Pill>}
+                        {p.site === "drill" && <Pill>{p.pattern}</Pill>}
                         <span className="text-xs text-gray-500">level {p.stage}/5</span>
                       </li>
                     ))}
@@ -660,13 +636,13 @@ const LeetcodeApp = () => {
           )}
         </Window>
 
-        <Window width="w-full" height="h-auto" title={`📚 all_problems.csv (${all.length})`}>
+        <Window width="w-full" height="h-auto" title={`📚 all_items.csv (${all.length})`}>
           <div className="grid gap-3">
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search title or pattern"
-              aria-label="Search problems"
+              aria-label="Search problems and drills"
               className="text-sm border border-gray-300 rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <div className="overflow-x-auto">
@@ -684,7 +660,7 @@ const LeetcodeApp = () => {
                   {tableRows.length === 0 && (
                     <tr>
                       <td colSpan={5} className="py-3 text-gray-500">
-                        {all.length ? "No problems match." : "Logged problems show up here."}
+                        {all.length ? "Nothing matches." : "Problems and drills you've done show up here."}
                       </td>
                     </tr>
                   )}
@@ -737,7 +713,7 @@ const LeetcodeApp = () => {
         <Window width="w-full" height="h-auto" title="💾 backup.json">
           <div className="grid gap-3 text-sm">
             <p className="text-gray-700">
-              Your problems are saved in your database and sync to any device you sign in on. You can also
+              Your problems and drills are saved in your database and sync to any device you sign in on. You can also
               download a copy. Restoring a backup merges it in: for a problem in both, the more recent copy wins.
             </p>
             <div className="flex flex-wrap gap-2">
@@ -771,4 +747,4 @@ const LeetcodeApp = () => {
   );
 };
 
-export default LeetcodeApp;
+export default TrackerApp;

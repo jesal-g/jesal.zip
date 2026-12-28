@@ -30,3 +30,4 @@ export const setPattern = (id, site, pattern) => call("/api/patterns", { method:
 export const resetPattern = (id) => call(`/api/patterns?id=${encodeURIComponent(id)}`, { method: "DELETE" });
 export const getSettings = () => call("/api/settings");
 export const setBreak = (brk) => call("/api/settings", { method: "PUT", body: { break: brk } });
+export const runCode = (lang, source) => call("/api/run", { method: "POST", body: { lang, source } });

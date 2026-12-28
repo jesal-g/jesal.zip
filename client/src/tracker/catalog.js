@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { drillUrl, getDrill } from "./drills";
 
 // NeetCode problem list (slug, title, difficulty, pattern), loaded once from /public.
 // Problems are identified by their neetcode.io slug, e.g. "duplicate-integer".
@@ -12,8 +13,10 @@ export const titleFromSlug = (slug) =>
     .map((w, i) => (/^i+$|^iv$/.test(w) ? w.toUpperCase() : i && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1)))
     .join(" ");
 
-export const problemUrl = (p) =>
-  p.site === "leetcode" ? `https://leetcode.com/problems/${p.id}/` : `https://neetcode.io/problems/${p.id}`;
+export const problemUrl = (p) => {
+  if (p.site === "drill") return drillUrl(p.id);
+  return p.site === "leetcode" ? `https://leetcode.com/problems/${p.id}/` : `https://neetcode.io/problems/${p.id}`;
+};
 
 // A neetcode.io link or a bare slug typed or pasted by hand -> slug, or null.
 export function slugFromInput(text) {
@@ -57,6 +60,15 @@ export function useCatalog() {
 
 // Details for a stored record or inbox entry ({id, site}).
 export function describe(catalog, p) {
+  if (p.site === "drill") {
+    const d = getDrill(p.id);
+    return {
+      title: d?.title || titleFromSlug(p.id),
+      diff: null,
+      pattern: d ? `${d.langLabel} drill` : "Drill",
+      url: problemUrl(p),
+    };
+  }
   const m = p.site === "leetcode" ? null : catalog?.lookup(p.id);
   return {
     title: m?.title || titleFromSlug(p.id),

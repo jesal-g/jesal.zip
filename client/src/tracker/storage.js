@@ -22,7 +22,7 @@ export function clearLegacy() {
 
 export function toBackup(problems) {
   return JSON.stringify(
-    { app: "jesal.zip/leetcode", version: 1, exported: new Date().toISOString(), problems },
+    { app: "jesal.zip/tracker", version: 1, exported: new Date().toISOString(), problems },
     null,
     2
   );

@@ -30,7 +30,7 @@ export default async function handler(req, res) {
     if (req.method === "PUT") {
       const { id, site = "neetcode" } = req.body || {};
       const pattern = cleanPattern(req.body?.pattern);
-      if (!validId(id) || !SITES.has(site)) return res.status(400).json({ error: "Bad problem." });
+      if (!validId(id) || !SITES.has(site) || site === "drill") return res.status(400).json({ error: "Bad problem." });
       if (!pattern || pattern.length > 60) return res.status(400).json({ error: "Pattern name: 1 to 60 characters." });
       const entry = { id, site, pattern };
       await redis("HSET", KEY, id, JSON.stringify(entry));
