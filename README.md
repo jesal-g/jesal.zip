@@ -1,24 +1,40 @@
 # jesal.zip
 
-Personal site at [jesal.zip](https://jesal.zip), plus a LeetCode review queue at
-[jesal.zip/leetcode](https://jesal.zip/leetcode). React + Vite + Tailwind, deployed on Vercel.
+Personal site at [jesal.zip](https://jesal.zip), plus a practice tracker for LeetCode problems and
+coding drills at [jesal.zip/tracker](https://jesal.zip/tracker). React + Vite + Tailwind, deployed on Vercel.
 
 ## Pages
 
 | URL | Entry | What it is |
 | --- | --- | --- |
 | `jesal.zip` | `client/index.html` → `src/main.jsx` | Click the zip, it "unzips" into draggable windows (README, photo, resume) over a p5 noise background. |
-| `jesal.zip/leetcode` | `client/leetcode/index.html` → `src/leetcode/main.jsx` | Spaced-repetition tracker for NeetCode problems, saved to a database behind a Google Authenticator login. |
+| `jesal.zip/tracker` | `client/tracker/index.html` → `src/tracker/main.jsx` | Spaced-repetition tracker for NeetCode problems and coding drills, saved to a database behind a Google Authenticator login. |
+| `jesal.zip/tracker/drill?id=cpp-log-line` | `client/tracker/drill/index.html` → `src/tracker/drill/main.jsx` | One drill: question on the left, blank editor and tests on the right. |
 
-The page lives at `leetcode/index.html`, so `/leetcode` works on any static host.
-`leet.jesal.zip` serves the same build: `src/Root.jsx` checks the hostname and renders the
-tracker instead of the home page. The subdomain is a CNAME at Porkbun pointing to Vercel,
-plus an entry under the Vercel project's Domains settings.
+`/leetcode` redirects to `/tracker` (`client/vercel.json`).
+`leet.jesal.zip` serves the same build and sends you to `jesal.zip/tracker` (`src/tracker/host.js`).
+It only stays open if that browser still holds problems from before the database, because browser
+storage can't be read from another address. The subdomain is a CNAME at Porkbun pointing to Vercel,
+plus an entry under the Vercel project's Domains settings. Keep both.
 
-## LeetCode backend
+## Drills
 
-`client/api/` holds Vercel serverless functions (login, session, problems, inbox, settings, patterns) backed by Upstash
-Redis. Only one person can sign in: whoever has the authenticator secret.
+Each file in `client/drills/` is one drill: question, hints, answer and tests. **To add one, add one
+file.** [client/drills/README.md](client/drills/README.md) has the steps and the format.
+
+- **Editor:** Monaco (the editor in VS Code) with autocomplete left out on purpose (`src/tracker/drill/Editor.jsx`).
+- **Running code:** `POST /api/run` sends your code plus the tests to [Compiler Explorer](https://godbolt.org),
+  which is free and needs no key. It needs sign-in, so nobody else can run code through this site.
+  `api/_lib/runner.js` is the only file that knows about the service.
+- **Results:** saved with the LeetCode problems in the Redis hash `lc:problems`, with `site: "drill"`. Same
+  schedule, breaks and backups.
+- **Checks:** `npm run test:drills` runs every answer against its tests with your own `g++` and `python3`
+  (`-- --site` uses the site's runner). `npm run build` does it on the site's runner before each deploy.
+
+## Backend
+
+`client/api/` holds Vercel serverless functions (login, session, problems, inbox, settings, patterns, run) backed by Upstash
+Redis. The Redis keys start with `lc:` from when this tracked only LeetCode; renaming them would lose the data. Only one person can sign in: whoever has the authenticator secret.
 
 Setup, once:
 
@@ -27,7 +43,7 @@ Setup, once:
 2. Run `node client/scripts/totp-setup.mjs`. Add `TOTP_SECRET` and `SESSION_SECRET` under
    **Settings → Environment Variables** (Production), and add the setup key to Google
    Authenticator.
-3. Redeploy. Sign in at `/leetcode` with a code; the device stays signed in for 60 days.
+3. Redeploy. Sign in at `/tracker` with a code; the device stays signed in for 60 days.
 
 **NeetCode only:** problems are tracked by their neetcode.io slug (e.g. `duplicate-integer`),
 never by LeetCode number. NeetCode's GitHub sync commits each solve to the public
@@ -53,9 +69,11 @@ your authenticator. `npm run test:api` (in `client/`) tests the functions agains
 ```sh
 cd client
 npm install
-npm run dev      # http://localhost:5173 and http://localhost:5173/leetcode/ (no /api)
+npm run dev      # http://localhost:5173 and http://localhost:5173/tracker/ (no /api)
 npx vercel dev   # same, with the /api functions
 npm run lint
+npm run test:api
+npm run test:drills
 npm run build    # outputs client/dist
 ```
 

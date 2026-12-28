@@ -1,11 +1,11 @@
 // Shape check for one stored problem record, so the API only ever saves clean data.
 // Records are keyed by NeetCode slug: {id: "duplicate-integer", site: "neetcode", ...}.
 // Problems NeetCode doesn't have (from before the switch) keep their LeetCode slug with
-// site "leetcode".
+// site "leetcode". Coding drills use site "drill" and the drill's id ("cpp-log-line").
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RESULTS = new Set(["fail", "hint", "ok"]);
 export const SLUG = /^(?=.*[a-z])[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const SITES = new Set(["neetcode", "leetcode"]);
+export const SITES = new Set(["neetcode", "leetcode", "drill"]);
 
 export const validId = (id) => typeof id === "string" && id.length <= 120 && SLUG.test(id);
 

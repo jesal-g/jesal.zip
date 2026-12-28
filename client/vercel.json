@@ -1,3 +1,10 @@
 {
-  "cleanUrls": true
+  "cleanUrls": true,
+  "redirects": [
+    { "source": "/leetcode", "destination": "/tracker", "permanent": false },
+    { "source": "/leetcode/", "destination": "/tracker", "permanent": false }
+  ],
+  "functions": {
+    "api/run.js": { "maxDuration": 60 }
+  }
 }
