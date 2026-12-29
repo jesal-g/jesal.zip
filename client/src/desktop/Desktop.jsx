@@ -1,6 +1,8 @@
 import { lazy, Suspense } from "react";
 import Home from "../home/Home";
 import { APP_WINDOWS, appFor } from "./apps";
+import { useUnzipped } from "../home/zip";
+import { Dock } from "./Dock";
 import MenuBar from "./MenuBar";
 import { useDesktopSize } from "./layout";
 import { useUrl } from "./router";
@@ -15,12 +17,13 @@ const APPS = {
   dashboards: lazy(() => import("../dashboards/DashboardsApp")),
 };
 
-// The whole site: one background, the menu bar, the files on home, and a window for each app you've opened.
+// The whole site: one background, the menu bar and the dock, the files on home, and a window for each app you've opened.
 // An app starts the first time you go to it and stays as you left it until its window is closed.
 const Desktop = () => {
   const windows = useWindows();
   const { phone } = useDesktopSize();
   const { counts } = useSession();
+  const unzipped = useUnzipped();
   const here = appFor(new URL(useUrl(), window.location.href).pathname) === "home";
 
   return (
@@ -42,6 +45,7 @@ const Desktop = () => {
           );
         })}
       </main>
+      {(unzipped || !here) && <Dock />}
     </div>
   );
 };

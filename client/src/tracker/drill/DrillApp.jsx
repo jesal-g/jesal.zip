@@ -5,6 +5,7 @@ import { buildSource, summarize } from "../drills/parse";
 import { applyAttempt, localDate, niceDate, relative } from "../srs";
 import LoginForm from "../LoginForm";
 import Window from "../../desktop/Window";
+import { useKept } from "../../desktop/kept";
 import { signedIn as desktopSignedIn } from "../../desktop/session";
 import { useIsFront } from "../../desktop/windows";
 import { clearDraft, loadDraft, saveDraft } from "./draft";
@@ -145,7 +146,7 @@ const Drill = ({ drill }) => {
   const [result, setResult] = useState(null);
   const [runError, setRunError] = useState("");
   const [passedOnce, setPassedOnce] = useState(false);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useKept(`drill/${drill.id}`);
   const [saved, setSaved] = useState(null); // {record, before} once rated
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -226,8 +227,9 @@ const Drill = ({ drill }) => {
     try {
       await api.saveRecords([updated]);
       setProblems((p) => ({ ...p, [drill.id]: updated }));
-      setSaved({ record: updated, before });
+      setSaved({ record: updated, before, note });
       clearDraft(drill.id);
+      setNote("");
     } catch (e) {
       if (e.status === 401) setAuth("out");
       setSaveError(`Not saved: ${e.message}`);
@@ -249,6 +251,7 @@ const Drill = ({ drill }) => {
         return n;
       });
       setSaved(null);
+      setNote(saved.note);
       saveDraft(drill.id, { code: code.current, seconds });
     } catch (e) {
       setSaveError(`Not undone: ${e.message}`);

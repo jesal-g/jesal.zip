@@ -12,7 +12,7 @@ const UncompressWindow = ({ onCancel }) => {
       animate={{ scale: 1 }}
       transition={{ duration: 0.15 }}
     >
-      <TitleBar title="Archive Utility" />
+      <TitleBar title="Archive Utility" close={onCancel} />
       <div className="p-4">
         <p>Expanding “jesal.zip”</p>
         <div className="w-full bg-gray-200 rounded-full h-2.5 mt-2">

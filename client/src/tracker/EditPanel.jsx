@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useKept } from "../desktop/kept";
 import Button from "../ui/Button";
 import Link from "../ui/Link";
 import { RATINGS } from "../ui/ratings";
@@ -8,12 +8,19 @@ import { niceDate, replay } from "./srs";
 // Edit one problem's attempt history and note. Saving recomputes its level and
 // next review from the edited history.
 const EditPanel = ({ record, onSave, onCancel }) => {
-  const [attempts, setAttempts] = useState(record.attempts.map((a) => ({ ...a })));
-  const [note, setNote] = useState(record.note || "");
-  const update = (i, field, value) =>
-    setAttempts((list) => list.map((a, j) => (j === i ? { ...a, [field]: value } : a)));
+  // What you've changed so far. If the problem was rated since, that was about an older version, so it's dropped
+  const was = JSON.stringify([record.attempts, record.note]);
+  const [typed, setTyped] = useKept(`edit/${record.id}`, null);
+  const { attempts, note } = typed?.was === was ? typed : { attempts: record.attempts, note: record.note || "" };
+  const setAttempts = (list) => setTyped({ was, attempts: list, note });
+  const setNote = (text) => setTyped({ was, attempts, note: text });
+  const update = (i, field, value) => setAttempts(attempts.map((a, j) => (j === i ? { ...a, [field]: value } : a)));
   const valid = attempts.length > 0 && attempts.every((a) => /^\d{4}-\d{2}-\d{2}$/.test(a.date));
   const preview = valid ? replay(record, attempts) : null;
+
+  const save = async () => {
+    if (await onSave({ ...preview, note: note.trim() })) setTyped(null);
+  };
 
   return (
     <div className="grid gap-3 whitespace-normal rounded bg-gray-100 p-3">
@@ -32,7 +39,7 @@ const EditPanel = ({ record, onSave, onCancel }) => {
               aria-label={`Attempt ${i + 1} result`}>
               {RATINGS.map((r) => <option key={r.result} value={r.result}>{r.label}</option>)}
             </Select>
-            <Link onClick={() => setAttempts((list) => list.filter((_, j) => j !== i))}>Remove</Link>
+            <Link onClick={() => setAttempts(attempts.filter((_, j) => j !== i))}>Remove</Link>
           </li>
         ))}
       </ul>
@@ -52,8 +59,8 @@ const EditPanel = ({ record, onSave, onCancel }) => {
         </p>
       )}
       <div className="flex gap-2">
-        <Button onClick={() => onSave({ ...preview, note: note.trim() })} disabled={!valid}>Save</Button>
-        <Button look="second" onClick={onCancel}>Cancel</Button>
+        <Button onClick={save} disabled={!valid}>Save</Button>
+        <Button look="second" onClick={() => { setTyped(null); onCancel(); }}>Cancel</Button>
       </div>
     </div>
   );
