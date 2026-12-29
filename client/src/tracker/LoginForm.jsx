@@ -33,7 +33,7 @@ const LoginForm = ({ onSignedIn }) => {
           autoComplete="one-time-code"
           placeholder="123456"
           autoFocus
-          className="w-full text-2xl tracking-[0.3em] text-gray-900 border border-gray-300 rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full bg-white text-2xl tracking-[0.3em] text-gray-900 border border-gray-300 rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
       </label>
       {error && <p className="text-sm text-red-600">{error}</p>}

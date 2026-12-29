@@ -5,7 +5,6 @@ import { tint } from "./colors";
 import { Chip } from "./Tags";
 import { tagLabel } from "./filters";
 import { MAX_TAG } from "./templates";
-import "./insta.css";
 
 const URL_RE = /(https?:\/\/[^\s)]+)/g;
 const linked = (text) =>
@@ -47,10 +46,9 @@ const Player = ({ item, embed }) => {
           className="h-[600px] w-full rounded border border-gray-200 bg-gray-100"
         />
       ) : (
-        <div className="grid aspect-[9/14] place-content-center gap-2 rounded bg-gray-800 p-6 text-center text-sm text-white">
-          <p>The reel plays here on jesal.zip.</p>
-          <p className="font-sans text-gray-300">This preview can&apos;t load Instagram.</p>
-        </div>
+        <p className="rounded bg-gray-100 p-3 font-sans text-sm text-gray-800">
+          Videos can&apos;t play in this preview. On the live site, most of them play right here.
+        </p>
       )}
       <a href={item.link} target="_blank" rel="noopener noreferrer" className="mt-2 block rounded bg-gray-800 px-3 py-2 text-center text-sm text-white hover:bg-gray-700">
         Watch on Instagram

@@ -1,11 +1,12 @@
 import { lazy, Suspense } from "react";
+import "./insta.css";
 
 const ReactiveBackground = lazy(() => import("../components/ReactiveBackground"));
 
 // The window all dashboards live in. It fills the browser window whatever its size, and only its
 // panes scroll. `path` is the trail along the bottom, like Finder's path bar: [{label, href?}]
 const Finder = ({ title, path = [], status, background = true, children }) => (
-  <div className="fixed inset-0 font-mono text-gray-900 sm:p-4 lg:p-6">
+  <div className="insta-window fixed inset-0 font-mono text-gray-900 sm:p-4 lg:p-6">
     {background && (
       <div className="absolute inset-0 -z-10 bg-[#ffee99]" aria-hidden="true">
         <Suspense fallback={null}>
