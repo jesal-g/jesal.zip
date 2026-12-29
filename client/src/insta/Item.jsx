@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { parseCaption } from "./parse";
 import { toGrams } from "./grams";
 import { tint } from "./colors";
@@ -32,11 +32,61 @@ const Ingredient = ({ line, grams }) => {
   );
 };
 
-const Player = ({ item, embed }) => {
+// Your own copy: plays even if the reel is taken down, and has a real scrub bar
+const SavedVideo = ({ item, getVideo }) => {
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState("");
+  const video = useRef(null);
+  const retried = useRef(false);
+  const load = useRef(getVideo);
+
+  useEffect(() => {
+    let gone = false;
+    load.current(item.id).then((u) => !gone && setUrl(u), (e) => !gone && setError(e.message));
+    return () => {
+      gone = true;
+    };
+  }, [item.id]);
+
+  // The link lasts a few hours. If the page was open longer, get a new one and carry on from there
+  const onError = async () => {
+    if (retried.current) return setError("This video didn't load. Reload the page to try again.");
+    retried.current = true;
+    const at = video.current?.currentTime || 0;
+    try {
+      const fresh = await load.current(item.id);
+      setUrl(fresh);
+      if (video.current) video.current.onloadedmetadata = () => (video.current.currentTime = at);
+    } catch (e) {
+      setError(e.message);
+    }
+    return undefined;
+  };
+  const skip = (seconds) => () => {
+    const v = video.current;
+    v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + seconds));
+  };
+
+  if (error) return <p role="alert" className="rounded bg-gray-100 p-3 font-sans text-sm">{error}</p>;
+  return (
+    <div>
+      <video ref={video} src={url || undefined} onError={url ? onError : undefined} controls playsInline preload="metadata"
+        aria-label={`Video: ${item.title}`} className="aspect-[9/16] w-full rounded bg-gray-900" />
+      <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+        <button type="button" onClick={skip(-5)} disabled={!url} className="rounded border border-gray-400 py-2 hover:bg-gray-100">Back 5 sec</button>
+        <button type="button" onClick={skip(5)} disabled={!url} className="rounded border border-gray-400 py-2 hover:bg-gray-100">Skip 5 sec</button>
+      </div>
+    </div>
+  );
+};
+
+const Player = ({ item, embed, getVideo }) => {
   if (!item.link) return <p className="font-sans text-sm text-gray-700">Instagram gave no link for this one, so there&apos;s no video.</p>;
   return (
     <div>
-      {embed ? (
+      {item.video ? (
+        <SavedVideo item={item} getVideo={getVideo} />
+      ) : embed ? (
         <iframe
           key={item.id}
           src={`${item.link}embed/`}
@@ -125,7 +175,7 @@ const EditForm = ({ item, dashboard, groups, onSave, onRemove, onClose }) => {
 };
 
 // One saved post, opened: name, video, and the recipe when the caption has one
-const Item = ({ item, dashboard, groups, embed, grams, setGrams, onTag, onSave, onRemove, onBack }) => {
+const Item = ({ item, dashboard, groups, embed, getVideo, grams, setGrams, onTag, onSave, onRemove, onBack }) => {
   const [tab, setTab] = useState("recipe"); // narrow windows show one side at a time
   const [editing, setEditing] = useState(false);
   const kind = dashboard.kinds.find((k) => k.id === item.kind) || dashboard.kinds[0];
@@ -230,7 +280,7 @@ const Item = ({ item, dashboard, groups, embed, grams, setGrams, onTag, onSave, 
           )}
         </div>
         <div className="insta-side mx-auto w-full max-w-[340px]" data-off={tab === "video" ? undefined : ""}>
-          <Player item={item} embed={embed} />
+          <Player item={item} embed={embed} getVideo={getVideo} />
         </div>
       </div>
     </article>

@@ -1,7 +1,8 @@
 // Storage for the Instagram dashboards. Redis keys:
 //   ig:dashboards        hash  slug -> template JSON (dashboards added after the built-in ones)
 //   ig:items:<slug>      hash  post id -> saved post JSON
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { deleteFile, r2Configured } from "./r2.js";
 import { redis } from "./redis.js";
 import { BUILT_IN, cleanTags, cleanTemplate, guessKind } from "../../src/insta/templates.js";
 import { guessTitle, reelId } from "../../src/insta/parse.js";
@@ -82,4 +83,26 @@ export async function editItem(slug, template, id, change) {
   return item;
 }
 
-export const removeItem = (slug, id) => redis("HDEL", itemsKey(slug), id);
+export const videoKey = (slug, id) => `${slug}/${id}.mp4`;
+
+// Notes that a copy of the video is in storage. Reads the post again first, so an edit made while
+// the video was copying isn't lost.
+export async function markVideo(slug, id, video) {
+  const item = (await getItems(slug))[id];
+  if (item) await redis("HSET", itemsKey(slug), id, JSON.stringify({ ...item, video }));
+}
+
+export async function removeItem(slug, id) {
+  const item = (await getItems(slug))[id];
+  if (item?.video && r2Configured()) await deleteFile(videoKey(slug, id));
+  await redis("HDEL", itemsKey(slug), id);
+}
+
+// The secret a scheduled job uses instead of signing in
+const digest = (s) => createHash("sha256").update(s).digest();
+export function validSyncKey(req) {
+  const key = process.env.INSTA_SYNC_KEY;
+  if (!key || key.length < 24) return false;
+  const given = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  return timingSafeEqual(digest(given), digest(key));
+}

@@ -29,8 +29,12 @@ Each dashboard mirrors one Instagram saved folder. The page draws whatever its t
   rules until you edit its tags. Tags you type yourself show up as a "My tags" group.
 - **Data:** Redis hashes `ig:items:<slug>` and `ig:dashboards`. Saved posts are never in this repo, which is public.
 - **Filling it:** sign in, then **Import a file** with Muse's export, or a `.json` list of `{link, account, caption, title?, kind?, tags?}`.
+- **Videos:** a post with its own copy plays from a private Cloudflare R2 bucket through links that expire after 6 hours;
+  the rest use Instagram's player. `POST /api/insta-video?d=recipes&id=<id>` with `{from: <video address on Instagram's servers>}`
+  saves one. It needs `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in Vercel (an R2 API token
+  with Object Read & Write on that one bucket). R2 is free up to 10 GB; 409 reels take about 4.2 GB.
 - **New saves:** `POST /api/insta-sync?d=recipes` with `Authorization: Bearer <INSTA_SYNC_KEY>` adds posts that
-  aren't there yet. `GET` lists the ids it already has. Set `INSTA_SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
+  aren't there yet. `GET` lists the ids it already has and the ones still missing a video. Set `INSTA_SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
 
 ## Drills
 

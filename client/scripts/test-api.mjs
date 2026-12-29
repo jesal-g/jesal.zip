@@ -29,7 +29,18 @@ const githubCommits = [
 let githubCalls = 0;
 let runner = null; // what the fake Compiler Explorer answers
 let runnerSaw = null;
+const bucket = new Map(); // the fake R2
+let cdn = { ok: true, type: "video/mp4", bytes: Buffer.from("video-bytes") };
 globalThis.fetch = async (url, opts) => {
+  if (new URL(url).hostname.endsWith(".r2.cloudflarestorage.com")) {
+    const key = new URL(url).pathname;
+    if (opts.method === "PUT") bucket.set(key, opts.body);
+    if (opts.method === "DELETE") bucket.delete(key);
+    return { ok: true, status: 200 };
+  }
+  if (new URL(url).hostname.endsWith(".cdninstagram.com")) {
+    return { ok: cdn.ok, headers: new Headers({ "content-type": cdn.type }), arrayBuffer: async () => cdn.bytes };
+  }
   if (String(url).startsWith("https://godbolt.org/")) {
     runnerSaw = { url: String(url), body: JSON.parse(opts.body) };
     if (runner === "down") throw new TypeError("fetch failed");
@@ -64,6 +75,7 @@ const patterns = (await import(`${API}/patterns.js`)).default;
 const run = (await import(`${API}/run.js`)).default;
 const insta = (await import(`${API}/insta.js`)).default;
 const sync = (await import(`${API}/insta-sync.js`)).default;
+const video = (await import(`${API}/insta-video.js`)).default;
 function call(handler, { method = "GET", body, query, cookie, key, ip = "1.1.1.1" } = {}) {
   return new Promise((resolve) => {
     const res = { headers: {}, statusCode: 200, setHeader(k, v) { this.headers[k] = v; },
@@ -180,6 +192,26 @@ assert(tagged("Chicken Shawarma", "2 lbs chicken thighs\n1 cup beef broth", "mai
 assert(tagged("Brownies", "3 eggs\n#chicken #highprotein", "desserts") === "", "eggs in a dessert and stray hashtags don't count");
 const gym = cleanTemplate({ slug: "workouts", title: "Workouts", kinds: [{ id: "legs", label: "Legs" }], tags: [{ id: "gear", label: "Gear", match: "any", tags: [{ id: "dumbbells", label: "Dumbbells", words: "dumbbell, dumbbells" }, { id: "Bad Id", label: "x" }] }] });
 assert(gym.tags[0].tags.length === 1 && autoTags(gym, { title: "Dumbbell lunges", caption: "", kind: "legs" }).join() === "dumbbells", "another dashboard brings its own tags");
+// Your own copies of the videos
+const v = { ...d, id: "AAA" };
+const from = "https://scontent-lga3-1.cdninstagram.com/o1/v/clip.mp4?oe=1";
+r = await call(video, { query: v }); assert(r.status === 401, "videos need sign-in");
+r = await call(video, { query: v, key: process.env.INSTA_SYNC_KEY }); assert(r.status === 401, "the sync key can save videos but not watch them");
+r = await call(video, { query: v, cookie }); assert(r.status === 503, "clear message until storage is set up");
+Object.assign(process.env, { R2_ACCOUNT_ID: "acct", R2_BUCKET: "videos", R2_ACCESS_KEY_ID: "id", R2_SECRET_ACCESS_KEY: "secret" });
+r = await call(video, { query: v, cookie }); assert(r.status === 404, "no copy yet");
+for (const bad of ["https://evil.com/a.mp4", "http://scontent.cdninstagram.com/a", "https://cdninstagram.com.evil.com/a", "https://x@evil.com/.cdninstagram.com", "https://169.254.169.254/", "nope", undefined]) {
+  r = await call(video, { method: "POST", query: v, cookie, body: { from: bad } }); if (r.status !== 400) assert(false, `refuses ${bad}`);
+}
+assert(bucket.size === 0, "only fetches from Instagram's own video servers");
+cdn = { ...cdn, type: "text/html" }; r = await call(video, { method: "POST", query: v, cookie, body: { from } }); assert(r.status === 502 && bucket.size === 0, "an expired link isn't saved as a video");
+cdn = { ...cdn, type: "video/mp4" }; r = await call(video, { method: "POST", query: v, key: process.env.INSTA_SYNC_KEY, body: { from } }); assert(r.data.saved && bucket.get("/videos/recipes/AAA.mp4").toString() === "video-bytes", "a copy lands in the private bucket");
+r = await call(video, { method: "POST", query: v, cookie, body: { from } }); assert(r.data.already, "a second copy is skipped");
+r = await call(video, { query: v, cookie }); assert(/^https:\/\/acct\.r2\.cloudflarestorage\.com\/videos\/recipes\/AAA\.mp4\?.*X-Amz-Expires=21600.*X-Amz-Signature=[0-9a-f]{64}$/.test(r.data.url), "signed-in viewers get a link that expires");
+r = await call(sync, { query: d, key: process.env.INSTA_SYNC_KEY }); assert(!r.data.needVideo.includes("AAA") && r.data.needVideo.includes("BBB"), "sync says which posts still need a video");
+r = await call(insta, { method: "PATCH", query: v, cookie, body: { title: "Best Soup" } }); assert(r.data.item.video.bytes === 11, "editing a post keeps its video");
+await call(insta, { method: "DELETE", query: v, cookie }); assert(bucket.size === 0, "removing a post deletes its video too");
+await call(insta, { method: "POST", query: d, cookie, body: { items: [soup] } });
 const batch = (from) => Array.from({ length: 100 }, (_, i) => ({ link: reel(`P${from + i}`), account: "a", caption: "x" }));
 await call(insta, { method: "POST", query: d, cookie, body: { items: batch(100) } }); await call(insta, { method: "POST", query: d, cookie, body: { items: batch(0) } });
 r = await call(insta, { query: d, cookie }); assert(r.data.items.slice(0, 200).every((it, i) => it.id === `P${i}`), "a long import keeps Instagram's order across batches");

@@ -287,7 +287,7 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
 
         <section className={`${current ? "block" : "hidden"} row-span-2 min-h-0 lg:row-span-1 lg:block`}>
           {current ? (
-            <Item key={current.id} item={current} dashboard={dashboard} embed={embed} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} />
+            <Item key={current.id} item={current} dashboard={dashboard} embed={embed} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} />
           ) : (
             <div className="grid h-full place-content-center p-8 text-center">
               <p className="font-title text-[clamp(2rem,4vw,3.5rem)] uppercase leading-none">{dashboard.title}</p>

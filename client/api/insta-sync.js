@@ -1,30 +1,25 @@
-import { createHash, timingSafeEqual } from "node:crypto";
-import { MAX_ITEMS, addItems, getDashboards, getItems } from "./_lib/insta.js";
+import { MAX_ITEMS, addItems, getDashboards, getItems, validSyncKey } from "./_lib/insta.js";
 
 // How new Instagram saves arrive without anyone signing in: a scheduled job (Muse) calls this with
 // the INSTA_SYNC_KEY secret. It can list which posts are here and add new ones. It can't read
 // captions, change posts or delete anything.
-// GET  /api/insta-sync?d=recipes   -> { folder, known: [post ids] }
+// GET  /api/insta-sync?d=recipes   -> { folder, known: [post ids], needVideo: [post ids] }
 // POST /api/insta-sync?d=recipes   {items: [{link, account, caption}]} -> { added, skipped }
-const digest = (s) => createHash("sha256").update(s).digest();
-
-export function validKey(req) {
-  const key = process.env.INSTA_SYNC_KEY;
-  if (!key || key.length < 24) return false;
-  const given = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  return timingSafeEqual(digest(given), digest(key));
-}
-
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  if (!validKey(req)) return res.status(401).json({ error: "Wrong or missing sync key." });
+  if (!validSyncKey(req)) return res.status(401).json({ error: "Wrong or missing sync key." });
   try {
     const dashboards = await getDashboards();
     const d = req.query.d;
     const dashboard = Object.hasOwn(dashboards, d || "") ? dashboards[d] : null;
     if (!dashboard) return res.status(404).json({ error: "Unknown dashboard." });
     if (req.method === "GET") {
-      return res.status(200).json({ folder: dashboard.folder, known: Object.keys(await getItems(d)) });
+      const items = Object.values(await getItems(d));
+      return res.status(200).json({
+        folder: dashboard.folder,
+        known: items.map((it) => it.id),
+        needVideo: items.filter((it) => it.link && !it.video).map((it) => it.id),
+      });
     }
     if (req.method !== "POST") return res.status(405).json({ error: "GET or POST only" });
     const items = req.body?.items;

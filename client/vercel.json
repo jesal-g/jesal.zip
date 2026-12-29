@@ -8,6 +8,7 @@
     { "source": "/insta-dashboards/:slug", "destination": "/insta-dashboards" }
   ],
   "functions": {
-    "api/run.js": { "maxDuration": 60 }
+    "api/run.js": { "maxDuration": 60 },
+    "api/insta-video.js": { "maxDuration": 60 }
   }
 }

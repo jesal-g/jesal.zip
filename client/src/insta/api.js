@@ -9,6 +9,8 @@ export const getDashboard = (slug) => call(at(slug));
 export const editItem = (slug, id, change) => call(at(slug, id), { method: "PATCH", body: change }).then((r) => r.item);
 export const removeItem = (slug, id) => call(at(slug, id), { method: "DELETE" });
 
+export const getVideo = (slug, id) => call(`/api/insta-video?d=${encodeURIComponent(slug)}&id=${encodeURIComponent(id)}`).then((r) => r.url);
+
 // Imports go up in batches, last ones first, so the newest saves end up on top
 export async function addItems(slug, items, onProgress) {
   let added = 0;
