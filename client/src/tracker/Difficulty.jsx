@@ -1,8 +1,7 @@
 import { Tag } from "../ui/Tag";
-
-const LEVEL = { E: ["Easy", "green"], M: ["Medium", "yellow"], H: ["Hard", "red"] };
+import { LEVELS } from "./levels";
 
 // level: "E", "M", "H", or nothing when it isn't known
-const Difficulty = ({ level }) => (LEVEL[level] ? <Tag color={LEVEL[level][1]}>{LEVEL[level][0]}</Tag> : null);
+const Difficulty = ({ level }) => (LEVELS[level] ? <Tag color={LEVELS[level][1]}>{LEVELS[level][0]}</Tag> : null);
 
 export default Difficulty;

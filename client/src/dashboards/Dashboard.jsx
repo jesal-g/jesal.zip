@@ -9,15 +9,16 @@ import Item from "./Item";
 import Pictures from "./Pictures";
 import { usePictures } from "./usePictures";
 import Button from "../ui/Button";
-import Link from "../ui/Link";
-import { Dot } from "../ui/Tag";
-import { BigTitle } from "../ui/Title";
 import { Check, Input, Select } from "../ui/fields";
 import { parseMacros, parseMuseExport } from "./parse";
 import { hasRecipe, ingredientsToText, recipeOf } from "./recipe";
 import { autoTags } from "./templates";
-import TagFilters from "./TagFilters";
-import { fits, tagCounts, tagGroups, tagLabel } from "./filters";
+import { ChipGroups, PickedChips } from "../ui/ChipGroups";
+import { List, Row } from "../ui/List";
+import { NothingOpen } from "../ui/Open";
+import { Panes, SIDE_ACTION, SideButton, SideFilters } from "../ui/Panes";
+import { fits, tagCounts, toggled } from "../ui/filters";
+import { tagGroups, tagLabel } from "./filters";
 
 const SORTS = {
   new: ["Newest saved", (a, b) => b.at - a.at],
@@ -45,15 +46,6 @@ async function readImport(file) {
   }
   return parseMuseExport(text);
 }
-
-const SideButton = ({ active, onClick, color, label, count }) => (
-  <button type="button" onClick={onClick} aria-pressed={active}
-    className={`flex shrink-0 items-center gap-2 rounded px-2.5 py-2 text-left text-sm @lg/window:w-full @lg/window:py-1 ${active ? "bg-blue-600 text-white" : "hover:bg-gray-200"}`}>
-    {color && <Dot color={color} />}
-    <span className="flex-1 whitespace-nowrap @lg/window:whitespace-normal">{label}</span>
-    <span className={`tabular-nums ${active ? "text-white" : "text-gray-600"}`}>{count}</span>
-  </button>
-);
 
 const LIST_ICON = "M2 4h12M2 8h12M2 12h12";
 const PICTURES_ICON = "M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z";
@@ -160,12 +152,7 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
     [dashboard.slug, open]
   );
 
-  const toggleTag = (id) =>
-    setPicked((now) => {
-      const next = new Set(now);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const toggleTag = (id) => setPicked((now) => toggled(now, id));
   // Clicking a tag on an open post: show everything with that tag
   const onlyTag = (id) => {
     setPicked(new Set([id]));
@@ -178,16 +165,6 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
     setKind("all");
     setQuery("");
     setOnlyWritten(false);
-  };
-
-  const onKeyDown = (e) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    const buttons = [...list.current.querySelectorAll("button[data-id]")];
-    const next = buttons[buttons.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1)];
-    if (!next) return;
-    e.preventDefault();
-    next.focus();
-    if (inWideWindow(list.current)) select(next.dataset.id);
   };
 
   const importFile = async (e) => {
@@ -288,29 +265,24 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
   return (
     <Window id="dashboards" title={`dashboards/${dashboard.slug}`} tab={`${dashboard.title.toLowerCase()} · jesal.zip`} path={path}
       status={dashboard.recipe ? `${counts.written} of ${counts.all} written out` : `${counts.all} ${many}`}>
-      <div className="grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] @lg/window:grid-cols-[230px_clamp(290px,26cqw,360px)_minmax(0,1fr)] @lg/window:grid-rows-1">
-        <aside className={`${current ? "hidden" : "flex"} gap-1 @lg/window:gap-0 overflow-x-auto border-b border-gray-200 bg-gray-100 p-2 @lg/window:flex @lg/window:flex-col @lg/window:overflow-y-auto @lg/window:overflow-x-hidden @lg/window:border-b-0 @lg/window:border-r @lg/window:p-3`} aria-label="Categories">
+      <Panes at={kind} open={Boolean(current)} whole={pictures} sideLabel="Categories" label={`List of ${many}`}
+        side={<>
           <SideButton active={kind === "all"} onClick={() => setKind("all")} label={`All ${many}`} count={counts.all} />
           {dashboard.kinds.map((k, i) => (
             <div key={k.id} className={`shrink-0 ${k.aside && !dashboard.kinds[i - 1]?.aside ? "@lg/window:mt-2 @lg/window:border-t @lg/window:border-gray-300 @lg/window:pt-2" : ""}`}>
               <SideButton active={kind === k.id} onClick={() => setKind(k.id)} color={k.color} label={k.label} count={counts[k.id] || 0} />
             </div>
           ))}
-          {groups.length > 0 && (
-            <div className="mt-2 hidden border-t border-gray-300 px-1 pb-4 pt-2.5 @lg/window:block">
-              <TagFilters groups={groups} picked={picked} counts={perTag} onToggle={toggleTag} />
-            </div>
-          )}
+          {groups.length > 0 && <SideFilters><ChipGroups groups={groups} picked={picked} counts={perTag} onToggle={toggleTag} /></SideFilters>}
           {canEdit && (
-            <button type="button" onClick={startAdding} className="flex shrink-0 items-center whitespace-nowrap rounded px-2.5 py-2 text-left text-sm text-gray-700 hover:bg-gray-200 @lg/window:mt-auto @lg/window:py-1">Add a link</button>
+            <button type="button" onClick={startAdding} className={`${SIDE_ACTION} @lg/window:mt-auto`}>Add a link</button>
           )}
-          {canEdit && <label className="flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded px-2.5 py-2 text-sm text-gray-700 hover:bg-gray-200 focus-within:ring-2 focus-within:ring-blue-500 @lg/window:py-1">
+          {canEdit && <label className={`${SIDE_ACTION} cursor-pointer focus-within:ring-2 focus-within:ring-blue-500`}>
             Import a file
             <input ref={picker} id="import" type="file" accept=".md,.txt,.json" onChange={importFile} className="sr-only" />
           </label>}
-        </aside>
-
-        <section className={`${current ? "hidden" : "flex"} min-h-0 flex-col border-gray-200 ${pictures ? "@lg/window:col-span-2" : "@lg/window:flex @lg/window:border-r"}`} aria-label={`List of ${many}`}>
+        </>}
+        list={<>
           {adding && <AddLink one={one} onAdd={addLink} onClose={() => setAdding(false)} />}
           <div className={`grid shrink-0 grid-cols-1 gap-2 border-b border-gray-200 p-3 ${pictures ? "@lg/window:grid-cols-[minmax(0,1fr)_auto] @lg/window:gap-x-5 @lg/window:px-5" : ""}`}>
             <div className="flex gap-2">
@@ -337,21 +309,10 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
             )}
             {showFilters && (
               <div className="max-h-[45cqh] overflow-y-auto @lg/window:hidden">
-                <TagFilters groups={groups} picked={picked} counts={perTag} onToggle={toggleTag} />
+                <ChipGroups groups={groups} picked={picked} counts={perTag} onToggle={toggleTag} />
               </div>
             )}
-            {picked.size > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-small">
-                <span className="mr-1">{shown.length} {shown.length === 1 ? one : many}</span>
-                {[...picked].map((id) => (
-                  <button key={id} type="button" onClick={() => toggleTag(id)} aria-label={`Remove filter ${tagLabel(dashboard, id)}`}
-                    className="rounded-full bg-blue-600 px-2.5 py-1 text-white hover:bg-blue-700">
-                    {tagLabel(dashboard, id)} ×
-                  </button>
-                ))}
-                <Link onClick={() => setPicked(new Set())} className="px-1.5 py-1">Clear</Link>
-              </div>
-            )}
+            <PickedChips picked={picked} says={`${shown.length} ${shown.length === 1 ? one : many}`} labelOf={(id) => tagLabel(dashboard, id)} onToggle={toggleTag} onClear={() => setPicked(new Set())} />
             {message && <p role="status" className="text-sm">{message}</p>}
             {making && (
               <p role="status" className="text-sm">
@@ -360,41 +321,19 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
             )}
           </div>
           {pictures && <Pictures items={shown} colorOf={colorOf} factOf={factOf} links={links} want={want} see={see} onOpen={select} label={`Pictures of ${many}`} empty={empty} />}
-          <ul ref={list} hidden={pictures} onKeyDown={onKeyDown} className="min-h-0 flex-1 overflow-y-auto">
-            {shown.map((r) => {
-              const active = r.id === current?.id;
-              const fact = factOf(r);
-              return (
-                <li key={r.id} className="[contain-intrinsic-size:auto_60px] [content-visibility:auto]">
-                  <button type="button" data-id={r.id} onClick={() => select(r.id)} aria-current={active || undefined}
-                    className={`flex w-full items-start gap-3 border-b border-gray-100 px-3 py-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${active ? "bg-blue-600 text-white" : "hover:bg-gray-100"}`}>
-                    <Dot color={colorOf(r)} className="mt-1.5" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] leading-snug">{r.title}</span>
-                      <span className={`mt-0.5 flex justify-between gap-3 text-small ${active ? "text-white" : "text-gray-600"}`}>
-                        <span className="truncate">{r.account ? `@${r.account}` : ""}</span>
-                        {fact && <span className="shrink-0 tabular-nums">{fact}</span>}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+          <List innerRef={list} hidden={pictures} onSelect={select}>
+            {shown.map((r) => (
+              <Row key={r.id} id={r.id} active={r.id === current?.id} onSelect={select} color={colorOf(r)} title={r.title}
+                detail={<span className="truncate">{r.account ? `@${r.account}` : ""}</span>} fact={factOf(r)} />
+            ))}
             {empty}
-          </ul>
-        </section>
-
-        <section className={`${current ? "block" : "hidden"} row-span-2 min-h-0 @lg/window:row-span-1 ${pictures ? "@lg/window:col-span-2" : "@lg/window:block"}`}>
-          {current ? (
+          </List>
+        </>}
+        pane={current ? (
             <Item key={current.id} item={current} dashboard={dashboard} canEdit={canEdit} ai={aiAt[current.id]} onAskAi={() => askAi(current.id)} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onName={() => name(current.id)} onRemove={remove} onBack={() => select("")} from={pictures ? "pictures" : "list"} />
-          ) : (
-            <div className="grid h-full place-content-center p-8 text-center">
-              <BigTitle className="text-[clamp(2rem,4vw,3.5rem)]">{dashboard.title}</BigTitle>
-              <p className="mt-4 font-sans text-gray-700">Pick a {one} from the list.</p>
-            </div>
-          )}
-        </section>
-      </div>
+        ) : (
+          <NothingOpen title={dashboard.title}>Pick a {one} from the list.</NothingOpen>
+        )} />
     </Window>
   );
 };

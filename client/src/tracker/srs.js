@@ -59,6 +59,14 @@ export function relative(iso, today) {
   return `in ${n} days`;
 }
 
+// How late a review is, or when it is. next: a day; null once it's mastered
+export function lateness(next, today) {
+  const n = daysBetween(next, today);
+  if (n > 0) return `${n} day${n === 1 ? "" : "s"} late`;
+  return relative(next, today);
+}
+export const levelText = (record) => (record.mastered ? "mastered" : `level ${record.stage} of ${MAX_LEVEL}`);
+
 const levelOf = (record) => (!record ? 0 : record.mastered ? MAX_LEVEL : record.stage || 0);
 
 // What a rating button says: when this would come back. date: the day it counts for, if that isn't today

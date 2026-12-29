@@ -158,7 +158,7 @@ http.createServer(async (req, res) => {
   const m = /^\/api\/([a-z-]+)$/.exec(path);
   if (!m) {
     if (/^\/tracker\/drill\/?$/.test(url.pathname)) req.url = `/tracker/drill/index.html${url.search}`;
-    else if (/^\/tracker\/?$/.test(url.pathname)) req.url = `/tracker/index.html${url.search}`;
+    else if (/^\/tracker(\/(drills|patterns|schedule|items|settings))?\/?$/.test(url.pathname)) req.url = `/tracker/index.html${url.search}`;
     return vite.middlewares(req, res);
   }
   let body = "";

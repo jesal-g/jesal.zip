@@ -6,7 +6,7 @@ import { currentUrl, navigate } from "./router";
 //   to    where it happens. From anywhere else you're taken there first
 //   else  it only shows while the app can do it
 const TRACKER = [
-  { app: "tracker", name: "log", label: "Log an attempt", to: "/tracker" },
+  { app: "tracker", name: "log", label: "Log an attempt", to: "/tracker#log-attempt" },
   { app: "tracker", name: "neetcode", label: "Check NeetCode", to: "/tracker" },
 ];
 const MENUS = {

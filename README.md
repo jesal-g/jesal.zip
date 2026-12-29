@@ -13,7 +13,7 @@ description.
 | --- | --- | --- |
 | `jesal.zip` | `client/index.html` | `src/home/`: click the zip and it "unzips" into README, photo and resume. |
 | `jesal.zip/resume.pdf` | none | `api/resume.js`: the resume in Google Docs as a PDF, always the latest version. |
-| `jesal.zip/tracker` | `client/tracker/index.html` | `src/tracker/`: spaced-repetition tracker for NeetCode problems and coding drills, saved to a database behind a Google Authenticator login. |
+| `jesal.zip/tracker` | `client/tracker/index.html` | `src/tracker/`: spaced-repetition tracker for NeetCode problems and coding drills, saved to a database behind a Google Authenticator login. Its sections are `/tracker/drills`, `/patterns`, `/schedule`, `/items` and `/settings`. |
 | `jesal.zip/tracker/drill?id=cpp-log-line` | `client/tracker/drill/index.html` | `src/tracker/drill/`: one drill, with the question on the left and a blank editor and tests on the right. |
 | `jesal.zip/dashboards/recipes` | `client/dashboards/index.html` | `src/dashboards/`: saved posts as a searchable dashboard. Anyone can look at a public one, and signing in is what lets you change it. |
 
@@ -58,6 +58,10 @@ writing classes on the page.
 | `Tag`, `Chip`, `Dot` | A small fact, a filter you switch on and off, and a category's color. |
 | `RatingButtons`, `History` | Rating an attempt Failed, Struggled or Clean, and the last few as dots. |
 | `Message` | Something to know that stays in the page. |
+| `Panes`, `SideButton` | How the tracker and the dashboards are laid out: names on the left, a list, and what's open. One at a time in a narrow window. |
+| `List`, `Row`, `Strip` | The list in the middle, one thing in it, and the gray strip that starts a part of it. |
+| `Open`, `OpenHeader`, `NothingOpen` | What's open, its header in the color of its category, and what's there before you've opened anything. |
+| `ChipGroups`, `PickedChips` | Filters you can stack. `filters.js` does the counting. |
 
 - **Colors:** categories, tags and ratings come from `src/ui/colors.js`. The grays and blues are Tailwind's own. Text on
   white is `gray-600` or darker, title bars are `gray-800`, and what's selected is `blue-600`.
@@ -119,6 +123,16 @@ A dashboard is a list of saved posts. The page draws whatever its template says
   moments of the video, and gives it a proper name and category (`api/_lib/naming.js`). What you change by hand stays. **Edit** has a button to ask again.
 - **New saves:** `POST /api/dashboard-sync?d=recipes` with `Authorization: Bearer <SYNC_KEY>` adds posts that
   aren't there yet. `GET` lists the ids it already has, and the ones still missing a caption or a video. Set `SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
+
+## Tracker
+
+One window with sections, laid out like the dashboards. What's open is after the `#` in the address.
+
+- **`useTracker.js`** has everything it knows and can do: loading, saving, breaks, backups. Nothing else talks to the database.
+- **`sections.js`** says what each section lists, and what it can be filtered and sorted by. A new section starts here, and its address
+  goes in `src/desktop/apps.js`, `vercel.json`, `vite.config.js` and `scripts/dev-signed-in.mjs`.
+- **`SectionView.jsx`** draws any section, and **`ItemPane.jsx`** what you open from it. On Today, rating one opens the next.
+- **`SettingsPane.jsx`** has break mode, backup and restore, and signing out.
 
 ## Drills
 

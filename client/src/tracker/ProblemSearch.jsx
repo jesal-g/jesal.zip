@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Field, Input } from "../ui/fields";
 import { slugFromInput, titleFromSlug } from "./catalog";
-
-const DIFF = { E: "Easy", M: "Medium", H: "Hard" };
+import { levelName } from "./levels";
 
 // Find a NeetCode problem by name. A pasted neetcode.io link or slug also works,
 // for problems newer than the built-in list.
-const ProblemSearch = ({ catalog, onPick, label, placeholder = "Search NeetCode, e.g. duplicate integer", inputRef }) => {
+const ProblemSearch = ({ catalog, onPick, label, placeholder = "Search NeetCode, e.g. duplicate integer", inputRef, autoFocus, hideLabel = false }) => {
   const [q, setQ] = useState("");
   const results = catalog ? catalog.search(q) : [];
   const typed = slugFromInput(q);
@@ -17,9 +16,10 @@ const ProblemSearch = ({ catalog, onPick, label, placeholder = "Search NeetCode,
   };
   return (
     <div className="grid gap-2 min-w-0">
-      <Field label={label}>
+      <Field label={<span className={hideLabel ? "sr-only" : ""}>{label}</span>}>
         <Input
           inputRef={inputRef}
+          autoFocus={autoFocus}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
@@ -41,7 +41,7 @@ const ProblemSearch = ({ catalog, onPick, label, placeholder = "Search NeetCode,
               <button onClick={() => pick(p)} className="text-left text-sm w-full rounded px-2 py-1 hover:bg-gray-100">
                 <b>{p.title}</b>{" "}
                 <span className="text-small text-gray-600">
-                  {[DIFF[p.diff], p.pattern].filter(Boolean).join(" · ")}
+                  {[levelName(p), p.pattern].filter(Boolean).join(" · ")}
                 </span>
               </button>
             </li>
