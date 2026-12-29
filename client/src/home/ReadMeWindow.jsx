@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import Window from "../desktop/Window";
+import { useCalm } from "../desktop/motion";
 import Typewriter from "typewriter-effect";
 import { FaGithub, FaLinkedin, FaYoutube } from "react-icons/fa";
 import Link from "../ui/Link";
@@ -83,14 +84,16 @@ const getNewLines = () => [
 
 const ReadMeWindow = () => {
   const [lines, setLines] = useState(getNewLines);
+  const still = useCalm();
 
   useEffect(() => {
+    if (still) return;
     const intervalId = setInterval(() => {
       setLines(getNewLines());
     }, 13000);
 
     return () => clearInterval(intervalId);
-  }, []);
+  }, [still]);
 
   return (
     <Window id="readme" title="README.md" tab="jesal.zip">
@@ -98,16 +101,20 @@ const ReadMeWindow = () => {
         <p>Hi, my name is</p>
         <BigTitle className="my-2 text-[clamp(2rem,min(16cqw,30cqh),7.5rem)] !leading-[0.95]">Jesal Gandhi</BigTitle>
         <p>software engineer</p>
-        <Typewriter
-          options={{
-            strings: lines,
-            cursor: `\\`,
-            autoStart: true,
-            loop: true,
-            deleteSpeed: "natural",
-            delay: "natural",
-          }}
-        />
+        {still ? (
+          <p>{lines[0]}</p>
+        ) : (
+          <Typewriter
+            options={{
+              strings: lines,
+              cursor: `\\`,
+              autoStart: true,
+              loop: true,
+              deleteSpeed: "natural",
+              delay: "natural",
+            }}
+          />
+        )}
         <p className="mt-2 flex flex-wrap justify-center gap-x-4 text-base">
           <Link href="https://pg-webring.vercel.app/prev?site=https://jesal.zip" target="_self">prev</Link>
           <Link href="https://pg-webring.vercel.app" target="_self">pixl-garden webring</Link>
