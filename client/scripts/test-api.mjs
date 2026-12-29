@@ -245,6 +245,18 @@ assert(JSON.stringify(typed) === '{"ingredients":[{"group":"","items":["450 g ch
 assert(JSON.stringify(textToRecipe(ingredientsToText(typed.ingredients), "").ingredients) === JSON.stringify(typed.ingredients), "editing again starts from the same text");
 assert(recipeOf({ caption: soup.caption }).ingredients.length === 1 && recipeOf({ caption: soup.caption, recipe: typed }) === typed, "your version wins over the caption");
 
+// What the rating buttons promise is what gets saved
+const srs = await import(new URL("../src/tracker/srs.js", import.meta.url).href);
+const now = "2026-12-29", at = (stage, mastered = false) => ({ id: "x", stage, mastered, attempts: [], next: now });
+assert(["fail", "hint", "ok"].map((r) => srs.comesBack(null, r, now)).join() === "back tomorrow,back tomorrow,back in 3 days", "a new problem: tomorrow, tomorrow, in 3 days");
+assert(["fail", "hint", "ok"].map((r) => srs.comesBack(at(3), r, now)).join() === "back tomorrow,back in 3 days,back in 30 days" && srs.comesBack(at(5), "ok", now) === "mastered" && srs.comesBack(at(6, true), "hint", now) === "back in 3 days", "later levels, and mastering it");
+assert(srs.comesBack(null, "ok", now, "2026-12-28") === "back in 2 days" && srs.comesBack(null, "fail", now, "2026-12-20") === "back today", "something solved earlier counts from that day");
+for (const rec of [undefined, at(0), at(2), at(5), at(6, true)]) for (const how of ["fail", "hint", "ok"]) {
+  const real = srs.applyAttempt(rec, { id: "x" }, how, "", now), said = srs.comesBack(rec, how, now);
+  if (said !== (real.mastered ? "mastered" : `back ${srs.relative(real.next, now)}`)) assert(false, `${how} says ${said} but saves ${real.next}`);
+}
+assert(true, "and the saved date always matches");
+
 // Your own copies of the videos
 const v = { ...d, id: "AAA" };
 const from = "https://scontent-lga3-1.cdninstagram.com/o1/v/clip.mp4?oe=1";

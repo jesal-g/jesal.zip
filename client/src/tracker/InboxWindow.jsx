@@ -1,6 +1,6 @@
 import { useKept } from "../desktop/kept";
 import Section from "./Section";
-import { localDate, niceDate } from "./srs";
+import { comesBack, localDate, niceDate } from "./srs";
 import { describe } from "./catalog";
 import ProblemSearch from "./ProblemSearch";
 import Link from "../ui/Link";
@@ -33,7 +33,7 @@ function InboxItem({ entry, catalog, tracked, onRate, onDismiss }) {
         placeholder="Key insight and how it went (optional)"
         aria-label="Key insight"
       />
-      <RatingButtons onRate={rate} />
+      <RatingButtons onRate={rate} when={(result) => comesBack(tracked, result, localDate(), solved || undefined)} />
     </li>
   );
 }
@@ -52,7 +52,7 @@ const InboxWindow = ({ inbox, catalog, problems, onRate, onDismiss, onAddPast, o
               key={entry.id}
               entry={entry}
               catalog={catalog}
-              tracked={Boolean(problems[entry.slug])}
+              tracked={problems[entry.slug]}
               onRate={onRate}
               onDismiss={onDismiss}
             />

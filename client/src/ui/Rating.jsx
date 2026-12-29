@@ -2,15 +2,20 @@ import { dot, tint } from "./colors";
 import { RATINGS, ratingOf } from "./ratings";
 import { Dot } from "./Tag";
 
+// On a narrow button the line breaks after "back", so the days stay together
+const When = ({ says }) => says.startsWith("back ") ? <>back <span className="whitespace-nowrap">{says.slice(5)}</span></> : says;
+
 // disabled: true for all of them, or a function that says which
-export const RatingButtons = ({ onRate, disabled = false }) => (
-  <div className="flex flex-wrap gap-2">
+// when: a function that says when it comes back after each one, like "back in 3 days"
+export const RatingButtons = ({ onRate, when, disabled = false }) => (
+  <div className="grid grid-cols-3 gap-2">
     {RATINGS.map((r) => (
       <button key={r.result} type="button" onClick={() => onRate(r.result)}
         disabled={typeof disabled === "function" ? disabled(r.result) : disabled}
-        className="rounded border px-3 py-1.5 text-sm text-gray-900 hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:grayscale"
+        className="grid min-w-0 content-start rounded border px-2.5 py-1.5 text-left text-sm text-gray-900 hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:grayscale"
         style={{ background: tint(r.color), borderColor: dot(r.color) }}>
-        {r.label}
+        <span className="font-bold">{r.label}</span>
+        {when && <span className="text-small text-gray-800"><When says={when(r.result)} /></span>}
       </button>
     ))}
   </div>
