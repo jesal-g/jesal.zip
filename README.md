@@ -101,9 +101,9 @@ A dashboard is a list of saved posts. The page draws whatever its template says
   post's link (`src/dashboards/source.js`).
 - **Data:** Redis hashes `ig:items:<slug>` and `ig:dashboards`. The names are from when every dashboard was an Instagram one;
   renaming them, or the `insta-videos` bucket, would lose the data. Saved posts are never in this repo, which is public.
-- **Browsing by picture** (signed in): each post shows a still, and plays a few seconds without sound under the mouse or a resting finger.
+- **Browsing by picture:** each post shows a still, and plays a few seconds without sound under the mouse or a resting finger.
   The server makes both from your saved copy with ffmpeg the first time (`api/_lib/pictures.js`), about 200 KB a post, and keeps them in the
-  same private bucket. YouTube posts use YouTube's own picture and player.
+  same private bucket. YouTube posts use YouTube's own picture and player. On a public dashboard, visitors get the still but not the clip.
 - **Filling it:** sign in, then **Import a file** with Muse's export, or a `.json` list of `{link, account, caption, title?, kind?, tags?}`.
 - **Videos:** a post with its own copy plays from a private Cloudflare R2 bucket through links that expire after 6 hours;
   the rest use Instagram's player. `POST /api/dashboard-video?d=recipes&id=<id>` with `{from: <video address on Instagram's servers>}`

@@ -480,6 +480,8 @@ async def clicks():
 async def visitor_clicks():
     async with Session(1440, 900) as s:
         pg = s.page
+        for n in (2, 3):  # the pictures you'd have made when you browsed
+            await pg.evaluate("id => fetch('/api/dashboard-video?d=recipes&id=' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{\"pictures\":true}' })", f"Fake000000{n}")
         await pg.context.clear_cookies()
         await pg.context.grant_permissions(["clipboard-read", "clipboard-write"])
         R = s.window("dashboards/recipes")
@@ -497,6 +499,15 @@ async def visitor_clicks():
         ok("filters and search work", await R.locator("button[data-id]").count() == 4)
         await R.locator("button[data-id]").nth(1).click()
         ok("so does opening another one", pg.url == BASE + "/dashboards/recipes#Fake0000010", pg.url)
+        await s.go("/dashboards/recipes", 1200)
+        await R.get_by_role("button", name="Pictures", exact=True).click()
+        wall = R.get_by_label("Pictures of recipes")
+        await wall.locator("img[src*='Fake0000002.jpg']").wait_for(timeout=10000)
+        await wall.locator("button[data-id=Fake0000002]").hover()
+        await pg.wait_for_timeout(700)
+        ok("a visitor can browse by picture, without the clips", await wall.locator("video").count() == 0 and "Making pictures" not in await R.inner_text())
+        await wall.locator("button[data-id=Fake0000002]").click()
+        ok("and a recipe still plays in its own site's player", await R.locator("iframe[src*='instagram.com/reel/Fake0000002']").count() == 1 and await R.locator("video").count() == 0)
         ok("the dock has what's public", [await a.get_attribute("aria-label") for a in await dock.locator("a, button").all()] == ["README.md", "me.jpg", "resume.pdf", "Dashboards, open"])
         await s.follow("/dashboards")
         ok("the folder only has public dashboards", await s.window("dashboards").locator("li").count() == 1)

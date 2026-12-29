@@ -81,9 +81,8 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
   const picker = useRef(null);
   const [adding, setAdding] = useState(false); // the box for pasting a link is open
   const [aiAt, setAiAt] = useState({}); // post id -> "busy" while AI watches its video, or what went wrong
-  // Pictures come from your saved copies, so there are none for visitors
   const [view, setView] = useKept(`view/${dashboard.slug}`, "list");
-  const pictures = canEdit && view === "pictures";
+  const pictures = view === "pictures";
   const onMade = (id, video) => setItems((all) => all.map((it) => (it.id === id ? { ...it, video } : it)));
   const { links, want, see, making } = usePictures({ slug: dashboard.slug, items, on: pictures, api, onMade });
   const startAdding = () => {
@@ -286,12 +285,10 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
               <Input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
                 placeholder={dashboard.recipe ? "Search names and ingredients" : `Search ${many}`} aria-label={`Search ${many}`}
                 className="min-w-0 flex-1" />
-              {canEdit && (
-                <div role="group" aria-label="View" className="flex shrink-0 overflow-hidden rounded border border-gray-400">
-                  <ViewButton on={!pictures} onClick={() => setView("list")} label="List" icon={LIST_ICON} />
-                  <ViewButton on={pictures} onClick={() => setView("pictures")} label="Pictures" icon={PICTURES_ICON} />
-                </div>
-              )}
+              <div role="group" aria-label="View" className="flex shrink-0 overflow-hidden rounded border border-gray-400">
+                <ViewButton on={!pictures} onClick={() => setView("list")} label="List" icon={LIST_ICON} />
+                <ViewButton on={pictures} onClick={() => setView("pictures")} label="Pictures" icon={PICTURES_ICON} />
+              </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 text-sm">
               {dashboard.recipe && (

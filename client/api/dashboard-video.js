@@ -7,9 +7,10 @@ import { putFile, r2Configured, signedUrl } from "./_lib/r2.js";
 // GET  /api/dashboard-video?d=recipes&id=…                 -> { url } that plays for 6 hours (sign-in only)
 // POST /api/dashboard-video?d=recipes&id=…  {from: "https://….cdninstagram.com/…"}
 //      copies one video from Instagram's servers. Needs sign-in or the sync key.
-// Browsing by picture (sign-in only):
-// GET  /api/dashboard-video?d=recipes&pictures=id,id,…     -> { pictures: { id: { still, clip } } } for the ones that have them
-// POST /api/dashboard-video?d=recipes&id=…  {pictures: true}  makes them from your copy -> { video }
+// Browsing by picture:
+// GET  /api/dashboard-video?d=recipes&pictures=id,id,…     -> { pictures: { id: { still, clip } } } for the ones that have them.
+//      On a public dashboard visitors get the small still, never the clip or the video: those aren't yours to hand out
+// POST /api/dashboard-video?d=recipes&id=…  {pictures: true}  makes them from your copy (sign-in only) -> { video }
 const HOURS = 6;
 const MAX_BYTES = 150 * 1024 * 1024;
 const MOST = 60; // pictures asked for at once
@@ -33,15 +34,19 @@ const withPictures = async (d, id, bytes) => {
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const signedIn = isAuthed(req);
-  if (!signedIn && !(req.method === "POST" && validSyncKey(req))) return res.status(401).json({ error: "Sign in first." });
+  const browsing = req.method === "GET" && Boolean(req.query.pictures);
+  if (!signedIn && !browsing && !(req.method === "POST" && validSyncKey(req))) return res.status(401).json({ error: "Sign in first." });
   if (!r2Configured()) return res.status(503).json({ error: "Video storage isn't set up yet." });
   try {
     const d = String(req.query.d || "");
     const id = String(req.query.id || "");
-    const items = Object.hasOwn(await getDashboards(), d) ? await getItems(d) : {};
-    if (req.method === "GET" && req.query.pictures) {
+    const dashboards = await getDashboards();
+    const dashboard = Object.hasOwn(dashboards, d) ? dashboards[d] : null;
+    if (!signedIn && browsing && dashboard?.access !== "public") return res.status(401).json({ error: "Sign in first." });
+    const items = dashboard ? await getItems(d) : {};
+    if (browsing) {
       const ids = String(req.query.pictures).split(",").slice(0, MOST).filter((one) => Object.hasOwn(items, one) && items[one].video?.pictures);
-      return res.status(200).json({ pictures: pictureLinks(d, ids) });
+      return res.status(200).json({ pictures: pictureLinks(d, ids, { clips: signedIn }) });
     }
     const item = Object.hasOwn(items, id) ? items[id] : null;
     if (!item) return res.status(404).json({ error: "That post isn't on this dashboard." });
