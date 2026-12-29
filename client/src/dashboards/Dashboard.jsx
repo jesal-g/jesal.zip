@@ -3,8 +3,11 @@ import Window from "../desktop/Window";
 import { useCommand } from "../desktop/menu";
 import { navigate } from "../desktop/router";
 import { inWideWindow } from "../desktop/wide";
+import { useKept } from "../desktop/kept";
 import AddLink from "./AddLink";
 import Item from "./Item";
+import Pictures from "./Pictures";
+import { usePictures } from "./usePictures";
 import Button from "../ui/Button";
 import Link from "../ui/Link";
 import { Dot } from "../ui/Tag";
@@ -52,6 +55,15 @@ const SideButton = ({ active, onClick, color, label, count }) => (
   </button>
 );
 
+const LIST_ICON = "M2 4h12M2 8h12M2 12h12";
+const PICTURES_ICON = "M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z";
+const ViewButton = ({ on, onClick, label, icon }) => (
+  <button type="button" onClick={onClick} aria-pressed={on} aria-label={label} title={label}
+    className={`grid w-10 place-items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${on ? "bg-gray-800 text-white" : "bg-white text-gray-700 hover:bg-gray-100"}`}>
+    <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d={icon} /></svg>
+  </button>
+);
+
 const HOME = "/dashboards";
 
 // One dashboard: categories, list, open post. Everything specific to it comes from `dashboard`.
@@ -69,9 +81,14 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
   const picker = useRef(null);
   const [adding, setAdding] = useState(false); // the box for pasting a link is open
   const [aiAt, setAiAt] = useState({}); // post id -> "busy" while AI watches its video, or what went wrong
+  // Pictures come from your saved copies, so there are none for visitors
+  const [view, setView] = useKept(`view/${dashboard.slug}`, "list");
+  const pictures = canEdit && view === "pictures";
+  const onMade = (id, video) => setItems((all) => all.map((it) => (it.id === id ? { ...it, video } : it)));
+  const { links, want, see, making } = usePictures({ slug: dashboard.slug, items, on: pictures, api, onMade });
   const startAdding = () => {
     setAdding(true);
-    if (!inWideWindow(list.current)) select(""); // the box sits above the list
+    if (pictures || !inWideWindow(list.current)) select(""); // the box sits above the list
   };
   useCommand("dashboards", "add", canEdit ? startAdding : null);
   useCommand("dashboards", "import", canEdit ? () => picker.current.click() : null);
@@ -151,7 +168,7 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
     setPicked(new Set([id]));
     setKind("all");
     setQuery("");
-    if (!inWideWindow(list.current)) select("");
+    if (pictures || !inWideWindow(list.current)) select("");
   };
   const clearAll = () => {
     setPicked(new Set());
@@ -215,6 +232,21 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
     select("");
   };
 
+  const colorOf = (r) => dashboard.kinds.find((k) => k.id === r.kind)?.color;
+  const factOf = (r) => (sort === "cal" ? r.cal && `${r.cal} cal` : r.protein ? `${r.protein}g protein` : r.cal && `${r.cal} cal`);
+  const empty = !shown.length && (
+    <li className="col-span-full grid justify-items-start gap-3 p-6 font-sans text-gray-700">
+      {items.length === 0 ? (
+        canEdit ? `Nothing here yet. Import the file Muse made from your ${dashboard.folder} folder, or add a link.` : "Nothing here yet."
+      ) : (
+        <>
+          <p>No {many} match all of that.</p>
+          <Button onClick={clearAll} className="font-mono">Clear search and filters</Button>
+        </>
+      )}
+    </li>
+  );
+
   const path = [
     { label: "jesal.zip", href: "/" },
     { label: "dashboards", href: HOME },
@@ -247,13 +279,21 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
           </label>}
         </aside>
 
-        <section className={`${current ? "hidden" : "flex"} min-h-0 flex-col border-gray-200 @lg/window:flex @lg/window:border-r`} aria-label={`List of ${many}`}>
+        <section className={`${current ? "hidden" : "flex"} min-h-0 flex-col border-gray-200 ${pictures ? "@lg/window:col-span-2" : "@lg/window:flex @lg/window:border-r"}`} aria-label={`List of ${many}`}>
           {adding && <AddLink one={one} onAdd={addLink} onClose={() => setAdding(false)} />}
-          <div className="grid shrink-0 gap-2 border-b border-gray-200 p-3">
-            <Input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-              placeholder={dashboard.recipe ? "Search names and ingredients" : `Search ${many}`} aria-label={`Search ${many}`}
-              className="w-full" />
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div className={`grid shrink-0 gap-2 border-b border-gray-200 p-3 ${pictures ? "@lg/window:grid-cols-[minmax(0,1fr)_auto] @lg/window:gap-x-5 @lg/window:px-5" : ""}`}>
+            <div className="flex gap-2">
+              <Input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+                placeholder={dashboard.recipe ? "Search names and ingredients" : `Search ${many}`} aria-label={`Search ${many}`}
+                className="min-w-0 flex-1" />
+              {canEdit && (
+                <div role="group" aria-label="View" className="flex shrink-0 overflow-hidden rounded border border-gray-400">
+                  <ViewButton on={!pictures} onClick={() => setView("list")} label="List" icon={LIST_ICON} />
+                  <ViewButton on={pictures} onClick={() => setView("pictures")} label="Pictures" icon={PICTURES_ICON} />
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 text-sm">
               {dashboard.recipe && (
                 <Check id="written" checked={onlyWritten} onChange={(e) => setOnlyWritten(e.target.checked)}>Written out</Check>
               )}
@@ -284,16 +324,22 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
               </div>
             )}
             {message && <p role="status" className="text-sm">{message}</p>}
+            {making && (
+              <p role="status" className="text-sm">
+                {making.stuck ? "Some pictures couldn't be made. Open this view again later to finish them." : `Making pictures from your videos: ${making.done} of ${making.total}. Keep this open until it's done. It's only this once.`}
+              </p>
+            )}
           </div>
-          <ul ref={list} onKeyDown={onKeyDown} className="min-h-0 flex-1 overflow-y-auto">
+          {pictures && <Pictures items={shown} colorOf={colorOf} factOf={factOf} links={links} want={want} see={see} onOpen={select} label={`Pictures of ${many}`} empty={empty} />}
+          <ul ref={list} hidden={pictures} onKeyDown={onKeyDown} className="min-h-0 flex-1 overflow-y-auto">
             {shown.map((r) => {
               const active = r.id === current?.id;
-              const fact = sort === "cal" ? r.cal && `${r.cal} cal` : r.protein ? `${r.protein}g protein` : r.cal && `${r.cal} cal`;
+              const fact = factOf(r);
               return (
                 <li key={r.id} className="[contain-intrinsic-size:auto_60px] [content-visibility:auto]">
                   <button type="button" data-id={r.id} onClick={() => select(r.id)} aria-current={active || undefined}
                     className={`flex w-full items-start gap-3 border-b border-gray-100 px-3 py-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${active ? "bg-blue-600 text-white" : "hover:bg-gray-100"}`}>
-                    <Dot color={dashboard.kinds.find((k) => k.id === r.kind)?.color} className="mt-1.5" />
+                    <Dot color={colorOf(r)} className="mt-1.5" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] leading-snug">{r.title}</span>
                       <span className={`mt-0.5 flex justify-between gap-3 text-small ${active ? "text-white" : "text-gray-600"}`}>
@@ -305,24 +351,13 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
                 </li>
               );
             })}
-            {!shown.length && (
-              <li className="grid justify-items-start gap-3 p-6 font-sans text-gray-700">
-                {items.length === 0 ? (
-                  canEdit ? `Nothing here yet. Import the file Muse made from your ${dashboard.folder} folder, or add a link.` : "Nothing here yet."
-                ) : (
-                  <>
-                    <p>No {many} match all of that.</p>
-                    <Button onClick={clearAll} className="font-mono">Clear search and filters</Button>
-                  </>
-                )}
-              </li>
-            )}
+            {empty}
           </ul>
         </section>
 
-        <section className={`${current ? "block" : "hidden"} row-span-2 min-h-0 @lg/window:row-span-1 @lg/window:block`}>
+        <section className={`${current ? "block" : "hidden"} row-span-2 min-h-0 @lg/window:row-span-1 ${pictures ? "@lg/window:col-span-2" : "@lg/window:block"}`}>
           {current ? (
-            <Item key={current.id} item={current} dashboard={dashboard} canEdit={canEdit} ai={aiAt[current.id]} onAskAi={() => askAi(current.id)} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} />
+            <Item key={current.id} item={current} dashboard={dashboard} canEdit={canEdit} ai={aiAt[current.id]} onAskAi={() => askAi(current.id)} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} from={pictures ? "pictures" : "list"} />
           ) : (
             <div className="grid h-full place-content-center p-8 text-center">
               <BigTitle className="text-[clamp(2rem,4vw,3.5rem)]">{dashboard.title}</BigTitle>

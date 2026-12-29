@@ -45,3 +45,9 @@ export function readLink(pasted) {
 }
 export const isYouTube = (post) => sourceOf(post) === SOURCES.youtube;
 export const isWide = (post) => isYouTube(post) && !post.link.includes("/shorts/");
+
+// YouTube's own picture for a video. An upright one for Shorts, which some older ones don't have
+export function youtubeStill(post, tries = 0) {
+  const names = isWide(post) ? ["hq720", "mqdefault"] : ["oardefault", "hqdefault"];
+  return names[tries] ? `https://i.ytimg.com/vi/${post.id.slice(3)}/${names[tries]}.jpg` : null;
+}

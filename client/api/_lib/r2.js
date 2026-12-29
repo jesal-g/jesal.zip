@@ -35,8 +35,14 @@ export function signedUrl(method, key, seconds, now = new Date()) {
   return `https://${host}${path}?${query}&X-Amz-Signature=${hmac(signing, toSign).toString("hex")}`;
 }
 
-export async function putFile(key, bytes, type) {
-  const res = await fetch(signedUrl("PUT", key, 300), { method: "PUT", body: bytes, headers: { "Content-Type": type } });
+export async function getFile(key) {
+  const res = await fetch(signedUrl("GET", key, 300));
+  if (!res.ok) throw new Error(`R2 download failed: ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+export async function putFile(key, bytes, type, keep) {
+  const headers = { "Content-Type": type, ...(keep ? { "Cache-Control": keep } : {}) };
+  const res = await fetch(signedUrl("PUT", key, 300), { method: "PUT", body: bytes, headers });
   if (!res.ok) throw new Error(`R2 upload failed: ${res.status}`);
 }
 export async function deleteFile(key) {

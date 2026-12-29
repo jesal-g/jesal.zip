@@ -12,6 +12,11 @@ export const removeItem = (slug, id) => call(at(slug, id), { method: "DELETE" })
 
 export const getVideo = (slug, id) => call(`/api/dashboard-video?d=${encodeURIComponent(slug)}&id=${encodeURIComponent(id)}`).then((r) => r.url);
 
+// For browsing by picture: { id: { still, clip } }, and having them made the first time
+const video = (slug, rest) => `/api/dashboard-video?d=${encodeURIComponent(slug)}&${rest}`;
+export const getPictures = (slug, ids) => call(video(slug, `pictures=${ids.map(encodeURIComponent).join(",")}`)).then((r) => r.pictures);
+export const makePictures = (slug, id) => call(video(slug, `id=${encodeURIComponent(id)}`), { method: "POST", body: { pictures: true } }).then((r) => r.video);
+
 // Imports go up in batches, last ones first, so the newest saves end up on top
 export async function addItems(slug, items, onProgress) {
   let added = 0;

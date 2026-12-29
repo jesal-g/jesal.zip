@@ -208,7 +208,7 @@ const CopyLink = ({ slug, id }) => {
 
 // One saved post, opened: name, video, and the recipe when the caption has one
 // ai: "busy" while AI watches the video, or what went wrong
-const Item = ({ item, dashboard, canEdit, ai, onAskAi, groups, getVideo, grams, setGrams, onTag, onSave, onRemove, onBack }) => {
+const Item = ({ item, dashboard, canEdit, ai, onAskAi, groups, getVideo, grams, setGrams, onTag, onSave, onRemove, onBack, from = "list" }) => {
   const [tab, setTab] = useState("recipe"); // narrow windows show one side at a time
   const [editing, setEditing] = useState(false);
   const [writing, setWriting] = useState(() => canEdit && Boolean(readDraft(dashboard.slug, item.id))); // editing the recipe itself
@@ -230,7 +230,7 @@ const Item = ({ item, dashboard, canEdit, ai, onAskAi, groups, getVideo, grams, 
     <article className="post-item h-full overflow-y-auto" aria-label={item.title}>
       <header className="px-4 pb-5 pt-3 @sm/window:px-6" style={{ background: tint(kind.color) }}>
         <div className="flex items-center justify-between gap-2 text-sm">
-          <button type="button" onClick={onBack} className="-ml-2 rounded px-2 py-2 hover:bg-white/60 @lg/window:hidden">‹ Back to list</button>
+          <button type="button" onClick={onBack} className={`-ml-2 rounded px-2 py-2 hover:bg-white/60 ${from === "list" ? "@lg/window:hidden" : ""}`}>‹ Back to {from}</button>
           <span className="hidden @lg/window:block">{kind.label}{canEdit && item.recipe && !item.ai ? ", your version" : ""}</span>
           <span className="-mr-2 flex gap-1">
             <CopyLink slug={dashboard.slug} id={item.id} />

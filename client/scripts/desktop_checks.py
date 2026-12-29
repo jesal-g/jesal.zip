@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 
 from playwright.async_api import async_playwright
@@ -38,7 +39,10 @@ def ok(what, passed, got=""):
 
 async def stay_local(ctx):
     """Nothing outside this computer: Instagram's player and analytics just don't load"""
-    await ctx.route("**/*", lambda r: r.continue_() if re.match(r"(http://localhost|data:|blob:)", r.request.url) else r.abort())
+    async def bucket(r):
+        await r.fulfill(response=await r.fetch(url=BASE + "/made-up-bucket" + urllib.parse.urlparse(r.request.url).path))
+
+    await ctx.route("**/*", lambda r: bucket(r) if "r2.cloudflarestorage.com" in r.request.url else r.continue_() if re.match(r"(http://localhost|data:|blob:)", r.request.url) else r.abort())
 
 
 def code(step):
@@ -236,6 +240,40 @@ async def clicks():
         await R.get_by_role("button", name="Remove it for good?").click()
         await pg.wait_for_timeout(500)
         ok("removing a post works", len((await s.api("/api/dashboards?d=recipes"))["items"]) == len(items) - 1)
+
+        # Browsing by picture
+        await R.get_by_role("button", name="Pictures", exact=True).click()
+        wall = R.get_by_label("Pictures of recipes")
+        await wall.locator("img").nth(7).wait_for(timeout=30000)
+        ok("saved videos turn into pictures", await wall.locator("button[data-id]").count() >= 34, await wall.locator("button[data-id]").count())
+        ok("a recipe without a video shows its name", "Lemon Orzo" in await wall.locator("button[data-id]").nth(1).inner_text())
+        third = wall.locator("button[data-id]").nth(2)
+        await third.hover()
+        await wall.locator("video").wait_for(timeout=5000)
+        await pg.wait_for_timeout(900)
+        ok("the one under the mouse plays, without sound", await wall.evaluate("e => [...e.querySelectorAll('video')].map(v => [v.muted, v.paused, v.currentTime > 0]).join()") == "true,false,true")
+        await wall.locator("button[data-id]").nth(3).hover()
+        await pg.wait_for_timeout(700)
+        ok("only one plays at a time", await wall.locator("video").count() == 1 and await third.locator("video").count() == 0)
+        await wall.evaluate("e => e.scrollTo(0, 700)")
+        await pg.wait_for_timeout(400)
+        await wall.locator("button[data-id]").nth(12).click()
+        await R.get_by_role("button", name="Back to pictures").click()
+        ok("coming back from a recipe keeps your place", await wall.evaluate("e => e.scrollTop") > 500)
+        await R.get_by_role("button", name=re.compile("^Desserts")).click()
+        ok("categories work on pictures too", await wall.locator("button[data-id]").count() == 4)
+        await R.get_by_role("button", name=re.compile("^All recipes")).click()
+        touch = {"pointerType": "touch", "clientX": 300, "clientY": 300, "bubbles": True}
+        fourth = wall.locator("button[data-id]").nth(3)
+        await fourth.dispatch_event("pointerdown", touch)
+        await pg.wait_for_timeout(1200)
+        ok("a resting finger plays it bigger", await R.get_by_role("status").locator("video").count() == 1)
+        await fourth.dispatch_event("pointerup", touch)
+        await fourth.dispatch_event("click", {"bubbles": True})
+        ok("and letting go doesn't open it", await R.get_by_role("status").locator("video").count() == 0 and "#" not in pg.url)
+        await s.go("/dashboards/recipes", 1200)
+        ok("it opens the way you left it", await wall.is_visible())
+        await R.get_by_role("button", name="List", exact=True).click()
 
         # Adding by link
         async def paste(link):
