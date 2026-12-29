@@ -29,7 +29,9 @@ const Still = ({ item, link, onGone }) => {
   const [tries, setTries] = useState(0);
   if (isYouTube(item)) {
     const src = youtubeStill(item, tries);
-    return src && <img src={src} alt="" draggable={false} onError={() => setTries(tries + 1)} className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${!isWide(item) && tries ? "scale-[1.8]" : ""}`} />;
+    // For a picture it doesn't have, YouTube sends a tiny gray one instead of an error
+    const missing = (e) => e.currentTarget.naturalWidth <= 120 && setTries(tries + 1);
+    return src && <img src={src} alt="" draggable={false} onError={() => setTries(tries + 1)} onLoad={missing} className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${!isWide(item) && tries ? "scale-[1.45]" : ""}`} />;
   }
   return link && <img src={link.still} alt="" draggable={false} onError={onGone} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />;
 };
