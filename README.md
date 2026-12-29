@@ -118,7 +118,7 @@ A dashboard is a list of saved posts. The page draws whatever its template says
 - **Names and categories:** a new save starts with a guess from its caption. When its video arrives, Google's AI reads the caption, looks at six
   moments of the video, and gives it a proper name and category (`api/_lib/naming.js`). What you change by hand stays. **Edit** has a button to ask again.
 - **New saves:** `POST /api/dashboard-sync?d=recipes` with `Authorization: Bearer <SYNC_KEY>` adds posts that
-  aren't there yet. `GET` lists the ids it already has and the ones still missing a video. Set `SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
+  aren't there yet. `GET` lists the ids it already has, and the ones still missing a caption or a video. Set `SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
 
 ## Drills
 
