@@ -1,5 +1,8 @@
 // Calls to the /api functions. Errors carry the server's message and HTTP status.
 
+let refused = () => {};
+export const whenRefused = (fn) => (refused = fn); // session.js: asks you to sign in
+
 export async function call(path, options = {}) {
   const res = await fetch(path, {
     credentials: "same-origin",
@@ -11,6 +14,7 @@ export async function call(path, options = {}) {
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.status = res.status;
+    if (res.status === 401 && path !== "/api/login") refused(); // there it means the code was wrong
     throw err;
   }
   return data;

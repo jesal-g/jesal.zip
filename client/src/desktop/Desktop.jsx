@@ -1,12 +1,13 @@
 import { lazy, Suspense } from "react";
 import Home from "../home/Home";
-import { APP_WINDOWS, appFor } from "./apps";
+import { APP_WINDOWS, PRIVATE, appFor } from "./apps";
 import { useUnzipped } from "../home/zip";
 import { Dock } from "./Dock";
 import MenuBar from "./MenuBar";
 import { useDesktopSize } from "./layout";
 import { useUrl } from "./router";
 import { useSession } from "./session";
+import SignIn from "./SignIn";
 import { useWindows } from "./windows";
 
 // p5 is most of the bundle; load it separately so windows show right away
@@ -22,7 +23,7 @@ const APPS = {
 const Desktop = () => {
   const windows = useWindows();
   const { phone } = useDesktopSize();
-  const { counts } = useSession();
+  const { signedIn, lapsed, visit } = useSession();
   const unzipped = useUnzipped();
   const here = appFor(new URL(useUrl(), window.location.href).pathname) === "home";
 
@@ -36,16 +37,17 @@ const Desktop = () => {
       <MenuBar />
       <main className="absolute inset-0 isolate z-0">
         {(here || !phone) && <Home here={here} />}
-        {APP_WINDOWS.filter((id) => windows[id].live).map((id) => {
+        {APP_WINDOWS.filter((id) => windows[id].live && (signedIn || lapsed || !PRIVATE.includes(id))).map((id) => {
           const App = APPS[id];
           return (
-            <Suspense key={`${id}-${counts[id]}`} fallback={null}>
+            <Suspense key={`${id}-${visit}`} fallback={null}>
               <App url={windows[id].url} />
             </Suspense>
           );
         })}
       </main>
       {(unzipped || !here) && <Dock />}
+      <SignIn />
     </div>
   );
 };

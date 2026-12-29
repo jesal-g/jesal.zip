@@ -55,8 +55,7 @@ const HOME = "/dashboards";
 
 // One dashboard: categories, list, open post. Everything specific to it comes from `dashboard`.
 // open: the id of the open post, or ""
-const Dashboard = ({ dashboard, items: loaded, api, open }) => {
-  const [items, setItems] = useState(loaded);
+const Dashboard = ({ dashboard, items, setItems, api, open }) => {
   const [kind, setKind] = useState("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("new");

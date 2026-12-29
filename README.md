@@ -33,7 +33,9 @@ description.
   you is marked `secret` and shows once you're signed in.
 - **`kept.js`** has `useKept`, a `useState` for something you type. It's kept in the browser, because closing a window throws
   away everything else.
-- **`session.js`** knows whether you're signed in, for the whole desktop.
+- **`session.js`** knows whether you're signed in, for the whole desktop and every open tab, and **`SignIn.jsx`** is the one
+  window that asks. Pages don't handle signing in: a private one isn't started until you're in (`PRIVATE` in `apps.js`), and
+  when the server refuses something the window comes up on top of what you have open.
 - **`motion.js`** says who asked their device for less motion. They get no animations.
 
 A window can be narrow on a wide screen, so what's in it goes by the window's width: `@sm/window:` and `@lg/window:`
@@ -128,7 +130,7 @@ Setup, once:
 2. Run `node client/scripts/totp-setup.mjs`. Add `TOTP_SECRET` and `SESSION_SECRET` under
    **Settings → Environment Variables** (Production), and add the setup key to Google
    Authenticator.
-3. Redeploy. Sign in at `/tracker` with a code; the device stays signed in for 60 days.
+3. Redeploy. Sign in from the menu bar with a code; the device stays signed in for 60 days.
 
 **NeetCode only:** problems are tracked by their neetcode.io slug (e.g. `duplicate-integer`),
 never by LeetCode number. NeetCode's GitHub sync commits each solve to the public

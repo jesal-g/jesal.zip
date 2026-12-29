@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Window from "../desktop/Window";
-import { signedIn as desktopSignedIn } from "../desktop/session";
+import { useSession } from "../desktop/session";
 import Dashboard from "./Dashboard";
-import LoginForm from "../tracker/LoginForm";
 import * as api from "./api";
 import Button from "../ui/Button";
-import { BigTitle } from "../ui/Title";
 
 const HOME = "/dashboards";
 const slugOf = (url) => (url.match(/^\/dashboards\/([a-z0-9-]+)/) || [])[1] || null;
@@ -30,33 +28,31 @@ const FolderIcon = () => (
 const DashboardsApp = ({ url }) => {
   const [state, setState] = useState({ view: "loading" });
   const current = slugOf(url);
+  const { turn } = useSession();
 
   const latest = useRef(0); // only the newest load counts, however slow an older one was
   const load = useCallback(async () => {
     const turn = ++latest.current;
     const show = (next) => turn === latest.current && setState(next);
-    show({ view: "loading" });
+    // Signing in again reads the open dashboard again without closing it
+    setState((now) => (current && now.slug === current ? now : { view: "loading" }));
     try {
-      const session = await api.getSession();
-      if (!session.authed) show({ view: "login", configured: session.configured });
-      else if (current) show({ view: "dashboard", slug: current, ...(await api.getDashboard(current)) });
+      if (current) show({ view: "dashboard", slug: current, ...(await api.getDashboard(current)) });
       else show({ view: "hub", dashboards: await api.getDashboards() });
     } catch (e) {
-      show(e.status === 401 ? { view: "login", configured: true } : { view: "error", message: e.message });
+      show(e.status === 401 ? { view: "locked" } : { view: "error", message: e.message });
     }
   }, [current]);
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, turn]);
 
-  const signedIn = () => {
-    desktopSignedIn("dashboards");
-    return load();
-  };
+  const setItems = (change) => setState((now) => ({ ...now, items: typeof change === "function" ? change(now.items) : change }));
 
+  if (state.view === "locked") return null; // the sign-in window is up (desktop/SignIn.jsx)
   if (state.view === "dashboard" && state.slug === current) {
-    return <Dashboard key={current} dashboard={state.dashboard} items={state.items} api={api} open={postOf(url)} />;
+    return <Dashboard key={current} dashboard={state.dashboard} items={state.items} setItems={setItems} api={api} open={postOf(url)} />;
   }
 
   const path = [{ label: "jesal.zip", href: "/" }, { label: "dashboards", href: current ? HOME : undefined }, ...(current ? [{ label: current }] : [])];
@@ -69,12 +65,6 @@ const DashboardsApp = ({ url }) => {
             <p>{state.message}</p>
             <Button onClick={load}>Try again</Button>
           </div>
-        )}
-        {state.view === "login" && (
-          <>
-            <BigTitle className="mb-5 text-3xl">Sign in</BigTitle>
-            {state.configured ? <LoginForm onSignedIn={signedIn} /> : <p className="max-w-prose font-sans">The database or login secrets aren&apos;t set up on this deployment.</p>}
-          </>
         )}
         {state.view === "hub" && (
           <ul className="flex flex-wrap gap-6">

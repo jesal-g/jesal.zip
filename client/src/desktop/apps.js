@@ -4,6 +4,8 @@ import { onLeetHost } from "../tracker/host";
 // an address of their own.
 export const HOME_WINDOWS = ["readme", "photo", "resume"];
 export const APP_WINDOWS = ["tracker", "drill", "dashboards"];
+// Only for you: they show nothing until you're signed in
+export const PRIVATE = ["tracker", "drill"];
 // What the menu bar calls the app you're in. A drill is part of the tracker.
 export const NAMES = { tracker: "Tracker", drill: "Tracker", dashboards: "Dashboards" };
 

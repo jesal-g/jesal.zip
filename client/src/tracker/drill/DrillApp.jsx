@@ -3,10 +3,9 @@ import * as api from "../api";
 import { DRILLS, drillUrl, getDrill } from "../drills";
 import { buildSource, summarize } from "../drills/parse";
 import { applyAttempt, localDate, niceDate, relative } from "../srs";
-import LoginForm from "../LoginForm";
 import Window from "../../desktop/Window";
 import { useKept } from "../../desktop/kept";
-import { signedIn as desktopSignedIn } from "../../desktop/session";
+import { useSession } from "../../desktop/session";
 import { useIsFront } from "../../desktop/windows";
 import { clearDraft, loadDraft, saveDraft } from "./draft";
 import Button from "../../ui/Button";
@@ -133,7 +132,8 @@ function Results({ result, running, error }) {
 
 const Drill = ({ drill }) => {
   const front = useIsFront("drill");
-  const [auth, setAuth] = useState("checking"); // "checking" | "unconfigured" | "out" | "in"
+  const [loaded, setLoaded] = useState(false);
+  const { signedIn, turn } = useSession();
   const [loadError, setLoadError] = useState("");
   const [problems, setProblems] = useState({});
   const [draft] = useState(() => loadDraft(drill.id));
@@ -158,28 +158,20 @@ const Drill = ({ drill }) => {
 
   const load = useCallback(async () => {
     try {
-      const s = await api.getSession();
-      if (!s.configured) return setAuth("unconfigured");
-      if (!s.authed) return setAuth("out");
       setProblems((await api.getProblems()).problems || {});
       setLoadError("");
-      setAuth("in");
+      setLoaded(true);
     } catch (e) {
-      if (e.status === 401) setAuth("out");
-      else setLoadError("Couldn't reach the server. Reload to try again.");
+      if (e.status !== 401) setLoadError(`Couldn't load your progress: ${e.message}`);
     }
   }, []);
   // Read again each time you come back: the tracker may have changed this drill's record meanwhile
   useEffect(() => {
     if (front) load();
-  }, [front, load]);
-  const signedIn = () => {
-    desktopSignedIn("drill");
-    return load();
-  };
+  }, [front, load, turn]);
 
   // The clock counts while the drill is the window in front, and stops once it's rated
-  const ticking = auth === "in" && !saved && front;
+  const ticking = loaded && signedIn && !saved && front;
   useEffect(() => {
     if (!ticking) return;
     const id = setInterval(() => {
@@ -197,7 +189,7 @@ const Drill = ({ drill }) => {
   };
 
   const run = async () => {
-    if (running || auth !== "in") return;
+    if (running || !loaded) return;
     const mine = code.current;
     if (!mine.trim()) {
       setResult(null);
@@ -212,8 +204,7 @@ const Drill = ({ drill }) => {
       if (s.status === "passed") setPassedOnce(true);
     } catch (e) {
       setResult(null);
-      if (e.status === 401) setAuth("out"); // the draft is kept, so nothing is lost
-      else setRunError(`${e.message} Your code is safe; run it again.`);
+      setRunError(`${e.message} Your code is safe; run it again.`);
     }
     setRunning("");
   };
@@ -231,7 +222,6 @@ const Drill = ({ drill }) => {
       clearDraft(drill.id);
       setNote("");
     } catch (e) {
-      if (e.status === 401) setAuth("out");
       setSaveError(`Not saved: ${e.message}`);
     }
     setSaving(false);
@@ -296,7 +286,7 @@ const Drill = ({ drill }) => {
         <span className={`ml-auto tabular-nums ${late ? "text-red-700" : ""}`}>
           {clock(seconds)} of {drill.minutes} min{late ? ", over time" : ""}
         </span>
-        {auth === "in" && (
+        {loaded && (
           <Button look="second" onClick={startOver}>{confirmReset ? "Delete my code?" : "Start over"}</Button>
         )}
       </header>
@@ -307,20 +297,19 @@ const Drill = ({ drill }) => {
           note={saved ? "" : record?.note}
           hintsOpen={hintsOpen}
           onHint={() => setHintsOpen((n) => n + 1)}
-          answerReady={auth === "in" && (passedOnce || late || failed)}
+          answerReady={loaded && (passedOnce || late || failed)}
         />
 
-        {auth !== "in" ? (
-          <Pane title="Sign in">
+        {!loaded ? (
+          <Pane title={drill.file}>
             <div className="p-4 text-sm">
               {loadError ? (
-                <p role="alert" className="font-sans text-red-700">{loadError}</p>
-              ) : auth === "checking" ? (
-                <p role="status">Loading…</p>
-              ) : auth === "unconfigured" ? (
-                <p className="font-sans">Sign-in isn&apos;t set up here. Add TOTP_SECRET and SESSION_SECRET for this environment in Vercel, then redeploy.</p>
+                <div className="grid justify-items-start gap-3">
+                  <p role="alert" className="font-sans text-red-700">{loadError}</p>
+                  <Button onClick={load}>Try again</Button>
+                </div>
               ) : (
-                <LoginForm onSignedIn={signedIn} />
+                <p role="status">Loading…</p>
               )}
             </div>
           </Pane>
