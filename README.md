@@ -127,6 +127,7 @@ file.** [client/drills/README.md](client/drills/README.md) has the steps and the
 
 `client/api/` holds Vercel serverless functions (12, the most the free plan allows, so add to one rather than making a new one) backed by Upstash
 Redis. The Redis keys start with `lc:` from when this tracked only LeetCode; renaming them would lose the data. Only one person can sign in: whoever has the authenticator secret.
+Guesses are counted before the code is checked: 5 wrong codes per address in 15 minutes, and 10 a day from everyone together (`api/_lib/auth.js`).
 
 Setup, once:
 

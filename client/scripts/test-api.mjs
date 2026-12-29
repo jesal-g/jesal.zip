@@ -65,6 +65,7 @@ globalThis.fetch = async (url, opts) => {
     case "SET": store.set(a[0], a[1]); result = "OK"; break;
     case "DEL": a.forEach((k) => { store.delete(k); hashes.delete(k); }); result = 1; break;
     case "INCR": store.set(a[0], String(Number(store.get(a[0]) || 0) + 1)); result = Number(store.get(a[0])); break;
+    case "DECR": store.set(a[0], String(Number(store.get(a[0]) || 0) - 1)); result = Number(store.get(a[0])); break;
     case "EXPIRE": result = 1; break;
     case "HGET": result = hashes.get(a[0])?.get(a[1]) ?? null; break;
     case "HSET": { const h = hashes.get(a[0]) || new Map(); for (let i = 1; i < a.length; i += 2) h.set(a[i], a[i+1]); hashes.set(a[0], h); result = 1; break; }
@@ -125,9 +126,22 @@ r = await call(problems, { method: "PUT", body: { records: [JSON.parse(old(217, 
 r = await call(problems, { cookie }); assert(r.data.problems["duplicate-integer"].attempts.length === 3 && r.data.problems["duplicate-integer"].next === "2026-10-12", "restoring an old backup merges into the NeetCode record instead of replacing it");
 r = await call(problems, { method: "DELETE", query: { id: "lru-cache" }, cookie }); r = await call(problems, { cookie });
 assert(!r.data.problems["lru-cache"], "delete works");
+store.delete("lc:login:fail:day");
 for (let i = 0; i < 5; i++) await call(login, { method: "POST", body: { code: "111111" }, ip: "9.9.9.9" });
 r = await call(login, { method: "POST", body: { code: totpAt(process.env.TOTP_SECRET, Math.floor(Date.now() / 30000) + 1) }, ip: "9.9.9.9" });
 assert(r.status === 429, "locked after 5 wrong codes, even with a valid one");
+const statuses = (list) => list.reduce((n, x) => ({ ...n, [x.status]: (n[x.status] || 0) + 1 }), {});
+const guess = (ip, code = "111111") => call(login, { method: "POST", body: { code }, ip });
+store.delete("lc:login:fail:day");
+let many = statuses(await Promise.all(Array.from({ length: 200 }, () => guess("7.7.7.7"))));
+assert(many[401] === 5 && many[429] === 195, "200 guesses sent at once only get 5 tries");
+store.delete("lc:login:fail:day");
+many = statuses(await Promise.all(Array.from({ length: 200 }, (_, i) => guess(`6.6.6.${i}`))));
+assert(many[401] === 10 && many[429] === 190, "and 10 a day from everywhere together");
+r = await guess("5.5.5.5", "not a code"); assert(r.status === 401, "something that isn't six digits doesn't count");
+store.delete("lc:login:fail:day");
+await call(login, { method: "POST", body: { code: totpAt(process.env.TOTP_SECRET, Math.floor(Date.now() / 30000) + 1) }, ip: "4.4.4.4" });
+assert(Number(store.get("lc:login:fail:day")) === 0, "a right code doesn't use up a try");
 r = await call(inbox, { cookie });
 let ids = r.data.inbox.map((e) => e.id).sort().join();
 assert(r.status === 200 && ids === "add-lru-cache,nc-anagram-groups,nc-is-palindrome,nc-two-integer-sum", "old inbox moved, new NeetCode solves synced");

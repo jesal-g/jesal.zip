@@ -94,6 +94,7 @@ globalThis.fetch = async (url, opts) => {
   else if (cmd === "SET") { store.set(a[0], a[1]); result = "OK"; }
   else if (cmd === "DEL") { a.forEach((k) => { store.delete(k); hashes.delete(k); }); result = 1; }
   else if (cmd === "INCR") { store.set(a[0], String(Number(store.get(a[0]) || 0) + 1)); result = Number(store.get(a[0])); }
+  else if (cmd === "DECR") { store.set(a[0], String(Number(store.get(a[0]) || 0) - 1)); result = Number(store.get(a[0])); }
   else if (cmd === "EXPIRE") result = 1;
   else if (cmd === "HGET") result = hashes.get(a[0])?.get(a[1]) ?? null;
   else if (cmd === "HSET") { const h = hashes.get(a[0]) || new Map(); for (let i = 1; i < a.length; i += 2) h.set(a[i], a[i + 1]); hashes.set(a[0], h); result = 1; }

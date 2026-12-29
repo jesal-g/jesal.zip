@@ -9,6 +9,9 @@ export default async function handler(req, res) {
     if (outcome === "locked") {
       return res.status(429).json({ error: "Too many wrong codes. Try again in 15 minutes." });
     }
+    if (outcome === "closed") {
+      return res.status(429).json({ error: "Too many wrong codes today, so signing in is off for up to a day. Devices already signed in still work." });
+    }
     if (outcome !== "ok") return res.status(401).json({ error: "That code didn't work. Check your authenticator and try again." });
     res.setHeader("Set-Cookie", sessionCookie(makeSession()));
     return res.status(200).json({ ok: true });

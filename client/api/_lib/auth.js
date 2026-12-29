@@ -7,9 +7,11 @@ const COOKIE = "lc_session";
 export const SESSION_DAYS = 60;
 const STEP = 30; // seconds per TOTP code
 
-// Brute-force limits: a 6-digit code has 1,000,000 values, so cap guesses hard.
-const FAILS_PER_IP = 5; // per 15 minutes
-const FAILS_GLOBAL = 20; // per hour, across all IPs
+// Limits on guessing. A code has 1,000,000 values and three work at any moment, so guesses have to be few:
+// 10 a day gives someone who never stops about a 1% chance in a year. The price is that they could use up the
+// 10 and block new sign-ins for a day. Devices that are signed in don't notice.
+const PER_IP = { most: 5, seconds: 15 * 60 };
+const EVERYONE = { most: 10, seconds: 24 * 60 * 60 };
 
 function base32Decode(s) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -93,25 +95,30 @@ export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite
 const clientIp = (req) =>
   String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
 
-// Checks a code with rate limiting and replay protection.
-// Resolves "ok", "invalid", or "locked".
-export async function checkLogin(req, code) {
-  const ipKey = `lc:login:fail:${clientIp(req)}`;
-  const globalKey = "lc:login:fail:all";
-  const [ipFails, globalFails] = await Promise.all([redis("GET", ipKey), redis("GET", globalKey)]);
-  if (Number(ipFails) >= FAILS_PER_IP || Number(globalFails) >= FAILS_GLOBAL) return "locked";
+// Counts one guess and says whether it's still allowed. Counting comes before checking the code, so many
+// guesses sent at the same moment can't all slip in before the first one is counted.
+async function allowed(key, { most, seconds }) {
+  const guesses = Number(await redis("INCR", key));
+  await redis("EXPIRE", key, String(seconds), "NX");
+  return guesses <= most;
+}
 
-  const step = matchTotp(process.env.TOTP_SECRET, String(code || "").trim());
+// Checks a code, with limits on guessing and each code working once.
+// Resolves "ok", "invalid", "locked" (this address, for 15 minutes) or "closed" (everyone, for up to a day).
+export async function checkLogin(req, given) {
+  const code = String(given || "").trim();
+  if (!/^\d{6}$/.test(code)) return "invalid"; // can't be right, so it isn't a guess
+  const ipKey = `lc:login:fail:${clientIp(req)}`;
+  const dayKey = "lc:login:fail:day";
+  if (!(await allowed(ipKey, PER_IP))) return "locked";
+  if (!(await allowed(dayKey, EVERYONE))) return "closed";
+
+  const step = matchTotp(process.env.TOTP_SECRET, code);
   // Each code works once: reject a step at or before the last one used.
   const last = Number(await redis("GET", "lc:totp:last")) || 0;
-  if (step !== null && step > last) {
-    await redis("SET", "lc:totp:last", String(step));
-    await redis("DEL", ipKey);
-    return "ok";
-  }
-  await redis("INCR", ipKey);
-  await redis("EXPIRE", ipKey, "900", "NX");
-  await redis("INCR", globalKey);
-  await redis("EXPIRE", globalKey, "3600", "NX");
-  return "invalid";
+  if (step === null || step <= last) return "invalid";
+  await redis("SET", "lc:totp:last", String(step));
+  await redis("DEL", ipKey);
+  await redis("DECR", dayKey); // a right code isn't a guess
+  return "ok";
 }
