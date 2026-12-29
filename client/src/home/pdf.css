@@ -1,0 +1,37 @@
+.pdf-page {
+  position: relative;
+  margin-inline: auto;
+}
+.pdf-page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The words sit invisibly on top of the picture, where pdf.js puts them */
+.pdf-words {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+}
+.pdf-words :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+.pdf-words ::selection {
+  background: rgb(37 99 235 / 0.3);
+}
+.pdf-page > a {
+  position: absolute;
+  border-radius: 2px;
+}
+.pdf-page > a:focus-visible {
+  outline: 2px solid #3b82f6;
+}

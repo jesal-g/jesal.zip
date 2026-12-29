@@ -1,5 +1,6 @@
 // The site with its /api, on a fake Redis filled with made-up data, for looking at signed-in pages.
 // Usage: npm run dev:signed-in, then open the address it prints. Nothing here touches the real database.
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import { createServer } from "vite";
 
@@ -60,8 +61,24 @@ for (let i = 0; i < 40; i++) {
 }
 hashes.set("ig:items:recipes", items);
 
+// A one-page PDF standing in for the resume. RESUME_FILE=path/to/a.pdf uses a real one instead.
+const line = "BT /F1 28 Tf 72 700 Td (A sample resume) Tj ET";
+const samplePdf = `%PDF-1.4
+1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj
+2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj
+3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>> endobj
+4 0 obj <</Length ${line.length}>> stream
+${line}
+endstream endobj
+5 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica>> endobj
+trailer <</Root 1 0 R>>`;
+process.env.RESUME_DOC_ID = "a-made-up-google-doc-id";
+
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, opts) => {
+  if (String(url).startsWith("https://docs.google.com/")) {
+    return new Response(process.env.RESUME_FILE ? readFileSync(process.env.RESUME_FILE) : samplePdf);
+  }
   if (!String(url).startsWith("https://fake-redis.local")) {
     if (/github|godbolt|r2\.cloudflarestorage|cdninstagram/.test(String(url))) throw new TypeError("no outside calls locally");
     return realFetch(url, opts);
@@ -73,6 +90,7 @@ globalThis.fetch = async (url, opts) => {
   else if (cmd === "DEL") { a.forEach((k) => { store.delete(k); hashes.delete(k); }); result = 1; }
   else if (cmd === "INCR") { store.set(a[0], String(Number(store.get(a[0]) || 0) + 1)); result = Number(store.get(a[0])); }
   else if (cmd === "EXPIRE") result = 1;
+  else if (cmd === "HGET") result = hashes.get(a[0])?.get(a[1]) ?? null;
   else if (cmd === "HSET") { const h = hashes.get(a[0]) || new Map(); for (let i = 1; i < a.length; i += 2) h.set(a[i], a[i + 1]); hashes.set(a[0], h); result = 1; }
   else if (cmd === "HGETALL") result = [...(hashes.get(a[0]) || new Map())].flat();
   else if (cmd === "HDEL") { a.slice(1).forEach((f) => hashes.get(a[0])?.delete(f)); result = 1; }
@@ -90,7 +108,7 @@ http.createServer(async (req, res) => {
     res.writeHead(302, { "Set-Cookie": `lc_session=${makeSession()}; Path=/; HttpOnly; SameSite=Strict`, Location: "/" });
     return res.end();
   }
-  const m = /^\/api\/([a-z-]+)$/.exec(url.pathname);
+  const m = /^\/api\/([a-z-]+)$/.exec(url.pathname === "/resume.pdf" ? "/api/resume" : url.pathname);
   if (!m) {
     if (/^\/tracker\/drill\/?$/.test(url.pathname)) req.url = `/tracker/drill/index.html${url.search}`;
     else if (/^\/tracker\/?$/.test(url.pathname)) req.url = `/tracker/index.html${url.search}`;
@@ -101,6 +119,7 @@ http.createServer(async (req, res) => {
   req.body = body ? JSON.parse(body) : undefined;
   req.query = Object.fromEntries(url.searchParams);
   res.status = (c) => { res.statusCode = c; return res; };
+  res.send = (d) => res.end(d);
   res.json = (d) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(d)); };
   try {
     const { default: handler } = await import(api(m[1]));

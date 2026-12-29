@@ -5,6 +5,7 @@
     { "source": "/leetcode/", "destination": "/tracker", "permanent": false }
   ],
   "rewrites": [
+    { "source": "/resume.pdf", "destination": "/api/resume" },
     { "source": "/insta-dashboards/:slug", "destination": "/insta-dashboards" }
   ],
   "functions": {

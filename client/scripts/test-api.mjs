@@ -29,6 +29,8 @@ const githubCommits = [
 let githubCalls = 0;
 let runner = null; // what the fake Compiler Explorer answers
 let runnerSaw = null;
+let doc = "%PDF-1.7 first version"; // what Google Docs exports
+let docUrl = "";
 const bucket = new Map(); // the fake R2
 let cdn = { ok: true, type: "video/mp4", bytes: Buffer.from("video-bytes") };
 globalThis.fetch = async (url, opts) => {
@@ -40,6 +42,11 @@ globalThis.fetch = async (url, opts) => {
   }
   if (new URL(url).hostname.endsWith(".cdninstagram.com")) {
     return { ok: cdn.ok, headers: new Headers({ "content-type": cdn.type }), arrayBuffer: async () => cdn.bytes };
+  }
+  if (String(url).startsWith("https://docs.google.com/")) {
+    docUrl = String(url);
+    if (doc === "down") throw new TypeError("fetch failed");
+    return new Response(doc);
   }
   if (String(url).startsWith("https://godbolt.org/")) {
     runnerSaw = { url: String(url), body: JSON.parse(opts.body) };
@@ -58,6 +65,7 @@ globalThis.fetch = async (url, opts) => {
     case "DEL": a.forEach((k) => { store.delete(k); hashes.delete(k); }); result = 1; break;
     case "INCR": store.set(a[0], String(Number(store.get(a[0]) || 0) + 1)); result = Number(store.get(a[0])); break;
     case "EXPIRE": result = 1; break;
+    case "HGET": result = hashes.get(a[0])?.get(a[1]) ?? null; break;
     case "HSET": { const h = hashes.get(a[0]) || new Map(); for (let i = 1; i < a.length; i += 2) h.set(a[i], a[i+1]); hashes.set(a[0], h); result = 1; break; }
     case "HGETALL": result = [...(hashes.get(a[0]) || new Map())].flat(); break;
     case "HDEL": a.slice(1).forEach((f) => hashes.get(a[0])?.delete(f)); result = 1; break;
@@ -76,10 +84,11 @@ const run = (await import(`${API}/run.js`)).default;
 const insta = (await import(`${API}/insta.js`)).default;
 const sync = (await import(`${API}/insta-sync.js`)).default;
 const video = (await import(`${API}/insta-video.js`)).default;
+const resume = (await import(`${API}/resume.js`)).default;
 function call(handler, { method = "GET", body, query, cookie, key, ip = "1.1.1.1" } = {}) {
   return new Promise((resolve) => {
     const res = { headers: {}, statusCode: 200, setHeader(k, v) { this.headers[k] = v; },
-      status(c) { this.statusCode = c; return this; }, json(d) { resolve({ status: this.statusCode, data: d, headers: this.headers }); } };
+      status(c) { this.statusCode = c; return this; }, json(d) { resolve({ status: this.statusCode, data: d, headers: this.headers }); }, send(d) { this.json(d); } };
     handler({ method, body, query: query || {}, headers: { cookie, authorization: key && `Bearer ${key}`, "x-forwarded-for": ip } }, res);
   });
 }
@@ -228,4 +237,19 @@ const batch = (from) => Array.from({ length: 100 }, (_, i) => ({ link: reel(`P${
 await call(insta, { method: "POST", query: d, cookie, body: { items: batch(100) } }); await call(insta, { method: "POST", query: d, cookie, body: { items: batch(0) } });
 r = await call(insta, { query: d, cookie }); assert(r.data.items.slice(0, 200).every((it, i) => it.id === `P${i}`), "a long import keeps Instagram's order across batches");
 r = await call(insta, { method: "DELETE", query: { ...d, id: "BBB" }, cookie }); r = await call(insta, { query: d, cookie }); assert(r.data.items.length === 202, "remove takes a post off the dashboard");
+const errors = console.error;
+console.error = () => {}; // the checks below fail on purpose
+r = await call(resume); assert(r.status === 503, "resume: says so when the doc isn't set up");
+process.env.RESUME_DOC_ID = "a-made-up-google-doc-id";
+r = await call(resume); assert(r.status === 200 && String(r.data) === "%PDF-1.7 first version" && docUrl.includes("/a-made-up-google-doc-id/export?format=pdf"), "resume comes from the Google Doc, without signing in");
+assert(r.headers["Content-Type"] === "application/pdf" && /^inline/.test(r.headers["Content-Disposition"]), "resume opens in the browser");
+assert(!JSON.stringify(r.headers).includes("made-up-google-doc"), "the doc's id isn't sent to visitors");
+doc = "%PDF-1.7 second version";
+r = await call(resume); assert(String(r.data) === "%PDF-1.7 second version", "a change in the doc shows up");
+doc = "down";
+r = await call(resume); assert(r.status === 200 && String(r.data) === "%PDF-1.7 second version", "the last good copy is sent when Google doesn't answer");
+doc = "<html>Sign in to continue</html>";
+r = await call(resume); assert(String(r.data) === "%PDF-1.7 second version", "and when the doc is no longer shared");
+r = await call(resume, { method: "POST" }); assert(r.status === 405, "resume is read-only");
+console.error = errors;
 console.log("all API checks passed");

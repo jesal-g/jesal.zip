@@ -28,17 +28,23 @@ const between = (n, low, high) => Math.min(Math.max(n, low), Math.max(low, high)
 const SMALLEST = { readme: [260, 260], photo: [160, 188], resume: [280, 240] };
 export const smallest = (id) => SMALLEST[id] || [360, 320];
 
-// The usual place of each window. Apps use everything. The files on home share it: README with the photo
-// beside it, and the resume below.
+// The usual place of each window. Apps use everything. The files on home share it: README over a small photo
+// on the left and the resume on the right, or on a narrow screen the resume below both.
 export function usualBox(id, { w, h }) {
   const all = { x: GAP, y: GAP, w: w - 2 * GAP, h: h - 2 * GAP };
   if (APP_WINDOWS.includes(id)) return all;
-  const resume = Math.round(between(all.h * (w < 900 ? 0.56 : 0.46), 360, all.h - 300));
-  const top = all.h - GAP - resume;
-  const photo = Math.round(Math.min(all.w * 0.4, (top - TITLE_BAR) * 0.76));
-  if (id === "readme") return { ...all, w: all.w - GAP - photo, h: top };
-  if (id === "photo") return { ...all, x: all.x + all.w - photo, w: photo, h: top };
-  return { ...all, y: all.y + top + GAP, h: resume };
+  if (w < 900) {
+    const top = Math.round(between(all.h * 0.4, 300, 420));
+    const photo = Math.round(Math.min(all.w * 0.4, (top - TITLE_BAR) * 0.8));
+    if (id === "readme") return { ...all, w: all.w - GAP - photo, h: top };
+    if (id === "photo") return { ...all, x: all.x + all.w - photo, w: photo, h: top };
+    return { ...all, y: all.y + top + GAP, h: all.h - GAP - top };
+  }
+  const left = Math.round(between(all.w * 0.28, 320, 480));
+  const photo = Math.round(Math.min(left * 0.8 + TITLE_BAR, all.h * 0.38));
+  if (id === "readme") return { ...all, w: left, h: all.h - GAP - photo };
+  if (id === "photo") return { ...all, y: all.y + all.h - photo, w: left, h: photo };
+  return { ...all, x: all.x + left + GAP, w: all.w - GAP - left };
 }
 
 // A window you placed, made to fit the browser it's in now. The saved box isn't changed, so making the
