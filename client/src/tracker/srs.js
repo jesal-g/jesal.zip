@@ -44,27 +44,22 @@ export function weekStart(d = new Date()) {
 }
 
 export function niceDate(iso) {
-  return parse(iso).toLocaleDateString(undefined, {
+  return parse(iso).toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
   });
 }
 
+// "2 days late", "today", "tomorrow", "in 3 days". The one way the site says how far off a day is
 export function relative(iso, today) {
   const n = daysBetween(today, iso);
-  if (n < 0) return `${-n}d overdue`;
+  if (n < 0) return `${-n} day${n === -1 ? "" : "s"} late`;
   if (n === 0) return "today";
   if (n === 1) return "tomorrow";
   return `in ${n} days`;
 }
 
-// How late a review is, or when it is. next: a day; null once it's mastered
-export function lateness(next, today) {
-  const n = daysBetween(next, today);
-  if (n > 0) return `${n} day${n === 1 ? "" : "s"} late`;
-  return relative(next, today);
-}
 export const levelText = (record) => (record.mastered ? "mastered" : `level ${record.stage} of ${MAX_LEVEL}`);
 
 const levelOf = (record) => (!record ? 0 : record.mastered ? MAX_LEVEL : record.stage || 0);

@@ -9,6 +9,7 @@ import Message from "../ui/Message";
 import { NothingOpen } from "../ui/Open";
 import { Panes, SIDE_ACTION, SideButton, SideFilters } from "../ui/Panes";
 import { History } from "../ui/Rating";
+import { Loading, Nothing, Trouble } from "../ui/State";
 import { dot } from "../ui/colors";
 import { Check, Input, Select } from "../ui/fields";
 import { fits, tagCounts, toggled } from "../ui/filters";
@@ -113,7 +114,9 @@ const SectionView = ({ t, section, names, at, settings, open, logInput }) => {
     rated.current = section === "today";
     if (section === "today") select(next?.id || "", true);
     const went = currentUrl();
-    const saved = entry ? await t.rateInbox(entry, { id: p.id, site: p.site }, result, note, solved) : await t.record({ id: p.id, site: p.site }, result, note);
+    const problem = { id: p.id, site: p.site };
+    const back = () => navigate(linkTo(id)); // Undo opens it again
+    const saved = entry ? await t.rateInbox(entry, problem, result, note, solved, back) : await t.record(problem, result, note, back);
     if (!saved && section === "today" && currentUrl() === went) navigate(linkTo(id), { replace: true }); // still here to try again
     return saved;
   };
@@ -156,18 +159,10 @@ const SectionView = ({ t, section, names, at, settings, open, logInput }) => {
       );
     }
     if (!shown.length) {
-      return (
-        <li className="grid justify-items-start gap-3 p-6 font-sans text-gray-700">
-          {section === "patterns" && t.patterns.loading ? "Loading…" : section === "patterns" && t.patterns.failed ? (
-            <span className="text-red-700">Couldn&apos;t load the pattern list. Reload to try again.</span>
-          ) : rows.length ? (
-            <>
-              <p>Nothing matches all of that.</p>
-              <Button onClick={clearAll} className="font-mono">Clear search and filters</Button>
-            </>
-          ) : EMPTY[section]}
-        </li>
-      );
+      if (section === "patterns" && t.patterns.loading) return <li><Loading /></li>;
+      if (section === "patterns" && t.patterns.failed) return <li><Trouble onRetry={t.patterns.retry}>The pattern list didn&apos;t load.</Trouble></li>;
+      if (rows.length) return <Nothing action={{ label: "Clear search and filters", run: clearAll }}>Nothing matches all of that.</Nothing>;
+      return <Nothing action={{ label: "Log an attempt", run: () => navigate(`${addressOf("today")}#${LOG}`) }}>{EMPTY[section]}</Nothing>;
     }
     if (section === "schedule") {
       return parts.map((g) => (

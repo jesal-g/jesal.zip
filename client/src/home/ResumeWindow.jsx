@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import Window from "../desktop/Window";
 import Button from "../ui/Button";
 import Link from "../ui/Link";
+import { Loading } from "../ui/State";
 
 // The PDF viewer is big, so it loads after the window is on screen
 const PdfPages = lazy(() => import("./PdfPages"));
@@ -15,7 +16,7 @@ const ResumeWindow = () => (
         <Button href={PDF} download="Jesal_Gandhi_Resume.pdf">Download</Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <Suspense fallback={<p role="status" className="p-5 text-sm">Loading…</p>}>
+        <Suspense fallback={<Loading />}>
           <PdfPages src={PDF} label="Jesal Gandhi's resume" />
         </Suspense>
       </div>

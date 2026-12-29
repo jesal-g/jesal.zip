@@ -77,6 +77,10 @@ class Session:
     def window(self, name):
         return self.page.locator(f'section[aria-label="{name}"]')
 
+    def notices(self):
+        """The messages in the top right"""
+        return self.page.get_by_role("list", name="Messages")
+
     def tracker(self):
         """The tracker's window, whichever section it's on"""
         return self.page.locator('section[data-window="tracker"]')
@@ -122,6 +126,13 @@ async def clicks():
         T = s.tracker()
         article = T.locator("article")
         title = article.locator("h2")
+        N = s.notices()
+
+        async def gone():
+            """Closes the messages, which is when something removed is really removed"""
+            while await N.locator("li").count():
+                await N.get_by_role("button", name="Close this message").first.click()
+            await s.page.wait_for_timeout(500)
         pick = lambda id: T.locator(f'button[data-id="{id}"]').click()
 
         # The tracker
@@ -179,7 +190,7 @@ async def clicks():
         says = (await rate.inner_text()).split("back ")[1]  # "in 30 days"
         await rate.dblclick()
         await pg.wait_for_timeout(300)
-        ok("a rating button says when it comes back, and it does", f"({says})" in await T.inner_text(), says)
+        ok("a rating button says when it comes back, and it does", says in await N.inner_text(), (says, await N.inner_text()))
         ok("then the next one opens by itself", await title.inner_text() == "MERGE TWO SORTED LINKED LISTS" and pg.url.endswith("#merge-two-sorted-linked-lists"), pg.url)
         await pg.wait_for_timeout(500)
         now = (await problems())["problems"]
@@ -190,14 +201,27 @@ async def clicks():
         await pg.route("**/api/problems", lambda r: r.fulfill(status=500, json={"error": "made-up trouble"}) if r.request.method == "PUT" else r.fallback())
         await article.get_by_role("button", name="Failed").click()
         await pg.wait_for_timeout(700)
-        ok("a rating that didn't save says so, and stays open to try again", "Not saved: made-up trouble" in await T.inner_text() and await title.inner_text() == "MERGE TWO SORTED LINKED LISTS")
+        ok("a rating that didn't save says so, and stays open to try again", "Not saved: made-up trouble" in await N.inner_text() and await title.inner_text() == "MERGE TWO SORTED LINKED LISTS")
         await pg.unroute("**/api/problems")
+        await pg.wait_for_timeout(300)
+        await article.get_by_role("button", name="Clean").click()
+        await pg.wait_for_timeout(500)
+        await N.get_by_role("button", name="Undo").first.click()
+        await pg.wait_for_timeout(500)
+        ok("Undo takes a rating back, and opens it again", len((await problems())["problems"]["merge-two-sorted-linked-lists"]["attempts"]) == 3 and await title.inner_text() == "MERGE TWO SORTED LINKED LISTS")
+        await pick("new:nc-top-k-elements-in-list")
+        await article.get_by_role("button", name="Failed").click(delay=500)
+        await pg.wait_for_timeout(400)
+        await N.get_by_role("button", name="Undo").first.click()
+        await pg.wait_for_timeout(500)
+        ok("also for a new solve, which goes back under To rate", "top-k-elements-in-list" not in (await problems())["problems"] and await T.locator("button[data-id^='new:']").count() == 1 and len((await s.api("/api/inbox"))["inbox"]) == 1)
         await pick("new:nc-top-k-elements-in-list")
         await article.locator("textarea").first.fill("bucket sort")
         await pg.wait_for_timeout(500)
         await article.get_by_role("button", name="Struggled").click()
         await pg.wait_for_timeout(600)
         ok("rating a new solve saves its note", (await problems())["problems"].get("top-k-elements-in-list", {}).get("note") == "bucket sort")
+        await gone()
         ok("and takes it off the list", len((await s.api("/api/inbox"))["inbox"]) == 0 and await T.locator("button[data-id^='new:']").count() == 0)
 
         # Logging
@@ -216,9 +240,9 @@ async def clicks():
         added = (await s.api("/api/inbox"))["inbox"]
         ok("a problem you did before can wait under To rate", len(added) == 1 and await T.locator("button[data-id^='new:']").count() == 1, added)
         await T.locator("button[data-id^='new:']").click()
-        await article.get_by_role("button", name="Dismiss").click()
-        await pg.wait_for_timeout(500)
-        ok("and be dismissed", len((await s.api("/api/inbox"))["inbox"]) == 0 and added[0]["slug"] not in (await problems())["problems"])
+        await article.get_by_role("button", name="Remove", exact=True).click()
+        await gone()
+        ok("and be removed again", len((await s.api("/api/inbox"))["inbox"]) == 0 and added[0]["slug"] not in (await problems())["problems"])
 
         # Changing what's saved
         await s.follow("/tracker/items#valid-tree")
@@ -229,8 +253,16 @@ async def clicks():
         ok("editing saves", (await problems())["problems"]["valid-tree"]["note"] == "union find")
         await pick("same-binary-tree")
         await article.get_by_role("button", name="Edit", exact=True).click()
-        await article.get_by_role("button", name="Remove from tracker").click()
-        await article.get_by_role("button", name="Remove it for good?").click()
+        await article.get_by_role("button", name="Remove", exact=True).last.click()
+        await pg.wait_for_timeout(400)
+        ok("removing can be undone", "same-binary-tree" not in (await problems())["problems"])
+        tree = await T.locator("button[data-id=same-binary-tree]").count()
+        await N.get_by_role("button", name="Undo").first.click()
+        await pg.wait_for_timeout(400)
+        ok("with its whole history", tree == 0 and len((await problems())["problems"]["same-binary-tree"]["attempts"]) == 2)
+        await pick("same-binary-tree")
+        await article.get_by_role("button", name="Edit", exact=True).click()
+        await article.get_by_role("button", name="Remove", exact=True).last.click()
         await pg.wait_for_timeout(500)
         ok("removing works", "same-binary-tree" not in (await problems())["problems"] and pg.url == BASE + "/tracker/items", pg.url)
         await s.follow("/tracker/patterns")
@@ -311,9 +343,20 @@ async def clicks():
         await D.get_by_role("button", name="Failed").click()
         await pg.wait_for_timeout(500)
         ok("rating a drill saves", tries(await problems()) == n + 1)
-        await D.get_by_role("button", name="Undo").click()
+        await N.get_by_role("button", name="Undo").first.click()
         await pg.wait_for_timeout(500)
         ok("undo puts it back", tries(await problems()) == n)
+        await D.get_by_role("button", name="Failed").click()
+        await pg.wait_for_timeout(500)
+        await D.get_by_role("button", name="Start over").click()
+        await pg.wait_for_timeout(300)
+        blank = await D.locator(".view-lines").inner_text()
+        await pg.keyboard.type("y = 2")
+        await D.get_by_role("button", name="Start over").click()
+        await pg.wait_for_timeout(300)
+        await N.get_by_role("button", name="Undo").first.click()
+        await pg.wait_for_timeout(500)
+        ok("starting over can be undone too", not blank.strip() and "y = 2" in (await D.locator(".view-lines").inner_text()).replace("\xa0", " "))
         await D.get_by_role("button", name="Failed").click()
         await pg.wait_for_timeout(500)
         await D.get_by_role("link", name="Next:").click()
@@ -363,10 +406,20 @@ async def clicks():
         await pg.wait_for_timeout(500)
         ok("your own tag becomes a filter", await R.get_by_text("My tags").count() >= 1)
         await R.get_by_role("button", name="Edit", exact=True).click()
-        await R.get_by_role("button", name="Remove from dashboard").click()
-        await R.get_by_role("button", name="Remove it for good?").click()
+        there = R.locator(f"button[data-id='{pg.url.split('#')[1]}']")
+        await R.get_by_role("button", name="Remove", exact=True).click()
         await pg.wait_for_timeout(500)
-        ok("removing a post works", len((await s.api("/api/dashboards?d=recipes"))["items"]) == len(items) - 1)
+        on_server = lambda: s.page.evaluate("fetch('/api/dashboards?d=recipes').then((r) => r.json()).then((d) => d.items.length)")
+        ok("removing a post hides it, and keeps its video while you can undo", await there.count() == 0 and await on_server() == len(items))
+        await N.get_by_role("button", name="Undo").first.click()
+        await pg.wait_for_timeout(200)
+        ok("Undo brings it back", await there.count() == 1 and await on_server() == len(items))
+        await there.click()
+        await R.get_by_role("button", name="Edit", exact=True).click()
+        await R.get_by_role("button", name="Remove", exact=True).click()
+        await pg.reload()
+        await pg.wait_for_timeout(1500)
+        ok("closing the page first still removes it", await on_server() == len(items) - 1 and await there.count() == 0)
 
         # Room around an app: some desktop on each side, and it stops before the icons
         around = await s.box("dashboards/recipes")
@@ -440,7 +493,7 @@ async def clicks():
         await paste("https://www.instagram.com/reel/NewSave1/")
         ok("an Instagram link is saved with what's known", "only the link is saved" in await R.inner_text())
         await paste("https://youtu.be/madeupvid01")
-        ok("pasting one that's here opens it", "already here" in await R.inner_text() and pg.url.endswith("#yt-madeupvid01"))
+        ok("pasting one that's here opens it", "already here" in await N.inner_text() and pg.url.endswith("#yt-madeupvid01"))
         await R.get_by_role("link", name="recipes", exact=True).click()
 
         # Windows

@@ -5,6 +5,7 @@ import { navigate } from "../desktop/router";
 import Button from "../ui/Button";
 import Message from "../ui/Message";
 import { Panes, SideButton } from "../ui/Panes";
+import { Loading, Trouble } from "../ui/State";
 import SectionView from "./SectionView";
 import SettingsPane from "./SettingsPane";
 import { DRILLS } from "./drills";
@@ -62,9 +63,9 @@ const TrackerApp = ({ url }) => {
   return (
     <Window id="tracker" title={`tracker/${label.replace(" ", "-")}`} tab={`${section === "today" ? "tracker" : label} · jesal.zip`} path={path} status={t.loaded ? status() : ""}>
       <div className="flex h-full flex-col">
-        {(t.loadError || t.catalogFailed || (t.loaded && t.legacyCount > 0)) && (
+        {((t.loaded && t.loadError) || t.catalogFailed || (t.loaded && t.legacyCount > 0)) && (
           <div className="grid shrink-0 gap-2 border-b border-gray-200 p-3">
-            {t.loadError && <Message tone="bad">{t.loadError}</Message>}
+            {t.loaded && t.loadError && <Message tone="bad">{t.loadError}</Message>}
             {t.catalogFailed && <Message tone="bad">Couldn&apos;t load problem details. Reload the page to try again.</Message>}
             {t.loaded && t.legacyCount > 0 && (
               <Message>
@@ -82,17 +83,9 @@ const TrackerApp = ({ url }) => {
           ) : (
             <Panes at={at} whole sideLabel="Sections" label={label}
               side={<>{names}<div className="shrink-0 @lg/window:mt-auto"><SideButton {...settings} /></div></>}
-              list={t.loaded ? <SettingsPane t={t} /> : !t.loadError && <p role="status" className="p-6">Loading…</p>} />
+              list={t.loaded ? <SettingsPane t={t} /> : (t.loadError ? <Trouble onRetry={t.reload}>Your problems didn&apos;t load: {t.loadError}</Trouble> : <Loading />)} />
           )}
         </div>
-      </div>
-
-      <div
-        role="status"
-        aria-live="polite"
-        className={`fixed bottom-24 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-gray-800 px-4 py-2 text-sm text-white shadow-lg transition-opacity ${t.toast ? "opacity-100" : "pointer-events-none opacity-0"}`}
-      >
-        {t.toast}
       </div>
     </Window>
   );

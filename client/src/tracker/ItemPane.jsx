@@ -15,7 +15,7 @@ import PatternPicker from "./PatternPicker";
 import { levelName } from "./levels";
 import { NC150, SEAN } from "./patterns";
 import { solvedOn } from "./sections";
-import { comesBack, lateness, levelText, niceDate } from "./srs";
+import { comesBack, levelText, niceDate, relative } from "./srs";
 
 const History = ({ attempts }) => {
   const [every, setEvery] = useState(false);
@@ -85,7 +85,7 @@ const ItemPane = ({ t, row, section, onRate, onGone, onBack }) => {
     ...[
       drill && `${drill.minutes} min`,
       entry && (solved ? `Solved ${niceDate(solved)}` : "Added by hand"),
-      !entry && rec && !rec.mastered && (due ? (rec.next < t.today ? lateness(rec.next, t.today) : "Due today") : `Next review ${niceDate(rec.next)}`),
+      !entry && rec && !rec.mastered && (due ? (rec.next < t.today ? relative(rec.next, t.today) : "Due today") : `Next review ${niceDate(rec.next)}`),
       rec && (rec.mastered ? "Mastered" : `Level ${levelText(rec).slice(6)}`),
       !rec && !entry && "Not tried yet",
       section === "patterns" && [p.flags & NC150 && "NeetCode 150", p.flags & SEAN && "Sean's list", p.premium && "Premium"].filter(Boolean).join(", "),
@@ -99,7 +99,7 @@ const ItemPane = ({ t, row, section, onRate, onGone, onBack }) => {
       <OpenHeader color={row.color} label={label} title={p.title} onBack={onBack}
         facts={<><span className="@lg/window:hidden">{label}</span>{facts}</>}
         actions={<>
-          {entry && <HeaderButton onClick={() => { onGone(); t.dismissEntry(entry); }}>Dismiss</HeaderButton>}
+          {entry && <HeaderButton onClick={() => { onGone(); t.dismissEntry(entry); }}>Remove</HeaderButton>}
           {section === "patterns" && <HeaderButton onClick={() => setMoving(!moving)} aria-expanded={moving}>Move</HeaderButton>}
           {rec && <HeaderButton onClick={() => setEditing(editing ? null : p.id)} aria-expanded={editing}>Edit</HeaderButton>}
         </>}>

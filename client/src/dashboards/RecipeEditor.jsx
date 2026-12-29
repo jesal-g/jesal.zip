@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Button from "../ui/Button";
 import Link from "../ui/Link";
-import { TextArea } from "../ui/fields";
+import { TextArea, Wrong } from "../ui/fields";
 import { keepDraft, readDraft } from "./drafts";
 import { ingredientsToText, stepsToText, textToRecipe } from "./recipe";
 
@@ -49,7 +49,7 @@ const RecipeEditor = ({ slug, id, recipe, canReset, onSave, onClose }) => {
         value={draft.ingredients} onChange={change("ingredients")} rows={size(draft.ingredients, 7)} placeholder={"450 g chicken thighs\n2 cloves garlic\nSauce:\n60 g Greek yogurt"} />
       <Box id="edit-steps" label="Steps" hint="One per line. They number themselves."
         value={draft.steps} onChange={change("steps")} rows={size(draft.steps, 5)} placeholder={"Season the chicken.\nSear 5 minutes a side."} />
-      {error && <p role="alert" className="font-sans text-red-700">{error}</p>}
+      <Wrong>{error}</Wrong>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Button type="submit" disabled={busy || !(draft.ingredients.trim() || draft.steps.trim())}>{busy ? "Saving…" : "Save"}</Button>
         <Button look="second" onClick={close} disabled={busy}>Cancel</Button>

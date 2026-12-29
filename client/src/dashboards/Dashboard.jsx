@@ -4,6 +4,7 @@ import { useCommand } from "../desktop/menu";
 import { navigate } from "../desktop/router";
 import { inWideWindow } from "../desktop/wide";
 import { useKept } from "../desktop/kept";
+import { finish, notify, removeLater, useLeaving } from "../desktop/notify";
 import AddLink from "./AddLink";
 import Item from "./Item";
 import Pictures from "./Pictures";
@@ -16,6 +17,7 @@ import { autoTags } from "./templates";
 import { ChipGroups, PickedChips } from "../ui/ChipGroups";
 import { List, Row } from "../ui/List";
 import { NothingOpen } from "../ui/Open";
+import { Nothing } from "../ui/State";
 import { Panes, SIDE_ACTION, SideButton, SideFilters } from "../ui/Panes";
 import { fits, tagCounts, toggled } from "../ui/filters";
 import { tagGroups, tagLabel } from "./filters";
@@ -60,7 +62,10 @@ const HOME = "/dashboards";
 
 // One dashboard: categories, list, open post. Everything specific to it comes from `dashboard`.
 // open: the id of the open post, or "". canEdit: you're signed in; visitors can only look
-const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
+const Dashboard = ({ dashboard, items: saved, setItems, canEdit, api, open }) => {
+  const leaving = useLeaving();
+  // Without what you've just removed, while you can still undo it
+  const items = useMemo(() => saved.filter((it) => !leaving.has(`post/${dashboard.slug}/${it.id}`)), [saved, leaving, dashboard.slug]);
   const [kind, setKind] = useState("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("new");
@@ -68,7 +73,6 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
   const [picked, setPicked] = useState(() => new Set()); // tags being filtered by
   const [showFilters, setShowFilters] = useState(false); // phones: the tags sit behind a button
   const [grams, setGramsState] = useState(readGrams);
-  const [message, setMessage] = useState("");
   const list = useRef(null);
   const picker = useRef(null);
   const [adding, setAdding] = useState(false); // the box for pasting a link is open
@@ -174,12 +178,14 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
     try {
       const posts = await readImport(file);
       if (!posts.length) throw new Error("No posts found in that file. Use the file Muse makes, or a .json list.");
-      setMessage(`Adding ${posts.length} posts…`);
-      const added = await api.addItems(dashboard.slug, posts, (pct) => setMessage(`Adding ${posts.length} posts… ${pct}%`));
+      const say = (pct) => notify(`Adding ${posts.length} posts, ${pct}% done`, { about: "import" });
+      say(0);
+      await finish();
+      const added = await api.addItems(dashboard.slug, posts, say);
       setItems((await api.getDashboard(dashboard.slug)).items);
-      setMessage(added ? `Added ${added} new ${added === 1 ? "post" : "posts"}.` : "Everything in that file was already here.");
+      notify(added ? `${added} new ${added === 1 ? "post" : "posts"} added` : "Everything in that file was already here", { about: "import" });
     } catch (err) {
-      setMessage(err instanceof SyntaxError ? "That .json file couldn't be read." : err.message);
+      notify(`Not added: ${err instanceof SyntaxError ? "that .json file couldn't be read." : err.message}`, { tone: "bad", about: "import" });
     }
   };
 
@@ -222,38 +228,41 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
   }, [missed, api, dashboard.slug]);
 
   const addLink = async (link) => {
+    await finish();
     const { item, already, needsAi } = await api.addLink(dashboard.slug, link);
     put(item);
     clearAll();
-    setMessage(already ? "That one was already here." : "");
+    notify(already ? `${item.title}: already here` : `${item.title}: added`);
     select(item.id);
     if (needsAi && !already) askAi(item.id);
   };
 
   const save = async (change) => {
-    const item = await api.editItem(dashboard.slug, current.id, change);
-    setItems((all) => all.map((it) => (it.id === item.id ? item : it)));
+    const { id, recipe } = current;
+    const send = async (what) => swap.current(await api.editItem(dashboard.slug, id, what));
+    await send(change);
+    const undo = change.recipe === null && recipe ? () => send({ recipe }).catch((e) => notify(`Not undone: ${e.message}`, { tone: "bad" })) : undefined;
+    notify(undo ? "Your version removed, back to the caption's" : `${change.title || current.title}: saved`, { about: `saved/${id}`, undo });
   };
-  const remove = async () => {
-    await api.removeItem(dashboard.slug, current.id);
-    setItems((all) => all.filter((it) => it.id !== current.id));
+  // Its saved video goes too and can't come back, so it's only sent once you can't undo any more
+  const remove = () => {
+    const { id, title } = current;
     select("");
+    removeLater(`post/${dashboard.slug}/${id}`, `${title}: removed`, {
+      send: () => api.removeItem(dashboard.slug, id),
+      done: () => setItems((all) => all.filter((it) => it.id !== id)),
+    });
   };
 
   const colorOf = (r) => dashboard.kinds.find((k) => k.id === r.kind)?.color;
-  const factOf = (r) => (sort === "cal" ? r.cal && `${r.cal} cal` : r.protein ? `${r.protein}g protein` : r.cal && `${r.cal} cal`);
-  const empty = !shown.length && (
-    <li className="col-span-full grid justify-items-start gap-3 p-6 font-sans text-gray-700">
-      {items.length === 0 ? (
-        canEdit ? `Nothing here yet. Import the file Muse made from your ${dashboard.folder} folder, or add a link.` : "Nothing here yet."
-      ) : (
-        <>
-          <p>No {many} match all of that.</p>
-          <Button onClick={clearAll} className="font-mono">Clear search and filters</Button>
-        </>
-      )}
-    </li>
-  );
+  const factOf = (r) => (sort === "cal" ? r.cal && `${r.cal} calories` : r.protein ? `${r.protein} g protein` : r.cal && `${r.cal} calories`);
+  const empty = !shown.length && (items.length ? (
+    <Nothing action={{ label: "Clear search and filters", run: clearAll }}>No {many} match all of that.</Nothing>
+  ) : canEdit ? (
+    <Nothing action={{ label: "Add a link", run: startAdding }}>Nothing here yet. Import the file Muse made from your {dashboard.folder} folder, or add a link.</Nothing>
+  ) : (
+    <Nothing>Nothing here yet.</Nothing>
+  ));
 
   const path = [
     { label: "jesal.zip", href: "/" },
@@ -313,7 +322,6 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
               </div>
             )}
             <PickedChips picked={picked} says={`${shown.length} ${shown.length === 1 ? one : many}`} labelOf={(id) => tagLabel(dashboard, id)} onToggle={toggleTag} onClear={() => setPicked(new Set())} />
-            {message && <p role="status" className="text-sm">{message}</p>}
             {making && (
               <p role="status" className="text-sm">
                 {making.stuck ? "Some pictures couldn't be made. Open this view again later to finish them." : `Making pictures from your videos: ${making.done} of ${making.total}. Keep this open until it's done. It's only this once.`}

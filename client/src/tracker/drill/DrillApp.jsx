@@ -6,13 +6,14 @@ import { splitLine, splitPrinted } from "../drills/words";
 import { applyAttempt, comesBack, levelText, localDate, niceDate, relative } from "../srs";
 import Window from "../../desktop/Window";
 import { useKept } from "../../desktop/kept";
+import { notify } from "../../desktop/notify";
 import { useSession } from "../../desktop/session";
 import { useIsFront } from "../../desktop/windows";
 import { clearDraft, loadDraft, saveDraft } from "./draft";
 import Button from "../../ui/Button";
-import Link from "../../ui/Link";
 import { RatingButtons } from "../../ui/Rating";
 import { NothingOpen, Open, OpenHeader } from "../../ui/Open";
+import { Loading, Trouble } from "../../ui/State";
 import { Tabs } from "../../ui/Tabs";
 import { Tag } from "../../ui/Tag";
 import { Input } from "../../ui/fields";
@@ -156,12 +157,11 @@ const Drill = ({ drill, onLoad }) => {
   const [runError, setRunError] = useState("");
   const [passedOnce, setPassedOnce] = useState(false);
   const [note, setNote] = useKept(`drill/${drill.id}`);
-  const [saved, setSaved] = useState(null); // {record, before} once rated
+  const [saved, setSaved] = useState(null); // the record, once you've rated it
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState("");
-  const [confirmReset, setConfirmReset] = useState(false);
   const [tab, setTab] = useState(draft.code ? "code" : "question"); // which part shows in a narrow window
 
+  const today = localDate();
   const record = problems[drill.id];
   const limit = drill.minutes * 60;
   const late = seconds >= limit;
@@ -174,7 +174,7 @@ const Drill = ({ drill, onLoad }) => {
       setLoadError("");
       setLoaded(true);
     } catch (e) {
-      if (e.status !== 401) setLoadError(`Couldn't load your progress: ${e.message}`);
+      if (e.status !== 401) setLoadError(e.message);
     }
   }, [onLoad]);
   // Read again each time you come back: the tracker may have changed this drill's record meanwhile
@@ -222,76 +222,74 @@ const Drill = ({ drill, onLoad }) => {
     setRunning("");
   };
 
+  const about = `problem/${drill.id}`;
   const rate = async (r) => {
     if (saving) return;
     setSaving(true);
-    setSaveError("");
     const before = record || null;
     const updated = applyAttempt(before, { id: drill.id, site: "drill" }, r, note.trim(), localDate());
     try {
       await api.saveRecords([updated]);
       setProblems((p) => ({ ...p, [drill.id]: updated }));
-      setSaved({ record: updated, before, note });
+      setSaved(updated);
       clearDraft(drill.id);
       setNote("");
+      notify(`${drill.title}: ${updated.mastered ? "mastered" : `next review ${niceDate(updated.next)}, ${relative(updated.next, today)}`}`, { about, undo: () => undo(before, note) });
     } catch (e) {
-      setSaveError(`Not saved: ${e.message}`);
+      notify(`Not saved: ${e.message}`, { tone: "bad", about });
     }
     setSaving(false);
   };
 
-  const undo = async () => {
-    if (saving) return;
-    setSaving(true);
-    setSaveError("");
+  // Also when you've gone on to the next drill: this one is as it was when you come back
+  const undo = async (before, oldNote) => {
     try {
-      if (saved.before) await api.saveRecords([saved.before]);
+      if (before) await api.saveRecords([before]);
       else await api.deleteProblem(drill.id);
       setProblems((p) => {
         const n = { ...p };
-        if (saved.before) n[drill.id] = saved.before;
+        if (before) n[drill.id] = before;
         else delete n[drill.id];
         return n;
       });
       setSaved(null);
-      setNote(saved.note);
+      setNote(oldNote);
       saveDraft(drill.id, { code: code.current, seconds });
     } catch (e) {
-      setSaveError(`Not undone: ${e.message}`);
+      notify(`Not undone: ${e.message}`, { tone: "bad", about });
     }
-    setSaving(false);
   };
 
-  const startOver = () => {
-    if (!confirmReset && !saved && code.current.trim()) {
-      setConfirmReset(true);
-      setTimeout(() => setConfirmReset(false), 4000);
-      return;
-    }
-    clearDraft(drill.id);
-    code.current = "";
-    setInitial("");
+  // Everything back to blank, or back to `to`
+  const restart = (to = { code: "", seconds: 0, hintsOpen: 0, result: null, passedOnce: false, note: "" }) => {
+    if (to.code) saveDraft(drill.id, { code: to.code, seconds: to.seconds });
+    else clearDraft(drill.id);
+    code.current = to.code;
+    setInitial(to.code);
     setVersion((v) => v + 1);
-    setSeconds(0);
-    setHintsOpen(0);
-    setResult(null);
+    setSeconds(to.seconds);
+    setHintsOpen(to.hintsOpen);
+    setResult(to.result);
     setRunError("");
-    setPassedOnce(false);
-    setNote("");
+    setPassedOnce(to.passedOnce);
+    setNote(to.note);
     setSaved(null);
-    setSaveError("");
-    setConfirmReset(false);
     setTab("code");
+  };
+  const startOver = () => {
+    const was = { code: code.current, seconds, hintsOpen, result, passedOnce, note };
+    const typed = !saved && was.code.trim();
+    restart();
+    if (typed) notify("Started over, your code is gone", { about: `code/${drill.id}`, undo: () => restart(was) });
   };
 
   // After rating: a drill that's due, else the next one never tried
-  const today = localDate();
   const others = DRILLS.filter((d) => d.id !== drill.id);
   const nextDrill =
     others
       .filter((d) => problems[d.id]?.next && problems[d.id].next <= today)
       .sort((a, b) => problems[a.id].next.localeCompare(problems[b.id].next))[0] || others.find((d) => !problems[d.id]);
-  const failed = saved?.record.attempts.at(-1).result === "fail";
+  const failed = saved?.attempts.at(-1).result === "fail";
 
   return (
     <div className="flex h-full flex-col">
@@ -311,7 +309,7 @@ const Drill = ({ drill, onLoad }) => {
               </span>
               {loaded && (
                 <>
-                  <Button look="second" onClick={startOver}>{confirmReset ? "Delete my code?" : "Start over"}</Button>
+                  <Button look="second" onClick={startOver}>Start over</Button>
                   <Button onClick={run} disabled={Boolean(running)}>
                     {running ? "Running…" : "Run tests"} <span className="ml-1 hidden text-gray-300 @lg/window:inline">{isMac ? "⌘" : "Ctrl"} ↵</span>
                   </Button>
@@ -325,15 +323,8 @@ const Drill = ({ drill, onLoad }) => {
                 </Suspense>
               </div>
             ) : (
-              <div className="p-5 text-sm">
-                {loadError ? (
-                  <div className="grid justify-items-start gap-3">
-                    <p role="alert" className="font-sans text-red-700">{loadError}</p>
-                    <Button onClick={load}>Try again</Button>
-                  </div>
-                ) : (
-                  <p role="status">Loading…</p>
-                )}
+              <div className="min-h-0 flex-1">
+                {loadError ? <Trouble onRetry={load}>Your progress didn&apos;t load: {loadError}</Trouble> : <Loading />}
               </div>
             )}
           </section>
@@ -346,13 +337,7 @@ const Drill = ({ drill, onLoad }) => {
               <div className="shrink-0 border-t border-gray-200 px-4 py-3.5 @sm/window:px-5">
                 {saved ? (
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <span>
-                      Saved.{" "}
-                      {saved.record.mastered
-                        ? "Mastered, out of rotation."
-                        : `Next review ${niceDate(saved.record.next)} (${relative(saved.record.next, today)}).`}
-                    </span>
-                    <Link onClick={undo}>Undo</Link>
+                    <span>{saved.mastered ? "Mastered, out of rotation." : `Next review ${niceDate(saved.next)}, ${relative(saved.next, today)}.`}</span>
                     {nextDrill && (
                       <Button href={drillUrl(nextDrill.id)} className="ml-auto">Next: {nextDrill.num} {nextDrill.title}</Button>
                     )}
@@ -363,7 +348,6 @@ const Drill = ({ drill, onLoad }) => {
                     <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="Note for next time (optional)" aria-label="Note for next time" className="w-full" />
                   </div>
                 )}
-                {saveError && <p role="alert" className="mt-2 font-sans text-red-700">{saveError}</p>}
               </div>
             </section>
           )}

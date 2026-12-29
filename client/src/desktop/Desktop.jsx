@@ -4,6 +4,7 @@ import { APP_WINDOWS, PRIVATE, appFor } from "./apps";
 import { useUnzipped } from "../home/zip";
 import { Dock } from "./Dock";
 import MenuBar from "./MenuBar";
+import Notices from "./Notices";
 import { useDesktopSize } from "./layout";
 import { useUrl } from "./router";
 import { useSession } from "./session";
@@ -48,6 +49,7 @@ const Desktop = () => {
       </main>
       {(unzipped || !here) && <Dock />}
       <SignIn />
+      <Notices />
     </div>
   );
 };

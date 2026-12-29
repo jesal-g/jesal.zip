@@ -1,0 +1,8 @@
+.state-slow {
+  animation: state-slow 0s linear 250ms both;
+}
+@keyframes state-slow {
+  from {
+    visibility: hidden;
+  }
+}

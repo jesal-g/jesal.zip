@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { finish, notify, removeLater, useLeaving } from "../desktop/notify";
 import { useSession } from "../desktop/session";
 import { useIsFront } from "../desktop/windows";
 import * as api from "./api";
@@ -26,26 +27,21 @@ export function useTracker() {
   const [problems, setProblems] = useState({});
   const [loadError, setLoadError] = useState("");
   const [legacy, setLegacy] = useState(loadLegacy);
-  const [toast, setToast] = useState("");
   const [brk, setBrk] = useState(null); // { start } when a break is scheduled or active
-  const [inbox, setInbox] = useState([]);
+  const [waiting, setInbox] = useState([]); // solves to rate
+  const leaving = useLeaving();
+  const inbox = useMemo(() => waiting.filter((e) => !leaving.has(`inbox/${e.id}`)), [waiting, leaving]);
   const [customPatterns, setCustomPatterns] = useState({});
   const [syncNote, setSyncNote] = useState("");
-
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(""), 2800);
-    return () => clearTimeout(id);
-  }, [toast]);
 
   const loadInbox = async (force = false) => {
     try {
       const d = await api.getInbox(force);
       setInbox(d.inbox || []);
       setSyncNote(d.sync?.error ? `Couldn't check GitHub just now (${d.sync.error}).` : "");
-      if (force && d.sync?.checked) setToast(d.sync.added ? `Found ${d.sync.added} new submission${d.sync.added > 1 ? "s" : ""}` : "No new NeetCode submissions");
+      if (force && d.sync?.checked) notify(d.sync.added ? `${d.sync.added} new solve${d.sync.added > 1 ? "s" : ""} to rate` : "No new NeetCode solves", { about: "neetcode" });
     } catch (e) {
-      setSyncNote(`Inbox didn't load: ${e.message}`);
+      setSyncNote(`New solves didn't load: ${e.message}`);
     }
   };
 
@@ -71,19 +67,45 @@ export function useTracker() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [front, turn]);
 
+  // On the page only. records: {id: record, or null to take it out}
+  const put = (records) =>
+    setProblems((now) => {
+      const next = { ...now, ...records };
+      for (const id in records) if (!records[id]) delete next[id];
+      return next;
+    });
+  const recordsOf = (ids) => Object.fromEntries(ids.map((id) => [id, problems[id] || null]));
+  // Saves how things were. before: from recordsOf
+  const putBack = async (before) => {
+    put(before);
+    const old = Object.values(before).filter(Boolean);
+    try {
+      if (old.length) await api.saveRecords(old);
+      for (const id in before) if (!before[id]) await api.deleteProblem(id);
+    } catch (e) {
+      notify(`Not undone: ${e.message}`, { tone: "bad" });
+      loadProblems();
+    }
+  };
+
   // Save records to the database, updating the page first and undoing on failure.
-  const saveAll = async (records, successMsg) => {
-    const before = problems;
-    const next = { ...problems };
-    for (const r of records) next[r.id] = r;
-    setProblems(next);
+  //   says  what the notice says. Leave it out for no notice
+  //   undo  true to offer Undo, or what else to do once you've pressed it
+  const saveAll = async (records, says, undo) => {
+    const before = recordsOf(records.map((r) => r.id));
+    put(Object.fromEntries(records.map((r) => [r.id, r])));
+    const about = records.length === 1 ? `problem/${records[0].id}` : undefined;
     try {
       await api.saveRecords(records);
-      if (successMsg) setToast(successMsg);
+      const back = () => {
+        putBack(before);
+        if (undo !== true) undo();
+      };
+      if (says) notify(says, { about, undo: undo && back });
       return true;
     } catch (e) {
-      setProblems(before);
-      setToast(`Not saved: ${e.message}`);
+      put(before);
+      notify(`Not saved: ${e.message}`, { tone: "bad", about });
       return false;
     }
   };
@@ -102,36 +124,33 @@ export function useTracker() {
   const inNextWeek = upcoming.filter((p) => daysBetween(today, p.next) <= 7).length;
 
   const titleOf = (p) => describe(catalog, p).title;
-  // problem: {id, site}
-  const record = (problem, result, noteText = "", date = today) => {
-    const updated = applyAttempt(problems[problem.id], problem, result, noteText.trim(), date || today);
-    const name = titleOf(updated);
-    return saveAll(
-      [updated],
-      updated.mastered
-        ? `${name} mastered. Out of rotation.`
-        : `${name}: next review ${niceDate(updated.next)} (${relative(updated.next, today)})`
-    );
+  const saysNext = (rec) => `${titleOf(rec)}: ${rec.mastered ? "mastered" : `next review ${niceDate(rec.next)}, ${relative(rec.next, today)}`}`;
+  const attempt = (problem, result, noteText, date) => applyAttempt(problems[problem.id], problem, result, noteText.trim(), date || today);
+  // problem: {id, site}. onUndo: what else to do when you undo it
+  const record = (problem, result, noteText = "", onUndo = () => {}) => {
+    const updated = attempt(problem, result, noteText);
+    return saveAll([updated], saysNext(updated), onUndo);
   };
 
-  const saveEdit = (rec) => saveAll([rec], `${titleOf(rec)} updated`);
+  const saveEdit = (rec) => saveAll([rec], `${titleOf(rec)}: saved`, true);
 
   const onBreak = Boolean(brk && brk.start <= today);
   const scheduleBreak = async (start = addDays(today, 2)) => {
     try {
       setBrk((await api.setBreak({ start })).break);
-      setToast(start <= today ? "Break started. Reviews are paused." : `Break starts ${niceDate(start)}`);
+      notify(start <= today ? "Break started. Reviews are paused." : `Break starts ${niceDate(start)}`);
     } catch (e) {
-      setToast(`Not saved: ${e.message}`);
+      notify(`Not saved: ${e.message}`, { tone: "bad" });
     }
   };
   const cancelBreak = async () => {
+    const { start } = brk;
     try {
       await api.setBreak(null);
       setBrk(null);
-      setToast("Break cancelled");
+      notify("Break removed", { about: "break", undo: () => scheduleBreak(start) });
     } catch (e) {
-      setToast(`Not saved: ${e.message}`);
+      notify(`Not removed: ${e.message}`, { tone: "bad" });
     }
   };
   const endBreak = async () => {
@@ -141,71 +160,89 @@ export function useTracker() {
     try {
       await api.setBreak(null);
       setBrk(null);
-      setToast(`Welcome back. Moved ${shifted.length} review${shifted.length === 1 ? "" : "s"} ${days} day${days === 1 ? "" : "s"} later.`);
+      notify(`Welcome back. Moved ${shifted.length} review${shifted.length === 1 ? "" : "s"} ${days} day${days === 1 ? "" : "s"} later.`);
     } catch (e) {
-      setToast(`Dates moved, but the break didn't clear: ${e.message}`);
+      notify(`Dates moved, but the break didn't clear: ${e.message}`, { tone: "bad" });
     }
   };
 
-  const rateInbox = async (entry, problem, result, noteText, date) => {
-    if (!(await record(problem, result, noteText, date))) return false;
-    setInbox((list) => list.filter((e) => e.id !== entry.id));
-    api.dismissInbox(entry.id).catch(() => {});
+  // Takes a solve off To rate. It's only gone for good once you can't undo any more
+  const takeOff = (entry, says, undo) =>
+    removeLater(`inbox/${entry.id}`, says, {
+      send: () => api.dismissInbox(entry.id),
+      done: () => setInbox((list) => list.filter((e) => e.id !== entry.id)),
+      undo,
+    });
+  const rateInbox = async (entry, problem, result, noteText, date, onUndo = () => {}) => {
+    const before = recordsOf([problem.id]);
+    const updated = attempt(problem, result, noteText, date);
+    if (!(await saveAll([updated]))) return false;
+    takeOff(entry, saysNext(updated), () => {
+      putBack(before);
+      onUndo();
+    });
     return true;
   };
-  const dismissEntry = (entry) => {
-    setInbox((list) => list.filter((e) => e.id !== entry.id));
-    api.dismissInbox(entry.id).catch((e) => setToast(`Not removed: ${e.message}`));
-  };
+  const dismissEntry = (entry) => takeOff(entry, `${titleOf({ id: entry.slug, site: entry.site })}: removed from To rate`);
   const addPastProblems = async (slugs) => {
     try {
+      await finish();
       const d = await api.addPast(slugs);
       await loadInbox();
-      setToast(d.added === 1 ? `${titleOf({ id: slugs[0] })} is under To rate` : `${d.added} added under To rate`);
+      notify(d.added === 1 ? `${titleOf({ id: slugs[0] })} is under To rate` : `${d.added} added under To rate`);
       return true;
     } catch (e) {
-      setToast(`Not added: ${e.message}`);
+      notify(`Not added: ${e.message}`, { tone: "bad" });
       return false;
     }
   };
 
   const patterns = usePatterns(catalog, problems, customPatterns);
-  const setProblemPattern = async (p, pattern) => {
-    const before = customPatterns;
-    setCustomPatterns({ ...before, [p.id]: { id: p.id, site: p.site || "neetcode", pattern } });
-    try {
-      await api.setPattern(p.id, p.site || "neetcode", pattern);
-      setToast(`${titleOf(p)} is under ${pattern}`);
-    } catch (e) {
-      setCustomPatterns(before);
-      setToast(`Not saved: ${e.message}`);
-    }
-  };
-  const resetProblemPattern = async (p) => {
-    const before = customPatterns;
-    const next = { ...before };
-    delete next[p.id];
-    setCustomPatterns(next);
-    try {
-      await api.resetPattern(p.id);
-    } catch (e) {
-      setCustomPatterns(before);
-      setToast(`Not saved: ${e.message}`);
-    }
-  };
-
-  const remove = (key) => {
-    const before = problems;
-    const next = { ...problems };
-    delete next[key];
-    setProblems(next);
-    api
-      .deleteProblem(key)
-      .then(() => setToast(`Removed ${titleOf(before[key])}`))
-      .catch((e) => {
-        setProblems(before);
-        setToast(`Not removed: ${e.message}`);
+  // Puts a problem under a pattern, or with null back where the lists have it
+  const savePattern = async (p, pattern, says) => {
+    const was = customPatterns[p.id]?.pattern || null;
+    const site = p.site || "neetcode";
+    const show = (name) =>
+      setCustomPatterns((now) => {
+        const next = { ...now, [p.id]: { id: p.id, site, pattern: name } };
+        if (!name) delete next[p.id];
+        return next;
       });
+    const send = (name) => (name ? api.setPattern(p.id, site, name) : api.resetPattern(p.id));
+    const about = `pattern/${p.id}`;
+    show(pattern);
+    try {
+      await send(pattern);
+      notify(says, {
+        about,
+        undo: () => {
+          show(was);
+          send(was).catch((e) => {
+            show(pattern);
+            notify(`Not undone: ${e.message}`, { tone: "bad", about });
+          });
+        },
+      });
+    } catch (e) {
+      show(was);
+      notify(`Not saved: ${e.message}`, { tone: "bad", about });
+    }
+  };
+  const setProblemPattern = (p, pattern) => savePattern(p, pattern, `${titleOf(p)}: now under ${pattern}`);
+  const resetProblemPattern = (p) => savePattern(p, null, p.listed ? `${titleOf(p)}: back where it was` : `${titleOf(p)}: removed from the list`);
+
+  // Nothing is lost for good here: the record is right here to save again
+  const remove = async (id) => {
+    const before = recordsOf([id]);
+    const about = `problem/${id}`;
+    put({ [id]: null });
+    try {
+      await api.deleteProblem(id);
+      notify(`${titleOf(before[id])}: removed`, { about, undo: () => putBack(before) });
+    } catch (e) {
+      put(before);
+      notify(`Not removed: ${e.message}`, { tone: "bad", about });
+    }
   };
 
   const download = () => {
@@ -226,11 +263,11 @@ export function useTracker() {
     try {
       incoming = parseBackup(await file.text());
     } catch {
-      setToast("That file isn't a backup from this page.");
+      notify("That file isn't a backup from this page.", { tone: "bad" });
       return;
     }
     const records = newerRecords(problems, incoming);
-    if (records.length === 0) setToast("Nothing new in that backup.");
+    if (records.length === 0) notify("Nothing new in that backup.");
     else saveAll(records, `Restored ${records.length} problem${records.length > 1 ? "s" : ""}`);
   };
 
@@ -245,7 +282,7 @@ export function useTracker() {
   };
 
   return {
-    catalog, catalogFailed, today, loaded, loadError, toast, setToast,
+    catalog, catalogFailed, today, loaded, loadError, reload: loadProblems,
     problems, all, due, upcoming, inbox, syncNote, patterns,
     numbers: { due: due.length, week: inNextWeek, fresh: newThisWeek, mastered: all.filter((p) => p.mastered).length },
     brk, onBreak, scheduleBreak, cancelBreak, endBreak,

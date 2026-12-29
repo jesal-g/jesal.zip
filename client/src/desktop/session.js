@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import * as api from "../tracker/api";
 import { PRIVATE, appFor } from "./apps";
+import { finish } from "./notify";
 import { navigate } from "./router";
 import { closeWindow } from "./windows";
 
@@ -60,6 +61,7 @@ export function signedIn() {
 }
 export async function signOut() {
   try {
+    await finish(); // what you just removed, while it still can be
     await api.logout();
   } catch {
     return set({ stuck: true });
