@@ -1,11 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
-import Finder from "./Finder";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Window from "../desktop/Window";
+import { sessionChanged } from "../desktop/session";
 import Dashboard from "./Dashboard";
 import LoginForm from "../tracker/LoginForm";
 import * as api from "./api";
 
 const HOME = "/insta-dashboards";
-const slug = () => (window.location.pathname.match(/^\/insta-dashboards\/([a-z0-9-]+)/) || [])[1] || null;
+const slugOf = (url) => (url.match(/^\/insta-dashboards\/([a-z0-9-]+)/) || [])[1] || null;
+// "#DheLSeEzzQO" at the end of the address is the open post
+const postOf = (url) => {
+  try {
+    return decodeURIComponent((url.match(/#(.*)$/) || [])[1] || "");
+  } catch {
+    return "";
+  }
+};
 
 const FolderIcon = () => (
   <svg viewBox="0 0 96 76" className="h-20 w-24" aria-hidden="true">
@@ -14,23 +23,24 @@ const FolderIcon = () => (
   </svg>
 );
 
-// jesal.zip/insta-dashboards lists the dashboards; /insta-dashboards/<slug> is one of them
-const InstaApp = () => {
+// jesal.zip/insta-dashboards lists the dashboards; /insta-dashboards/<slug> is one of them.
+// url: the address this window is on
+const InstaApp = ({ url }) => {
   const [state, setState] = useState({ view: "loading" });
-  const current = slug();
+  const current = slugOf(url);
 
+  const latest = useRef(0); // only the newest load counts, however slow an older one was
   const load = useCallback(async () => {
+    const turn = ++latest.current;
+    const show = (next) => turn === latest.current && setState(next);
+    show({ view: "loading" });
     try {
       const session = await api.getSession();
-      if (!session.authed) return setState({ view: "login", configured: session.configured });
-      if (current) {
-        const data = await api.getDashboard(current);
-        document.title = `${data.dashboard.title.toLowerCase()} · jesal.zip`;
-        return setState({ view: "dashboard", ...data });
-      }
-      return setState({ view: "hub", dashboards: await api.getDashboards() });
+      if (!session.authed) show({ view: "login", configured: session.configured });
+      else if (current) show({ view: "dashboard", slug: current, ...(await api.getDashboard(current)) });
+      else show({ view: "hub", dashboards: await api.getDashboards() });
     } catch (e) {
-      return setState(e.status === 401 ? { view: "login", configured: true } : { view: "error", message: e.message });
+      show(e.status === 401 ? { view: "login", configured: true } : { view: "error", message: e.message });
     }
   }, [current]);
 
@@ -38,13 +48,20 @@ const InstaApp = () => {
     load();
   }, [load]);
 
-  if (state.view === "dashboard") return <Dashboard dashboard={state.dashboard} items={state.items} api={api} />;
+  const signedIn = () => {
+    sessionChanged("insta");
+    return load();
+  };
+
+  if (state.view === "dashboard" && state.slug === current) {
+    return <Dashboard key={current} dashboard={state.dashboard} items={state.items} api={api} open={postOf(url)} />;
+  }
 
   const path = [{ label: "jesal.zip", href: "/" }, { label: "insta-dashboards", href: current ? HOME : undefined }, ...(current ? [{ label: current }] : [])];
   return (
-    <Finder title={`insta-dashboards${current ? `/${current}` : ""}`} path={path}>
+    <Window id="insta" title={`insta-dashboards${current ? `/${current}` : ""}`} tab={`${current || "insta dashboards"} · jesal.zip`} path={path}>
       <div className="h-full overflow-y-auto p-5 sm:p-8">
-        {state.view === "loading" && <p role="status">Loading…</p>}
+        {(state.view === "loading" || state.view === "dashboard") && <p role="status">Loading…</p>}
         {state.view === "error" && (
           <div className="grid justify-items-start gap-3">
             <p>{state.message}</p>
@@ -54,7 +71,7 @@ const InstaApp = () => {
         {state.view === "login" && (
           <>
             <h2 className="mb-5 font-title text-3xl uppercase leading-none">Sign in</h2>
-            {state.configured ? <LoginForm onSignedIn={load} /> : <p className="max-w-prose">The database or login secrets aren&apos;t set up on this deployment.</p>}
+            {state.configured ? <LoginForm onSignedIn={signedIn} /> : <p className="max-w-prose">The database or login secrets aren&apos;t set up on this deployment.</p>}
           </>
         )}
         {state.view === "hub" && (
@@ -71,7 +88,7 @@ const InstaApp = () => {
           </ul>
         )}
       </div>
-    </Finder>
+    </Window>
   );
 };
 

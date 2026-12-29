@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:signed-in": "node scripts/dev-signed-in.mjs",
     "build": "node scripts/check-drills.mjs --build && vite build",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",

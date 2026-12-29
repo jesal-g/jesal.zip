@@ -1,5 +1,8 @@
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import Window from "../components/Window";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import Window from "../desktop/Window";
+import { sessionChanged } from "../desktop/session";
+import { useIsFront } from "../desktop/windows";
+import Section from "./Section";
 import InboxWindow from "./InboxWindow";
 import EditPanel from "./EditPanel";
 import {
@@ -20,9 +23,7 @@ import ProblemSearch from "./ProblemSearch";
 import PatternWindow from "./PatternWindow";
 import DrillsWindow from "./DrillsWindow";
 import LoginForm from "./LoginForm";
-import { goToTracker } from "./host";
-
-const ReactiveBackground = lazy(() => import("../components/ReactiveBackground"));
+import { goToTracker, onLeetHost } from "./host";
 
 const DIFF = { E: "Easy", M: "Medium", H: "Hard" };
 const DIFF_CLASS = {
@@ -116,7 +117,10 @@ const TrackerApp = () => {
     }
   };
 
+  // Runs when the tracker comes to the front, so a drill you just rated is up to date here
+  const front = useIsFront("tracker");
   useEffect(() => {
+    if (!front) return;
     api
       .getSession()
       .then((s) => {
@@ -125,12 +129,17 @@ const TrackerApp = () => {
         else setAuth("out");
       })
       .catch(() => setLoadError("Couldn't reach the server. Reload to try again."));
-    // Runs once on page load; loadProblems only reads state setters.
+    // loadProblems only reads state setters
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [front]);
 
+  const signedIn = () => {
+    sessionChanged("tracker");
+    return loadProblems();
+  };
   const signOut = async () => {
     await api.logout().catch(() => {});
+    sessionChanged("tracker");
     setProblems({});
     setAuth("out");
   };
@@ -344,26 +353,23 @@ const TrackerApp = () => {
     }
   };
 
+  const home = onLeetHost() ? "https://jesal.zip/" : "/";
   const q = query.trim().toLowerCase();
   const tableRows = all
     .filter((p) => !q || p.id.includes(q) || p.title.toLowerCase().includes(q) || p.pattern.toLowerCase().includes(q))
     .sort((a, b) => a.mastered - b.mastered || String(a.next || "9").localeCompare(String(b.next || "9")));
 
   return (
-    <div className="relative w-screen min-h-screen font-mono text-gray-900">
-      <div className="fixed inset-0 -z-10 pointer-events-none">
-        <Suspense fallback={null}>
-          <ReactiveBackground />
-        </Suspense>
-      </div>
-
-      <main className="mx-auto max-w-3xl px-4 py-8 grid gap-6">
-        <Window width="w-full" height="h-auto" title="📝 tracker/README.md">
+    <Window id="tracker" title="tracker" tab="tracker · jesal.zip" path={[{ label: "jesal.zip", href: home }, { label: "tracker" }]}
+      status={auth === "in" ? `${all.length} tracked, ${all.filter((p) => p.mastered).length} mastered` : ""}>
+      <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-3xl px-4 sm:px-6">
+        <section className="py-6">
           <div className="grid gap-3">
-            <a href="https://jesal.zip" className="text-sm text-blue-500 hover:underline">← jesal.zip</a>
-            <h1 className="font-title text-3xl sm:text-4xl leading-tight bg-gradient-to-r from-teal-500 via-green-500 to-teal-500 bg-clip-text text-transparent">
+            <a href={home} className="text-sm text-blue-500 hover:underline sm:hidden">← jesal.zip</a>
+            <h2 className="font-title text-3xl sm:text-4xl leading-tight bg-gradient-to-r from-teal-500 via-green-500 to-teal-500 bg-clip-text text-transparent">
               PRACTICE TRACKER
-            </h1>
+            </h2>
             <p className="text-gray-700">
               LeetCode problems and coding drills, on one schedule. Anything you fail comes back tomorrow, then at
               3, 7, 14, 30 and 60 days as you solve it cleanly. Clean at every step and it&apos;s mastered.
@@ -455,18 +461,16 @@ const TrackerApp = () => {
               </p>
             )}
           </div>
-        </Window>
+        </section>
 
         {auth === "out" && (
-          <Window width="w-full" height="h-auto" title="🔐 login.sh">
-            <LoginForm onSignedIn={loadProblems} />
-          </Window>
+          <Section title="Sign in">
+            <LoginForm onSignedIn={signedIn} />
+          </Section>
         )}
 
         {auth === "checking" && !loadError && (
-          <Window width="w-full" height="h-auto" title="⏳ loading…">
-            <p className="text-gray-500">Loading your queue…</p>
-          </Window>
+          <p role="status" className="border-t border-gray-200 py-6 text-gray-500">Loading your queue…</p>
         )}
 
         {auth === "in" && (
@@ -482,7 +486,7 @@ const TrackerApp = () => {
           syncNote={syncNote}
         />
 
-        <Window width="w-full" height="h-auto" title={`🔁 due_today.txt (${due.length})`}>
+        <Section title="Due today" note={onBreak || !due.length ? "" : `${due.length} to review`}>
           {onBreak ? (
             <p className="text-gray-500">Paused for your break. Tap &quot;I&apos;m back&quot; at the top when you return.</p>
           ) : due.length === 0 ? (
@@ -535,12 +539,11 @@ const TrackerApp = () => {
               })}
             </ul>
           )}
-        </Window>
+        </Section>
 
         <DrillsWindow problems={problems} today={today} paused={onBreak} />
 
-        <div id="log-attempt">
-        <Window width="w-full" height="h-auto" title="➕ log_attempt.sh">
+        <Section id="log-attempt" title="Log an attempt">
           <div className="grid gap-3">
             <div className="grid sm:grid-cols-2 gap-3 items-start">
               <ProblemSearch catalog={catalog} onPick={setPicked} label="NeetCode problem" inputRef={searchRef} />
@@ -586,9 +589,7 @@ const TrackerApp = () => {
               ))}
             </div>
           </div>
-        </Window>
-
-        </div>
+        </Section>
 
         <PatternWindow
           catalog={catalog}
@@ -600,7 +601,7 @@ const TrackerApp = () => {
           onResetPattern={resetProblemPattern}
         />
 
-        <Window width="w-full" height="h-auto" title="🗓️ schedule.ics (next 30 days)">
+        <Section title="Schedule" note="next 30 days">
           {scheduleDays.length === 0 ? (
             <p className="text-gray-500">
               {upcoming.length
@@ -634,9 +635,9 @@ const TrackerApp = () => {
               )}
             </div>
           )}
-        </Window>
+        </Section>
 
-        <Window width="w-full" height="h-auto" title={`📚 all_items.csv (${all.length})`}>
+        <Section title="All items" note={`${all.length} tracked`}>
           <div className="grid gap-3">
             <input
               value={query}
@@ -708,9 +709,9 @@ const TrackerApp = () => {
               </table>
             </div>
           </div>
-        </Window>
+        </Section>
 
-        <Window width="w-full" height="h-auto" title="💾 backup.json">
+        <Section title="Backup">
           <div className="grid gap-3 text-sm">
             <p className="text-gray-700">
               Your problems and drills are saved in your database and sync to any device you sign in on. You can also
@@ -731,10 +732,11 @@ const TrackerApp = () => {
               </p>
             )}
           </div>
-        </Window>
+        </Section>
         </>
         )}
-      </main>
+      </div>
+      </div>
 
       <div
         role="status"
@@ -743,7 +745,7 @@ const TrackerApp = () => {
       >
         {toast}
       </div>
-    </div>
+    </Window>
   );
 };
 

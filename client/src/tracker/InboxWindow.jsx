@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Window from "../components/Window";
+import Section from "./Section";
 import { localDate, niceDate } from "./srs";
 import { describe } from "./catalog";
 import ProblemSearch from "./ProblemSearch";
@@ -53,7 +53,7 @@ function InboxItem({ entry, catalog, tracked, onRate, onDismiss }) {
 }
 
 const InboxWindow = ({ inbox, catalog, problems, onRate, onDismiss, onAddPast, onSync, syncNote }) => (
-  <Window width="w-full" height="h-auto" title={`📥 to_rate.txt (${inbox.length})`}>
+  <Section title="To rate" note={inbox.length ? `${inbox.length} waiting` : ""}>
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
         <span>New NeetCode submissions show up here to rate. {syncNote}</span>
@@ -82,7 +82,7 @@ const InboxWindow = ({ inbox, catalog, problems, onRate, onDismiss, onAddPast, o
         </div>
       </details>
     </div>
-  </Window>
+  </Section>
 );
 
 export default InboxWindow;

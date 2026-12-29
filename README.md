@@ -5,12 +5,30 @@ coding drills at [jesal.zip/tracker](https://jesal.zip/tracker). React + Vite + 
 
 ## Pages
 
-| URL | Entry | What it is |
+The whole site is one app: every address loads `src/desktop/main.jsx`, and going from one page to another
+swaps windows without a page load. The four HTML files are only there to give each address its own tab name and
+description.
+
+| URL | HTML | Window |
 | --- | --- | --- |
-| `jesal.zip` | `client/index.html` → `src/main.jsx` | Click the zip, it "unzips" into draggable windows (README, photo, resume) over a p5 noise background. |
-| `jesal.zip/tracker` | `client/tracker/index.html` → `src/tracker/main.jsx` | Spaced-repetition tracker for NeetCode problems and coding drills, saved to a database behind a Google Authenticator login. |
-| `jesal.zip/insta-dashboards/recipes` | `client/insta-dashboards/index.html` → `src/insta/main.jsx` | Saved Instagram posts as a searchable dashboard, behind the tracker's login. |
-| `jesal.zip/tracker/drill?id=cpp-log-line` | `client/tracker/drill/index.html` → `src/tracker/drill/main.jsx` | One drill: question on the left, blank editor and tests on the right. |
+| `jesal.zip` | `client/index.html` | `src/home/`: click the zip and it "unzips" into README, photo and resume. |
+| `jesal.zip/tracker` | `client/tracker/index.html` | `src/tracker/`: spaced-repetition tracker for NeetCode problems and coding drills, saved to a database behind a Google Authenticator login. |
+| `jesal.zip/tracker/drill?id=cpp-log-line` | `client/tracker/drill/index.html` | `src/tracker/drill/`: one drill, with the question on the left and a blank editor and tests on the right. |
+| `jesal.zip/insta-dashboards/recipes` | `client/insta-dashboards/index.html` | `src/insta/`: saved Instagram posts as a searchable dashboard, behind the tracker's login. |
+
+### The desktop
+
+`src/desktop/` is what the pages share.
+
+- **`apps.js`** lists the windows and which address each one belongs to. A new page starts here.
+- **`Window.jsx`** is the only window. Everything on the site is inside one.
+- **`windows.js`** remembers what each window is doing (open, minimized, expanded, where you put it) in this tab's
+  storage. The address decides which app is in front, so the back button and shared links work.
+- **`router.js`** handles addresses. Ordinary `<a href="/tracker">` links are enough.
+- **`layout.js`** has the usual place of each window, and keeps moved ones on screen.
+
+An app keeps running while another one is in front of it. Use `useIsFront(id)` for anything that should stop
+(a timer, a video) or be read again when you come back.
 
 `/leetcode` redirects to `/tracker` (`client/vercel.json`).
 `leet.jesal.zip` serves the same build and sends you to `jesal.zip/tracker` (`src/tracker/host.js`).
@@ -90,8 +108,9 @@ your authenticator. `npm run test:api` (in `client/`) tests the functions agains
 ```sh
 cd client
 npm install
-npm run dev      # http://localhost:5173 and http://localhost:5173/tracker/ (no /api)
-npx vercel dev   # same, with the /api functions
+npm run dev            # http://localhost:5173 (no /api)
+npm run dev:signed-in  # http://localhost:5199, with /api on a fake database full of made-up data
+npx vercel dev         # with the real /api functions
 npm run lint
 npm run test:api
 npm run test:drills

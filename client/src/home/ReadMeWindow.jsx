@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import Window from "./Window";
+import Window from "../desktop/Window";
 import Typewriter from "typewriter-effect";
 import { FaGithub, FaLinkedin, FaYoutube } from "react-icons/fa";
 
@@ -85,8 +85,8 @@ const ReadMeWindow = () => {
   }, []);
 
   return (
-    <Window width="w-2/8" height="h-4/10" title="📝 README.md">
-      <div className="flex flex-col items-center justify-center h-full">
+    <Window id="readme" title="README.md" tab="jesal.zip">
+      <div className="flex h-full flex-col items-center justify-center overflow-y-auto p-4">
         <p className="font-mono text-xl">Hi, my name is</p>
         <p className="text-center font-title font-bold text-4xl bg-gradient-to-r from-teal-500 via-green-500 to-teal-500 bg-clip-text text-transparent transition-all duration-500 hover:bg-gradient-to-r hover:from-green-500 hover:via-teal-500 hover:to-green-500">
           JESAL GANDHI

@@ -1,4 +1,4 @@
-import Window from "./Window";
+import Window from "../desktop/Window";
 
 const ProjectsWindow = () => {
   const projects = [
@@ -37,7 +37,8 @@ const ProjectsWindow = () => {
   ];
 
   return (
-    <Window width="w-2/8" height="h-auto" title="📄 resume.pdf">
+    <Window id="resume" title="resume.pdf" tab="jesal.zip">
+      <div className="h-full overflow-y-auto p-4">
       {projects.map((project, index) => (
         <div key={index} className="mb-4">
           <p className="font-mono font-bold text-xl">{project.title}</p>
@@ -63,6 +64,7 @@ const ProjectsWindow = () => {
         >
           Download Full Resume
         </a>
+      </div>
       </div>
     </Window>
   );

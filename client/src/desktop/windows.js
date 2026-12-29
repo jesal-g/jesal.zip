@@ -1,0 +1,80 @@
+import { useSyncExternalStore } from "react";
+import { APP_WINDOWS, HOME_WINDOWS, appFor } from "./apps";
+import { currentUrl, onNavigate, useUrl } from "./router";
+
+// What every window is doing. Kept in this tab's storage, so it survives a reload and a new visit
+// starts tidy. A window is:
+//   open   on the desktop or in the dock; false once it's closed
+//   min    minimized
+//   max    expanded to fill the browser
+//   box    {x, y, w, h} after you move or resize it; null means its usual place (layout.js)
+//   z      higher is closer to the front
+//   url    apps only: the address it was last on, so it comes back to the same recipe or drill
+//   live   apps only: started since the page loaded. Not kept over a reload, so only the app you're on loads
+const KEY = "jesal.zip/windows/v1";
+const BLANK = { open: false, min: false, max: false, box: null, z: 0, url: null, live: false };
+
+function load() {
+  const list = {};
+  let saved = {};
+  try {
+    saved = JSON.parse(sessionStorage.getItem(KEY)) || {};
+  } catch {
+    // No storage, or something unreadable in it: start fresh
+  }
+  HOME_WINDOWS.forEach((id, i) => (list[id] = { ...BLANK, open: true, z: HOME_WINDOWS.length - i, ...saved[id] }));
+  APP_WINDOWS.forEach((id) => (list[id] = { ...BLANK, ...saved[id], live: false }));
+  return list;
+}
+
+let list = load();
+const listeners = new Set();
+const subscribe = (fn) => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
+
+function set(changes) {
+  list = { ...list };
+  for (const [id, change] of Object.entries(changes)) list[id] = { ...list[id], ...change };
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify(list));
+  } catch {
+    // Private browsing: windows just start in their usual places next time
+  }
+  listeners.forEach((fn) => fn());
+}
+
+const top = () => Math.max(...Object.values(list).map((w) => w.z));
+
+export const openWindow = (id, url) => set({ [id]: { open: true, min: false, live: true, z: top() + 1, ...(url ? { url } : {}) } });
+export const closeWindow = (id) => set({ [id]: { open: false, min: false, max: false, live: false } });
+export const minimizeWindow = (id) => set({ [id]: { min: true } });
+export const toggleExpand = (id) => set({ [id]: { max: !list[id].max, z: top() + 1 } });
+export const placeWindow = (id, box) => set({ [id]: { box, max: false } });
+export const raiseWindow = (id) => {
+  if (list[id].z < top()) set({ [id]: { z: top() + 1 } });
+};
+
+export const useWindows = () => useSyncExternalStore(subscribe, () => list);
+export const useWindow = (id) => useWindows()[id];
+
+// The address decides which app is in front. Home puts the apps away; they keep what they were doing.
+function follow(url) {
+  const app = appFor(new URL(url, window.location.href).pathname);
+  if (app === "home") set(Object.fromEntries(APP_WINDOWS.filter((id) => list[id].open).map((id) => [id, { min: true }])));
+  else if (app) openWindow(app, url);
+}
+onNavigate(follow);
+// After a reload only the app in the address opens by itself. The others wait until you go to them.
+set(Object.fromEntries(APP_WINDOWS.map((id) => [id, { min: list[id].open }])));
+follow(currentUrl());
+
+// The window you're using: the app in the address, or on home whichever file is on top
+function frontOf(windows, url) {
+  const app = appFor(new URL(url, window.location.href).pathname);
+  if (app !== "home") return app;
+  return HOME_WINDOWS.filter((id) => windows[id].open && !windows[id].min).sort((a, b) => windows[b].z - windows[a].z)[0] || null;
+}
+// Timers and videos stop, and saved data is read again, by this
+export const useIsFront = (id) => frontOf(useWindows(), useUrl()) === id;
