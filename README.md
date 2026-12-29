@@ -106,6 +106,12 @@ A dashboard is a list of saved posts. The page draws whatever its template says
   the rest use Instagram's player. `POST /api/dashboard-video?d=recipes&id=<id>` with `{from: <video address on Instagram's servers>}`
   saves one. It needs `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in Vercel (an R2 API token
   with Object Read & Write on that one bucket). R2 is free up to 10 GB; 409 reels take about 4.2 GB.
+- **Adding one by link:** sign in, then **Add a link** and paste a YouTube or Instagram link (`api/_lib/links.js`).
+  - **YouTube:** the recipe is read from the description, and the video plays in YouTube's player. It's never downloaded.
+    If the description has no recipe, Google's AI watches the video and writes it, and it stays marked as written by AI until you edit it.
+  - **Instagram:** it doesn't let the site read a post, so only the link is saved. An import or the sync fills in the caption later.
+  - **Keys** (both free, in Vercel): `YOUTUBE_API_KEY` for descriptions (Google Cloud, "YouTube Data API v3") and `GEMINI_API_KEY` for
+    the AI (Google AI Studio). Make the second one in a project without billing: then it stops at the free limit and can't charge you.
 - **New saves:** `POST /api/dashboard-sync?d=recipes` with `Authorization: Bearer <SYNC_KEY>` adds posts that
   aren't there yet. `GET` lists the ids it already has and the ones still missing a video. Set `SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
 

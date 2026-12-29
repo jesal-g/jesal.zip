@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import http from "node:http";
 import { createServer } from "vite";
+import { fakeGoogle } from "./fake-google.mjs";
 
 const api = (name) => new URL(`../api/${name}.js`, import.meta.url).href;
 const port = Number(process.env.PORT || 5199);
@@ -76,6 +77,9 @@ ${line}
 endstream endobj
 5 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica>> endobj
 trailer <</Root 1 0 R>>`;
+process.env.YOUTUBE_API_KEY = "made-up";
+process.env.GEMINI_API_KEY = "made-up";
+process.env.AI_TAKES = "1500"; // so you can see it working
 process.env.RESUME_DOC_ID = "a-made-up-google-doc-id";
 process.env.DASHBOARDS_PAGE = `http://localhost:${port}/dashboards`;
 
@@ -84,6 +88,8 @@ globalThis.fetch = async (url, opts) => {
   if (String(url).startsWith("https://docs.google.com/")) {
     return new Response(process.env.RESUME_FILE ? readFileSync(process.env.RESUME_FILE) : samplePdf);
   }
+  const google = await fakeGoogle(url, opts);
+  if (google) return google;
   if (!String(url).startsWith("https://fake-redis.local")) {
     if (/github|godbolt|r2\.cloudflarestorage|cdninstagram/.test(String(url))) throw new TypeError("no outside calls locally");
     return realFetch(url, opts);

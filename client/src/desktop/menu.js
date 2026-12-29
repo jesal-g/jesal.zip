@@ -13,7 +13,10 @@ const MENUS = {
   home: [{ app: "home", name: "resume", label: "Open resume" }],
   tracker: TRACKER,
   drill: TRACKER,
-  dashboards: [{ app: "dashboards", name: "import", label: "Import a file" }],
+  dashboards: [
+    { app: "dashboards", name: "add", label: "Add a link" },
+    { app: "dashboards", name: "import", label: "Import a file" },
+  ],
 };
 
 let ready = {}; // "app/name" -> fn

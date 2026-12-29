@@ -34,4 +34,20 @@
   .post-side[data-off] {
     display: block;
   }
+  /* A wide video goes on top, at a size worth watching, with the recipe under it */
+  .post-cols.post-wide {
+    grid-template-columns: minmax(0, 42rem);
+  }
+  .post-wide .post-side {
+    grid-area: 2 / 1;
+  }
+  .post-wide .post-video {
+    grid-area: 1 / 1;
+    position: static;
+    margin-inline: 0;
+    max-width: 32rem;
+  }
+}
+.post-wide .post-video {
+  width: 100%;
 }

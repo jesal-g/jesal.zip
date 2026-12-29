@@ -1,5 +1,5 @@
 // What someone who isn't signed in gets of a post on a public dashboard: the recipe, credit and a link to whoever
-// made it. Not the caption or the saved video, because those belong to the people who made them. The page
+// made it. Not the caption (on YouTube, the description) or the saved video, because those belong to the people who made them. The page
 // reads numbers and tags out of the caption, so they're worked out here instead.
 import { parseMacros } from "./parse.js";
 import { recipeOf } from "./recipe.js";
@@ -12,6 +12,7 @@ export function forVisitors(dashboard, post) {
   return {
     id, link, account, title, kind, at,
     ...numbers,
+    ...(post.ai ? { ai: true } : {}),
     tags: post.tags || autoTags(dashboard, post, numbers),
     ...(dashboard.recipe ? { recipe: aside && !post.recipe ? { ingredients: [], steps: [] } : recipeOf(post) } : {}),
   };

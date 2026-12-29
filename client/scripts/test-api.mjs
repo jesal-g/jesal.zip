@@ -1,3 +1,4 @@
+import { asked, fakeGoogle } from "./fake-google.mjs";
 // End-to-end check of the /api handlers against an in-memory fake of Upstash's REST API.
 // Usage: npm run test:api
 const API = new URL("../api", import.meta.url).href;
@@ -34,6 +35,8 @@ let docUrl = "";
 const bucket = new Map(); // the fake R2
 let cdn = { ok: true, type: "video/mp4", bytes: Buffer.from("video-bytes") };
 globalThis.fetch = async (url, opts) => {
+  const google = await fakeGoogle(url, opts);
+  if (google) return google;
   if (new URL(url).hostname.endsWith(".r2.cloudflarestorage.com")) {
     const key = new URL(url).pathname;
     if (opts.method === "PUT") bucket.set(key, opts.body);
@@ -197,7 +200,7 @@ assert(r.data.items.find((i) => i.id === "AAA").title === "Best Soup", "sync nev
 r = await call(dashboards, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { tags: ["quick", " Date  Night ", "date night", "", 7] } }); assert(r.data.item.tags.join("|") === "quick|Date Night" && r.data.item.title === "Best Soup", "tags save cleanly and leave the rest alone");
 r = await call(dashboards, { query: d, cookie }); assert(!("tags" in r.data.items[0]), "untouched posts store no tags, so the template's rules keep tagging them");
 const { sourceOf } = await import(new URL("../src/dashboards/source.js", import.meta.url).href);
-for (const [link, name] of [[reel("AAA"), "Instagram"], ["https://youtu.be/abc", "YouTube"], ["https://www.youtube.com/shorts/abc", "YouTube"], [null, "Instagram"]]) assert(sourceOf({ link }).name === name, `${link || "a post with no link"} is from ${name}`);
+for (const [link, name] of [[reel("AAA"), "Instagram"], ["https://www.youtube.com/watch?v=abc", "YouTube"], ["https://www.youtube.com/shorts/abc", "YouTube"], [null, "Instagram"]]) assert(sourceOf({ link }).name === name, `${link || "a post with no link"} is from ${name}`);
 const { RECIPES, autoTags, cleanTemplate } = await import(new URL("../src/dashboards/templates.js", import.meta.url).href);
 const tagged = (title, caption, kind = "mains", n) => autoTags(RECIPES, { title, caption, kind }, n).sort().join();
 assert(tagged("Chicken Shawarma", "2 lbs chicken thighs\n1 cup beef broth", "mains", { protein: 52, cal: 480 }) === "chicken,high-protein,lighter", "tags come from the dish and its numbers, not the broth");
@@ -265,6 +268,51 @@ html = await link({ ...d, page: "PUB" }); assert(html.includes('id="root"') && h
 const nothing = await link({ ...d, page: "constructor" });
 hashes.set("ig:items:hidden", new Map([["Z", JSON.stringify({ id: "Z", title: "Private thing", caption: "", account: "", kind: "a", at: 1 })]]));
 assert(!nothing.includes("og:title") && (await link({ d: "hidden", page: "Z" })) === nothing, "a private post's link says nothing about it");
+
+// Adding by link
+const { readLink } = await import(new URL("../src/dashboards/source.js", import.meta.url).href);
+for (const [pasted, id, to] of [
+  ["https://www.youtube.com/watch?v=madeupvid01&t=30s", "yt-madeupvid01", "https://www.youtube.com/watch?v=madeupvid01"],
+  ["youtu.be/madeupvid01?si=abc", "yt-madeupvid01", "https://www.youtube.com/watch?v=madeupvid01"],
+  [" https://m.youtube.com/shorts/madeupvid01?feature=share ", "yt-madeupvid01", "https://www.youtube.com/shorts/madeupvid01"],
+  ["https://www.instagram.com/p/New_Post-1/?igsh=x", "New_Post-1", "https://www.instagram.com/reel/New_Post-1/"],
+  ["instagram.com/some.cook/reel/New_Post-1", "New_Post-1", "https://www.instagram.com/reel/New_Post-1/"],
+]) assert(JSON.stringify(readLink(pasted)) === JSON.stringify({ id, link: to }), `understands ${pasted.trim()}`);
+for (const bad of ["", "hello", "https://youtube.com.evil.com/watch?v=madeupvid01", "https://evil.com/youtu.be/madeupvid01", "https://www.youtube.com/@cook", "https://www.youtube.com/watch?v=../../etc", "javascript:alert(1)//youtu.be/madeupvid01"]) assert(readLink(bad) === null, `refuses ${bad || "nothing"}`);
+const paste = (link, who = cookie) => call(dashboards, { method: "POST", query: d, cookie: who, body: { link } });
+const write = (id, who = cookie) => call(dashboards, { method: "POST", query: d, cookie: who, body: { write: id } });
+r = await paste("https://youtu.be/madeupvid01", null); assert(r.status === 401 && asked.length === 0, "adding a link needs sign-in");
+r = await write("yt-madeupvid01", null); assert(r.status === 401 && asked.length === 0, "and so does asking AI");
+r = await paste("https://evil.com/x"); assert(r.status === 400 && asked.length === 0, "another site's link is refused, and never opened");
+process.env.YOUTUBE_API_KEY = "yt-key";
+r = await paste("https://youtu.be/madeupvid01");
+assert(r.data.item.id === "yt-madeupvid01" && r.data.item.title === "The BEST Honey Garlic Salmon" && r.data.item.account === "madeup-kitchen" && r.data.item.kind === "mains" && r.data.needsAi === false, "a YouTube link becomes a recipe from its description", r.data);
+assert(!asked.some((a) => a.url.includes("yt-key") || a.url.includes("generativelanguage")), "without AI, and the key isn't in the address");
+r = await call(dashboards, { query: d, cookie }); assert(r.data.items[0].id === "yt-madeupvid01", "it's on top of the list");
+r = await paste("https://www.youtube.com/watch?v=madeupvid01"); assert(r.data.already === true && r.data.item.title === "The BEST Honey Garlic Salmon", "pasting it again finds the same one");
+r = await paste("https://youtu.be/madeupvid03"); assert(r.status === 404, "a video that isn't there says so");
+r = await paste("https://youtu.be/madeupvid02"); assert(r.data.needsAi === true, "without a recipe in the description it needs AI");
+r = await write("yt-madeupvid02"); assert(r.status === 503, "which says so when it isn't set up");
+process.env.GEMINI_API_KEY = "ai-key";
+r = await write("yt-madeupvid02");
+assert(r.data.item.ai === true && r.data.item.title === "Grandma's Tomato Pasta" && r.data.item.kind === "pasta" && r.data.item.recipe.ingredients.length === 2, "AI writes it, and it's marked", r.data);
+assert(asked.at(-1).key === "ai-key" && !asked.at(-1).url.includes("ai-key") && asked.at(-1).body.includes("watch?v=madeupvid02"), "Google gets the link, not the video");
+r = await write("yt-madeupvid02"); assert(r.status === 409, "it never writes over a recipe");
+r = await call(dashboards, { query: d }); const byAi = r.data.items.find((it) => it.id === "yt-madeupvid02");
+assert(byAi.ai === true && !/Secret description|Thanks for watching/.test(JSON.stringify(r.data.items)), "visitors see the mark, and no descriptions");
+r = await call(dashboards, { method: "PATCH", query: { ...d, id: "yt-madeupvid02" }, cookie, body: { recipe: mine } }); assert(!("ai" in r.data.item), "once you edit it, it's yours");
+await paste("https://youtu.be/madeupvid04"); r = await write("yt-madeupvid04"); assert(r.status === 422, "a video without a recipe says so");
+await paste("https://youtu.be/madeupvid05"); const quiet = console.error; console.error = () => {}; r = await write("yt-madeupvid05"); console.error = quiet;
+assert(r.status === 429 && /free limit/.test(r.data.error) && asked.filter((a) => a.body.includes("madeupvid05")).length === 2, "when the free limit is used up it tries the other model, then says so");
+r = await write("PUB"); assert(r.status === 400, "AI only watches YouTube");
+r = await paste("https://www.instagram.com/reel/Later1/"); assert(r.data.item.waiting === true && r.data.needsAi === false, "an Instagram link is saved without its caption");
+await call(dashboards, { method: "PATCH", query: { ...d, id: "Later1" }, cookie, body: { title: "My name for it" } });
+const placed = (await call(dashboards, { query: d, cookie })).data.items.find((it) => it.id === "Later1").at;
+r = await call(dashboards, { method: "POST", query: d, cookie, body: { items: [{ ...soup, link: reel("Later1") }] } });
+r = (await call(dashboards, { query: d, cookie })).data.items.find((it) => it.id === "Later1");
+assert(!r.waiting && r.caption.includes("tomatoes") && r.account === "cook" && r.title === "My name for it" && r.kind === "soups" && r.at === placed, "and filled in later, keeping what you changed", r);
+r = await call(sync, { query: d, key: process.env.SYNC_KEY }); assert(r.data.needVideo.includes("Later1") && !r.data.needVideo.some((id) => id.startsWith("yt-")), "the sync never asks for a YouTube video");
+
 const errors = console.error;
 console.error = () => {}; // the checks below fail on purpose
 r = await call(resume); assert(r.status === 503, "resume: says so when the doc isn't set up");
