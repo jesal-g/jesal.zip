@@ -58,7 +58,7 @@ globalThis.fetch = async (url, opts) => {
   if (new URL(url).hostname.endsWith(".cdninstagram.com")) {
     return { ok: cdn.ok, headers: new Headers({ "content-type": cdn.type }), arrayBuffer: async () => cdn.bytes };
   }
-  if (String(url).startsWith("https://site.test/")) return new Response('<html><head><title>old</title></head><body><div id="root"></div></body></html>');
+  if (String(url).startsWith("https://site.test/")) return new Response('<html><head><meta property="og:title" content="Dashboards" /><title>old</title></head><body><div id="root"></div></body></html>');
   if (String(url).startsWith("https://docs.google.com/")) {
     docUrl = String(url);
     if (doc === "down") throw new TypeError("fetch failed");
@@ -337,7 +337,7 @@ const link = async (q) => String((await call(dashboards, { query: q })).data);
 let html = await link({ ...d, page: "PUB" });
 assert(html.includes('og:title" content="Bowl &#60;b&#62;&#38;&#34;"') && !html.includes("<b>") && html.includes("/dashboards/recipes#PUB"), "a shared link shows the recipe's name, safely");
 process.env.DASHBOARDS_PAGE = "https://site.test/dashboards";
-html = await link({ ...d, page: "PUB" }); assert(html.includes('id="root"') && html.includes("by @cook") && !html.includes("<title>old"), "on the site's own page");
+html = await link({ ...d, page: "PUB" }); assert(html.split("og:title").length === 2 && html.includes('id="root"') && html.includes("by @cook") && !html.includes("<title>old"), "on the site's own page");
 const nothing = await link({ ...d, page: "constructor" });
 hashes.set("ig:items:hidden", new Map([["Z", JSON.stringify({ id: "Z", title: "Private thing", caption: "", account: "", kind: "a", at: 1 })]]));
 assert(!nothing.includes("og:title") && (await link({ d: "hidden", page: "Z" })) === nothing, "a private post's link says nothing about it");

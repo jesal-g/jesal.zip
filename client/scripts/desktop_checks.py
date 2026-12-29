@@ -518,6 +518,32 @@ async def clicks():
         await pg.wait_for_timeout(300)
         ok("and goes back", await s.box(name) == d)
 
+        # Tabs, and addresses that aren't pages
+        icon = lambda: pg.locator("link[rel=icon]").get_attribute("href")
+        await s.follow("/tracker")
+        icons = [await icon()]
+        ok("the tab says where you are", await pg.title() == "tracker · jesal.zip", await pg.title())
+        await s.follow("/tracker/items#anagram-groups")
+        ok("and what's open", await pg.title() == "Anagram Groups · jesal.zip", await pg.title())
+        await s.follow("/tracker/drill?id=py-retry")
+        ok("also a drill", await pg.title() == "Decorator: retry · jesal.zip", await pg.title())
+        await s.follow("/dashboards/recipes#Fake0000001")
+        icons.append(await icon())
+        ok("and a recipe", "Lemon Orzo" in await pg.title(), await pg.title())
+        await s.follow("/")
+        icons.append(await icon())
+        ok("each app has its own tab icon", len(set(icons)) == 3 and icons[2] == "/winrar_crop.png", [i[-60:] for i in icons])
+        s.errors.append("skip")
+        answer = await pg.goto(BASE + "/no/such-file")
+        await pg.wait_for_timeout(700)
+        while s.errors.pop() != "skip":  # the browser itself reports the 404
+            pass
+        lost = s.window("File not found")
+        ok("a wrong address says so", answer.status == 404 and "jesal.zip/no/such-file" in await lost.inner_text(), answer.status)
+        await lost.get_by_role("link", name="Go home").click()
+        await pg.wait_for_timeout(300)
+        ok("with a way home", pg.url == BASE + "/" and await lost.count() == 0 and await s.window("README.md").is_visible())
+
         # The zip. It's a new visit in a tab of its own
         async def visit(motion="no-preference"):
             ctx = await s.browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion=motion)

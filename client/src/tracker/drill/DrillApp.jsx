@@ -363,7 +363,7 @@ const DrillApp = ({ url }) => {
   const drill = getDrill(new URL(url, window.location.href).searchParams.get("id") || "");
   if (!drill) return <NotFound />;
   return (
-    <Window id="drill" title={`tracker/drills/${drill.id}`} tab={`${drill.num} ${drill.title} · jesal.zip`}
+    <Window id="drill" title={`tracker/drills/${drill.id}`} tab={`${drill.title} · jesal.zip`}
       path={[...TRAIL, { label: drill.title }]} status={tried === null ? "" : `${tried} of ${DRILLS.length} tried`}>
       <Drill key={drill.id} drill={drill} onLoad={setTried} />
     </Window>

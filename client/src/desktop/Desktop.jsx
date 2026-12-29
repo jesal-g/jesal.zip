@@ -4,11 +4,13 @@ import { APP_WINDOWS, PRIVATE, appFor } from "./apps";
 import { useUnzipped } from "../home/zip";
 import { Dock } from "./Dock";
 import MenuBar from "./MenuBar";
+import NotFound from "./NotFound";
 import Notices from "./Notices";
 import { useDesktopSize } from "./layout";
 import { useUrl } from "./router";
 import { useSession } from "./session";
 import SignIn from "./SignIn";
+import { useTabIcon } from "./tabIcon";
 import { useWindows } from "./windows";
 
 // p5 is most of the bundle; load it separately so windows show right away
@@ -26,7 +28,9 @@ const Desktop = () => {
   const { phone } = useDesktopSize();
   const { signedIn, lapsed, visit } = useSession();
   const unzipped = useUnzipped();
-  const here = appFor(new URL(useUrl(), window.location.href).pathname) === "home";
+  const app = appFor(new URL(useUrl(), window.location.href).pathname);
+  const here = app === "home";
+  useTabIcon(app);
 
   return (
     <div className="fixed inset-0 isolate overflow-hidden">
@@ -36,8 +40,8 @@ const Desktop = () => {
         </Suspense>
       </div>
       <MenuBar />
-      <main data-app={here ? undefined : ""} className="absolute inset-0 isolate z-0">
-        {(here || !phone) && <Home here={here} />}
+      <main data-app={here || !app ? undefined : ""} className="absolute inset-0 isolate z-0">
+        {app && (here || !phone) && <Home here={here} />}
         {APP_WINDOWS.filter((id) => windows[id].live && (signedIn || lapsed || !PRIVATE.includes(id))).map((id) => {
           const App = APPS[id];
           return (
@@ -46,6 +50,7 @@ const Desktop = () => {
             </Suspense>
           );
         })}
+        {!app && <NotFound />}
       </main>
       {(unzipped || !here) && <Dock />}
       <SignIn />

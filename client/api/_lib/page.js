@@ -28,7 +28,8 @@ export async function postPage(dashboard, slug, id, post) {
     <meta name="twitter:card" content="summary" />`
     : "<title>dashboards · jesal.zip</title>";
   const html = await sitePage();
-  if (html) return html.replace(/<title>.*?<\/title>/s, () => tags);
+  // Its own words for a preview make way for the post's
+  if (html) return html.replace(/\s*<meta (?:property="og:|name="twitter:)[^>]*>/g, "").replace(/<title>.*?<\/title>/s, () => tags);
   const to = `/dashboards/${encodeURIComponent(slug)}#${encodeURIComponent(id)}`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8" /><meta name="robots" content="noindex" />
     ${tags}
