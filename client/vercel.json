@@ -1,18 +1,49 @@
 {
   "cleanUrls": true,
   "redirects": [
-    { "source": "/leetcode", "destination": "/tracker", "permanent": false },
-    { "source": "/leetcode/", "destination": "/tracker", "permanent": false },
-    { "source": "/insta-dashboards/:path*", "destination": "/dashboards/:path*", "permanent": false }
+    {
+      "source": "/leetcode",
+      "destination": "/tracker",
+      "permanent": false
+    },
+    {
+      "source": "/leetcode/",
+      "destination": "/tracker",
+      "permanent": false
+    },
+    {
+      "source": "/insta-dashboards/:path*",
+      "destination": "/dashboards/:path*",
+      "permanent": false
+    }
   ],
   "rewrites": [
-    { "source": "/resume.pdf", "destination": "/api/resume" },
-    { "source": "/dashboards/:slug", "destination": "/dashboards" },
-    { "source": "/dashboards/:slug/:post", "destination": "/api/dashboards?d=:slug&page=:post" }
+    {
+      "source": "/resume.pdf",
+      "destination": "/api/resume"
+    },
+    {
+      "source": "/dashboards/:slug",
+      "destination": "/dashboards"
+    },
+    {
+      "source": "/dashboards/:slug/:post",
+      "destination": "/api/dashboards?d=:slug&page=:post"
+    }
   ],
   "functions": {
-    "api/run.js": { "maxDuration": 60 },
-    "api/dashboards.js": { "maxDuration": 60 },
-    "api/dashboard-video.js": { "maxDuration": 60 }
+    "api/run.js": {
+      "maxDuration": 60
+    },
+    "api/dashboards.js": {
+      "maxDuration": 60
+    },
+    "api/dashboard-video.js": {
+      "maxDuration": 60
+    },
+    "api/logout.js": {
+      "maxDuration": 60,
+      "includeFiles": "node_modules/ffmpeg-static/ffmpeg"
+    }
   }
 }
