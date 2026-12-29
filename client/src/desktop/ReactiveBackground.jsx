@@ -1,5 +1,6 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import Sketch from "react-p5";
+import { useCalm } from "./motion";
 
 // const colors = [
 //   [6, 141, 157], // blue-munsell
@@ -36,6 +37,16 @@ const ReactiveBackground = () => {
   const rowsRef = useRef(Math.floor(heightRef.current / scale) + 2);
   const colsRef = useRef(Math.floor(widthRef.current / scale) + 2);
   const toffRef = useRef(0); // noise time offset; a ref so re-renders don't reset it
+  const sketch = useRef(null);
+  const still = useCalm();
+  const stillRef = useRef(still);
+
+  // With less motion it draws one picture and stops
+  useEffect(() => {
+    stillRef.current = still;
+    if (still) sketch.current?.noLoop();
+    else sketch.current?.loop();
+  }, [still]);
 
   const setScale = () => {
     widthRef.current = window.innerWidth;
@@ -50,6 +61,8 @@ const ReactiveBackground = () => {
       canvasParentRef
     );
     p5.frameRate(18);
+    sketch.current = p5;
+    if (stillRef.current) p5.noLoop();
   };
 
   // react-p5 wires this to p5's own resize hook, which is removed with the sketch

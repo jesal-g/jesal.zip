@@ -1,52 +1,26 @@
-import { useState } from "react";
 import { motion } from "framer-motion";
 import winrarIcon from "../assets/winrar_crop.png";
+import { useCalm } from "../desktop/motion";
 
+// What a visit starts with. Press it to open the desktop.
 const BouncingZip = ({ onClick }) => {
-  const [isHovered, setIsHovered] = useState(false);
-
+  const still = useCalm();
   return (
-    <motion.div
-      className={`flex flex-col justify-center items-center h-screen p-1 rounded-lg`}
-      animate={{
-        y: [0, -10, 0],
-        scale: isHovered ? 1.1 : 1,
-      }}
-      transition={{ repeat: Infinity, duration: 1.25 }}
-      style={{ cursor: "pointer", width: 100, height: 100 }}
+    <motion.button
+      type="button"
+      aria-label="Open jesal.zip"
       onClick={onClick}
-      onHoverStart={() => setIsHovered(true)}
-      onHoverEnd={() => setIsHovered(false)}
-      // whileTap={{ scale: 0.9 }}
+      animate={still ? undefined : { y: [0, -10, 0] }}
+      transition={{ repeat: Infinity, duration: 1.25 }}
+      whileHover={still ? undefined : { scale: 1.1 }}
+      whileTap={still ? undefined : { scale: 0.95 }}
+      className="group grid justify-items-center gap-2 p-1 focus:outline-none"
     >
-      <motion.img
-        src={winrarIcon}
-        alt="Zip File"
-        className="w-full h-full"
-        // animate={{ scale: isHovered ? 1.1 : 1 }}
-        whileTap={{ scale: 0.9 }}
-      />
-
-      <div className="pt-2 pl-1">
-        <motion.div
-          className="border border-blue-600 rounded-full px-2 text-gray-900"
-          animate={{
-            backgroundColor: isHovered ? "rgb(37, 99, 235)" : "transparent",
-            color: isHovered ? "white" : "black",
-          }}
-          whileTap={{
-            backgroundColor: "rgba(37, 99, 235, 0.7)",
-          }}
-        >
-          <motion.p
-            animate={{ color: isHovered ? "white" : "black" }}
-            className="font-mono"
-          >
-            jesal.zip
-          </motion.p>
-        </motion.div>
-      </div>
-    </motion.div>
+      <img src={winrarIcon} alt="" className="w-[92px]" />
+      <span className="rounded-full border border-blue-600 px-2 font-mono text-gray-900 group-hover:bg-blue-600 group-hover:text-white group-focus-visible:bg-blue-600 group-focus-visible:text-white">
+        jesal.zip
+      </span>
+    </motion.button>
   );
 };
 

@@ -34,6 +34,11 @@ def ok(what, passed, got=""):
         failed.append(what)
 
 
+async def stay_local(ctx):
+    """Nothing outside this computer: Instagram's player and analytics just don't load"""
+    await ctx.route("**/*", lambda r: r.continue_() if re.match(r"(http://localhost|data:|blob:)", r.request.url) else r.abort())
+
+
 class Session:
     """A browser window of one size, signed in with the made-up account"""
 
@@ -45,8 +50,7 @@ class Session:
         self.browser = await self.pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
         ctx = await self.browser.new_context(
             viewport={"width": self.w, "height": self.h}, color_scheme="dark" if self.dark else "light", has_touch=self.w < 640)
-        # Nothing outside this computer: Instagram's player and analytics just don't load
-        await ctx.route("**/*", lambda r: r.continue_() if re.match(r"(http://localhost|data:|blob:)", r.request.url) else r.abort())
+        await stay_local(ctx)
         self.page = await ctx.new_page()
         self.page.on("pageerror", lambda e: self.errors.append(str(e)[:300]))
         await self.page.goto(BASE + "/sign-in")
@@ -70,10 +74,11 @@ class Session:
         await self.page.wait_for_timeout(900)
 
     async def unzip(self):
-        if await self.page.locator('img[alt="Zip File"]').count():
-            await self.page.click('img[alt="Zip File"]', force=True)
+        zipped = self.page.get_by_role("button", name="Open jesal.zip")
+        if await zipped.count():
+            await zipped.click(force=True)
             await self.window("README.md").wait_for(state="visible", timeout=15000)
-            await self.page.wait_for_timeout(2500)
+            await self.page.wait_for_timeout(800)
 
     async def box(self, name):
         b = await self.window(name).bounding_box()
@@ -244,6 +249,37 @@ async def clicks():
         await pg.set_viewport_size({"width": 1440, "height": 900})
         await pg.wait_for_timeout(300)
         ok("and goes back", await s.box(name) == d)
+
+        # The zip. It's a new visit in a tab of its own
+        async def visit(motion="no-preference"):
+            ctx = await s.browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion=motion)
+            await stay_local(ctx)
+            tab = await ctx.new_page()
+            tab.on("pageerror", lambda e: s.errors.append(str(e)[:300]))
+            await tab.goto(BASE + "/")
+            return tab, tab.get_by_role("button", name="Open jesal.zip"), tab.locator('section[aria-label="README.md"]')
+        tab, zipped, readme = await visit()
+        await zipped.focus()
+        await tab.keyboard.press("Enter")
+        await tab.get_by_role("button", name="Cancel").click()
+        ok("Cancel goes back to the zip", await zipped.count() == 1 and await readme.count() == 0)
+        await tab.wait_for_timeout(1200)
+        ok("and it stays there", await zipped.count() == 1)
+        start = time.time()
+        await zipped.click(force=True)
+        await readme.wait_for(state="visible")
+        ok("the zip opens in about a second", time.time() - start < 1.3, time.time() - start)
+        await tab.reload()
+        ok("a reload stays open", await readme.is_visible() and await zipped.count() == 0)
+        await tab.context.close()
+        tab, zipped, readme = await visit("reduce")
+        await zipped.click()
+        ok("with less motion it opens right away", await readme.is_visible() and await tab.get_by_text("Expanding").count() == 0)
+        a, b = await tab.locator("canvas").first.evaluate("c => c.toDataURL()"), None
+        await tab.wait_for_timeout(1200)
+        b = await tab.locator("canvas").first.evaluate("c => c.toDataURL()")
+        ok("and the background holds still", a == b)
+        await tab.context.close()
 
         # Getting around
         await pg.evaluate("window.__same = 1")
