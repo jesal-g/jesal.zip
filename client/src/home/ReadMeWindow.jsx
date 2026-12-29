@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import Window from "../desktop/Window";
+import { useDesktopSize } from "../desktop/layout";
 import { useCalm } from "../desktop/motion";
 import Typewriter from "typewriter-effect";
 import { FaGithub, FaLinkedin, FaYoutube } from "react-icons/fa";
@@ -85,6 +86,7 @@ const getNewLines = () => [
 const ReadMeWindow = () => {
   const [lines, setLines] = useState(getNewLines);
   const still = useCalm();
+  const { phone } = useDesktopSize();
 
   useEffect(() => {
     if (still) return;
@@ -97,9 +99,9 @@ const ReadMeWindow = () => {
 
   return (
     <Window id="readme" title="README.md" tab="jesal.zip">
-      <div className="flex h-full flex-col items-center overflow-y-auto p-4 text-center [justify-content:safe_center] text-xl">
+      <div className="flex h-full flex-col items-center overflow-y-auto px-3 py-4 text-center [justify-content:safe_center] text-xl">
         <p>Hi, my name is</p>
-        <BigTitle className="my-2 text-[clamp(2rem,min(16cqw,30cqh),7.5rem)] !leading-[0.95]">Jesal Gandhi</BigTitle>
+        <BigTitle className={`my-2 !leading-[0.95] ${phone ? "!whitespace-nowrap text-[11.4cqw]" : "text-[clamp(2rem,min(16cqw,30cqh),7.5rem)]"}`}>Jesal Gandhi</BigTitle>
         <p>software engineer</p>
         {still ? (
           <p>{lines[0]}</p>

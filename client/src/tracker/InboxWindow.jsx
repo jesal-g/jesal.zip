@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useKept } from "../desktop/kept";
 import Section from "./Section";
 import { localDate, niceDate } from "./srs";
 import { describe } from "./catalog";
@@ -8,9 +8,12 @@ import { RatingButtons } from "../ui/Rating";
 import { TextArea } from "../ui/fields";
 
 function InboxItem({ entry, catalog, tracked, onRate, onDismiss }) {
-  const [note, setNote] = useState("");
+  const [note, setNote] = useKept(`rate/${entry.id}`);
   const problem = { id: entry.slug, site: entry.site || "neetcode" };
   const d = describe(catalog, problem);
+  const rate = async (result) => {
+    if (await onRate(entry, problem, result, note, solved)) setNote("");
+  };
   const solved = entry.source === "neetcode" ? localDate(new Date(entry.at)) : null;
   return (
     <li className="grid gap-2 rounded border border-gray-200 p-3">
@@ -30,7 +33,7 @@ function InboxItem({ entry, catalog, tracked, onRate, onDismiss }) {
         placeholder="Key insight and how it went (optional)"
         aria-label="Key insight"
       />
-      <RatingButtons onRate={(result) => onRate(entry, problem, result, note, solved)} />
+      <RatingButtons onRate={rate} />
     </li>
   );
 }

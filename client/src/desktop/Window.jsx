@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "../ui/Link";
 import TitleBar from "./TitleBar";
-import { MENU, PHONE_MENU, fitBox, resizeBox, smallest, useDesktopSize, usualBox } from "./layout";
+import { itemOf } from "./items";
+import { calm } from "./motion";
+import { MENU, PHONE_DOCK, PHONE_MENU, fitBox, resizeBox, smallest, useDesktopSize, usualBox } from "./layout";
 import { navigate } from "./router";
-import { placeWindow, raiseWindow, useIsFront, useWindow } from "./windows";
+import { closeWindow, minimizeWindow, placeWindow, raiseWindow, toggleExpand, useIsFront, useWindow } from "./windows";
 import "./window.css";
 
 // The strips you drag to resize. Corners come last so they sit on top of the edges.
@@ -17,6 +19,19 @@ const EDGES = [
   ["sw", "bottom-0 left-0 h-4 w-4 cursor-nesw-resize"],
   ["se", "bottom-0 right-0 h-4 w-4 cursor-nwse-resize"],
 ];
+
+const dockIcon = (id) => document.querySelector(`[data-dock="${itemOf(id).id}"]`);
+
+// Shrinks a window into its icon in the dock, or grows it back out
+function slide(box, id, away) {
+  const icon = dockIcon(id)?.getBoundingClientRect();
+  if (calm() || !icon || !box.animate) return Promise.resolve();
+  const from = box.getBoundingClientRect();
+  const x = icon.left + icon.width / 2 - (from.left + from.width / 2);
+  const y = icon.top + icon.height / 2 - (from.top + from.height / 2);
+  const frames = [{ transform: "none", opacity: 1 }, { transform: `translate(${x}px, ${y}px) scale(${icon.width / from.width})`, opacity: 0.2 }];
+  return box.animate(away ? frames : frames.reverse(), { duration: 220, easing: away ? "ease-in" : "ease-out" }).finished.catch(() => {});
+}
 
 // The one window everything on the site is in.
 //   id      its name in apps.js
@@ -47,7 +62,31 @@ const Window = ({ id, title, tab, path, status, children }) => {
   // Clicking a window brings it to the front. For an app that also makes it the page you're on.
   const use = () => (app && !front ? navigate(win.url) : raiseWindow(id));
 
-  const flows = size.phone && !app; // the files on a phone's home screen: one after another, as tall as they need
+  // The three buttons. Leaving an app always goes home, or from a drill to the tracker.
+  const leave = () => {
+    if (app) navigate(id === "drill" ? "/tracker" : "/");
+    if (!app || id !== "drill") dockIcon(id)?.focus({ preventScroll: true });
+  };
+  const close = () => {
+    closeWindow(id);
+    leave();
+  };
+  const minimize = async () => {
+    await slide(box.current, id, true);
+    if (!app) minimizeWindow(id);
+    else navigate("/"); // going home puts apps away and keeps them running
+    dockIcon(id)?.focus({ preventScroll: true });
+  };
+  const expand = size.phone && app ? undefined : () => toggleExpand(id); // on a phone an app fills the screen already
+
+  // Coming back out of the dock
+  const away = useRef(win.min);
+  useLayoutEffect(() => {
+    if (away.current && !win.min && win.open) slide(box.current, id, false);
+    away.current = win.min;
+  }, [id, win.min, win.open]);
+
+  const flows = size.phone && !app && !win.max; // the files on a phone's home screen: one after another, as tall as they need
   const place = win.max ? { x: 0, y: MENU, w: size.w, h: size.h - MENU } : fitBox(moving || win.box || usualBox(id, size), size);
   const full = size.phone || win.max;
 
@@ -78,16 +117,22 @@ const Window = ({ id, title, tab, path, status, children }) => {
     <section
       ref={box}
       tabIndex={-1}
+      data-window={id}
       aria-label={title}
       hidden={!win.open || win.min}
       onPointerDownCapture={use}
       className={`site-window flex flex-col overflow-hidden bg-white font-mono text-gray-900 shadow-lg outline-none ${
-        flows ? "relative rounded-lg" : size.phone ? "fixed inset-x-0 bottom-0" : `absolute ${win.max ? "" : "rounded-lg"}`
+        flows ? "relative rounded-lg" : size.phone ? "fixed inset-x-0" : `absolute ${win.max ? "" : "rounded-lg"}`
       }`}
-      style={size.phone ? { zIndex: win.z, ...(flows ? {} : { top: PHONE_MENU }) } : { zIndex: win.z, left: place.x, top: place.y, width: place.w, height: place.h }}
+      style={size.phone ? { zIndex: win.z, ...(flows ? {} : { top: PHONE_MENU, bottom: PHONE_DOCK }) } : { zIndex: win.z, left: place.x, top: place.y, width: place.w, height: place.h }}
     >
       <TitleBar
         title={title}
+        close={close}
+        minimize={minimize}
+        expand={expand}
+        expanded={win.max}
+        onDoubleClick={(e) => !e.target.closest("button, a") && expand?.()}
         className={full ? "" : "cursor-move touch-none"}
         {...grab("")}
       />

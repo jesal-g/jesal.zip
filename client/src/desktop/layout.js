@@ -6,6 +6,9 @@ export const GAP = 16;
 export const TITLE_BAR = 28;
 export const MENU = 28; // the bar across the top
 export const PHONE_MENU = 44;
+const DOCK = 88; // windows stop this far from the bottom, so the dock never covers one
+export const PHONE_DOCK = "calc(62px + env(safe-area-inset-bottom, 0px))";
+const ICONS = 136; // the icons down the right side of home
 const PHONE = 640; // narrower than this, windows are full screen and stack
 
 const read = () => ({ w: window.innerWidth, h: window.innerHeight, phone: window.innerWidth < PHONE });
@@ -33,8 +36,9 @@ export const smallest = (id) => SMALLEST[id] || [360, 320];
 // The usual place of each window. Apps use everything. The files on home share it: README over a small photo
 // on the left and the resume on the right, or on a narrow screen the resume below both.
 export function usualBox(id, { w, h }) {
-  const all = { x: GAP, y: MENU + GAP, w: w - 2 * GAP, h: h - MENU - 2 * GAP };
+  const all = { x: GAP, y: MENU + GAP, w: w - 2 * GAP, h: h - MENU - GAP - DOCK };
   if (APP_WINDOWS.includes(id)) return all;
+  all.w = w - GAP - ICONS;
   if (w < 900) {
     const top = Math.round(between(all.h * 0.4, 300, 420));
     const photo = Math.round(Math.min(all.w * 0.4, (top - TITLE_BAR) * 0.8));
@@ -43,7 +47,7 @@ export function usualBox(id, { w, h }) {
     return { ...all, y: all.y + top + GAP, h: all.h - GAP - top };
   }
   const left = Math.round(between(all.w * 0.28, 320, 480));
-  const photo = Math.round(Math.min(left * 0.8 + TITLE_BAR, all.h * 0.38));
+  const photo = Math.round(Math.min(left * 0.8 + TITLE_BAR, all.h * 0.38, Math.max(140, all.h - GAP - 310))); // README needs about 310
   if (id === "readme") return { ...all, w: left, h: all.h - GAP - photo };
   if (id === "photo") return { ...all, y: all.y + all.h - photo, w: left, h: photo };
   return { ...all, x: all.x + left + GAP, w: all.w - GAP - left };
@@ -59,7 +63,7 @@ export function fitBox(box, { w, h }) {
     w: width,
     h: height,
     x: between(box.x, reach - width, w - reach),
-    y: between(box.y, MENU, h - TITLE_BAR - GAP),
+    y: between(box.y, MENU, h - TITLE_BAR - DOCK),
   };
 }
 

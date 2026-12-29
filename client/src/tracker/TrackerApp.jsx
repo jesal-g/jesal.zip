@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Window from "../desktop/Window";
 import { useCommand } from "../desktop/menu";
+import { useKept } from "../desktop/kept";
 import { signOut, signedIn as desktopSignedIn } from "../desktop/session";
 import { calm } from "../desktop/motion";
 import { useIsFront } from "../desktop/windows";
@@ -54,8 +55,8 @@ const TrackerApp = () => {
   const [problems, setProblems] = useState({});
   const [loadError, setLoadError] = useState("");
   const [legacy, setLegacy] = useState(loadLegacy);
-  const [picked, setPicked] = useState(null); // problem chosen in the log form
-  const [note, setNote] = useState("");
+  const [picked, setPicked] = useKept("log/problem", null); // problem chosen in the log form
+  const [note, setNote] = useKept("log/note");
   const [toast, setToast] = useState("");
   const [query, setQuery] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -68,7 +69,7 @@ const TrackerApp = () => {
     return () => clearTimeout(id);
   }, [toast]);
 
-  const [editing, setEditing] = useState(null); // id of the problem being edited
+  const [editing, setEditing] = useKept("editing", null); // id of the problem being edited
   const [brk, setBrk] = useState(null); // { start } when a break is scheduled or active
   const [breakStart, setBreakStart] = useState("");
   const [inbox, setInbox] = useState([]);
@@ -185,7 +186,9 @@ const TrackerApp = () => {
   };
 
   const saveEdit = async (rec) => {
-    if (await saveAll([rec], `${titleOf(rec)} updated`)) setEditing(null);
+    const saved = await saveAll([rec], `${titleOf(rec)} updated`);
+    if (saved) setEditing(null);
+    return saved;
   };
 
   const onBreak = Boolean(brk && brk.start <= today);
@@ -221,9 +224,10 @@ const TrackerApp = () => {
   };
 
   const rateInbox = async (entry, problem, result, noteText, date) => {
-    if (!(await record(problem, result, noteText, date))) return;
+    if (!(await record(problem, result, noteText, date))) return false;
     setInbox((list) => list.filter((e) => e.id !== entry.id));
     api.dismissInbox(entry.id).catch(() => {});
+    return true;
   };
   const dismissEntry = (entry) => {
     setInbox((list) => list.filter((e) => e.id !== entry.id));
@@ -273,9 +277,8 @@ const TrackerApp = () => {
   const found = picked ? { ...picked, ...describe(catalog, picked) } : null;
   const tracked = found ? problems[found.id] : null;
 
-  const logNew = (result) => {
-    if (!found) return;
-    record({ id: found.id, site: found.site }, result, note);
+  const logNew = async (result) => {
+    if (!found || !(await record({ id: found.id, site: found.site }, result, note))) return;
     setPicked(null);
     setNote("");
     searchRef.current?.focus();

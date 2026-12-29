@@ -22,13 +22,17 @@ description.
 `src/desktop/` is what the pages share.
 
 - **`apps.js`** lists the windows and which address each one belongs to. A new page starts here.
-- **`Window.jsx`** is the only window. Everything on the site is inside one.
+- **`Window.jsx`** is the only window. Everything on the site is inside one. Red closes it, yellow puts it in the dock, green fills the browser.
 - **`windows.js`** remembers what each window is doing (open, minimized, expanded, where you put it) in this tab's
   storage. The address decides which app is in front, so the back button and shared links work.
 - **`router.js`** handles addresses. Ordinary `<a href="/tracker">` links are enough.
 - **`layout.js`** has the usual place of each window, and keeps moved ones on screen.
 - **`MenuBar.jsx`** is the bar across the top. `menu.js` lists what it offers for each app, and an app says how to do one
   with `useCommand("tracker", "log", fn)`.
+- **`Dock.jsx`** is the dock and the icons on home. `items.js` lists what's in them and where each one opens. A page only for
+  you is marked `secret` and shows once you're signed in.
+- **`kept.js`** has `useKept`, a `useState` for something you type. It's kept in the browser, because closing a window throws
+  away everything else.
 - **`session.js`** knows whether you're signed in, for the whole desktop.
 - **`motion.js`** says who asked their device for less motion. They get no animations.
 

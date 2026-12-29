@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { appFor } from "../desktop/apps";
 
 // Opening the zip, in seconds. About one second from the click to something you can read.
@@ -13,6 +14,12 @@ try {
   // No storage: a reload starts zipped
 }
 export const isUnzipped = () => open;
+const listeners = new Set();
+export const useUnzipped = () =>
+  useSyncExternalStore((fn) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }, isUnzipped);
 export function setUnzipped() {
   open = true;
   try {
@@ -20,5 +27,6 @@ export function setUnzipped() {
   } catch {
     // Same
   }
+  listeners.forEach((fn) => fn());
 }
 if (open) setUnzipped();

@@ -48,7 +48,7 @@ function set(changes) {
 const top = () => Math.max(...Object.values(list).map((w) => w.z));
 
 export const openWindow = (id, url) => set({ [id]: { open: true, min: false, live: true, z: top() + 1, ...(url ? { url } : {}) } });
-export const closeWindow = (id) => set({ [id]: { open: false, min: false, max: false, live: false } });
+export const closeWindow = (id) => set({ [id]: { open: false, min: false, max: false, live: false, url: null } });
 export const minimizeWindow = (id) => set({ [id]: { min: true } });
 export const toggleExpand = (id) => set({ [id]: { max: !list[id].max, z: top() + 1 } });
 export const placeWindow = (id, box) => set({ [id]: { box, max: false } });
@@ -59,9 +59,14 @@ export const raiseWindow = (id) => {
 export const useWindows = () => useSyncExternalStore(subscribe, () => list);
 export const useWindow = (id) => useWindows()[id];
 
+// Whether home has been on screen. If you landed on another page, there's nothing behind it yet
+let homeSeen = false;
+export const useHomeSeen = () => useSyncExternalStore(subscribe, () => homeSeen);
+
 // The address decides which app is in front. Home puts the apps away; they keep what they were doing.
 function follow(url) {
   const app = appFor(new URL(url, window.location.href).pathname);
+  if (app === "home") homeSeen = true;
   if (app === "home") set(Object.fromEntries(APP_WINDOWS.filter((id) => list[id].open).map((id) => [id, { min: true }])));
   else if (app) openWindow(app, url);
 }
@@ -77,4 +82,5 @@ function frontOf(windows, url) {
   return HOME_WINDOWS.filter((id) => windows[id].open && !windows[id].min).sort((a, b) => windows[b].z - windows[a].z)[0] || null;
 }
 // Timers and videos stop, and saved data is read again, by this
-export const useIsFront = (id) => frontOf(useWindows(), useUrl()) === id;
+export const useFront = () => frontOf(useWindows(), useUrl());
+export const useIsFront = (id) => useFront() === id;
