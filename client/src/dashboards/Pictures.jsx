@@ -18,7 +18,7 @@ const Preview = ({ item, link }) => {
         className="pointer-events-none absolute inset-0 h-full w-full bg-black" />
     );
   }
-  if (!link) return null;
+  if (!link?.clip) return null; // visitors only have the still
   return (
     <video src={link.clip} poster={link.still} autoPlay muted loop playsInline onPlaying={() => setPlaying(true)}
       className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${playing ? "" : "opacity-0"}`} />
@@ -37,7 +37,7 @@ const Still = ({ item, link, onGone }) => {
 const Picture = memo(function Picture({ item, color, fact, link, playing, want, see }) {
   const tile = useRef(null);
   const gone = useRef(false);
-  const has = Boolean(item.video?.pictures);
+  const has = Boolean(item.video?.pictures || item.still); // still: what a visitor gets
   useEffect(() => {
     const watch = new IntersectionObserver(([entry]) => {
       see(item.id, entry.isIntersecting);

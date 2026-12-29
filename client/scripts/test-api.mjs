@@ -273,8 +273,10 @@ const [stillFile, clipFile] = ["jpg", "clip.mp4"].map((end) => bucket.get(`/vide
 assert(stillFile.subarray(0, 2).toString("hex") === "ffd8" && clipFile.subarray(4, 8).toString() === "ftyp" && clipFile.length < 400_000, "a small still and a small clip");
 r = await pics("AAA,BBB,nope,__proto__"); assert(Object.keys(r.data.pictures).join() === "AAA" && /AAA\.jpg\?/.test(r.data.pictures.AAA.still) && /AAA\.clip\.mp4\?/.test(r.data.pictures.AAA.clip), "links only for the ones that have them");
 assert((await pics("AAA")).data.pictures.AAA.still === r.data.pictures.AAA.still, "that stay the same, so the browser keeps the picture");
-r = await pics("AAA", null); assert(r.status === 401, "pictures need sign-in");
-r = await call(dashboards, { query: d }); assert(!JSON.stringify(r.data.items).includes('"video"'), "visitors don't hear about them");
+r = await pics("AAA", null); assert(r.data.pictures.AAA.still && !JSON.stringify(r.data).includes("clip"), "visitors get the still, and nothing of the clip");
+r = await call(video, { query: { d: "nope", pictures: "AAA" } }); assert(r.status === 401, "only on a public dashboard");
+r = await call(video, { query: v }); assert(r.status === 401, "and the saved video still needs sign-in");
+r = await call(dashboards, { query: d }); assert(!JSON.stringify(r.data.items).includes('"video"') && r.data.items.find((it) => it.id === "AAA").still === true, "visitors only hear that there's a still");
 cdn = { ...cdn, bytes: await sampleVideo(0.3) }; r = await call(video, { method: "POST", query: { ...d, id: "BBB" }, key: process.env.SYNC_KEY, body: { from } }); assert(r.data.saved && bucket.has("/videos/recipes/BBB.jpg"), "a new video gets its pictures right away, even a very short one");
 await call(dashboards, { method: "DELETE", query: { ...d, id: "BBB" }, cookie });
 await call(dashboards, { method: "DELETE", query: v, cookie }); assert(bucket.size === 0, "removing a post deletes its video too");

@@ -37,8 +37,8 @@ export async function makePictures(slug, id, video) {
 
 // Links to them that stay the same for half a day, so the browser doesn't load the same picture twice
 const HALF_DAY = 12 * 3600;
-export function pictureLinks(slug, ids, now = Date.now()) {
+export function pictureLinks(slug, ids, { clips }, now = Date.now()) {
   const since = new Date(Math.floor(now / (HALF_DAY * 1000)) * HALF_DAY * 1000);
   const link = (key) => signedUrl("GET", key, 2 * HALF_DAY, since);
-  return Object.fromEntries(ids.map((id) => [id, { still: link(stillKey(slug, id)), clip: link(clipKey(slug, id)) }]));
+  return Object.fromEntries(ids.map((id) => [id, { still: link(stillKey(slug, id)), ...(clips ? { clip: link(clipKey(slug, id)) } : {}) }]));
 }

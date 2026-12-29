@@ -13,6 +13,7 @@ export function forVisitors(dashboard, post) {
     id, link, account, title, kind, at,
     ...numbers,
     ...(post.ai ? { ai: true } : {}),
+    ...(post.video?.pictures ? { still: true } : {}), // a small picture to browse by, but not that there's a saved video
     tags: post.tags || autoTags(dashboard, post, numbers),
     ...(dashboard.recipe ? { recipe: aside && !post.recipe ? { ingredients: [], steps: [] } : recipeOf(post) } : {}),
   };
