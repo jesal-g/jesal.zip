@@ -24,15 +24,21 @@ export const useDesktopSize = () =>
 
 const between = (n, low, high) => Math.min(Math.max(n, low), Math.max(low, high));
 
-// The usual place of each window. Apps use everything; the files on home share the space.
+// The smallest you can make a window
+const SMALLEST = { readme: [260, 260], photo: [160, 188], resume: [280, 240] };
+export const smallest = (id) => SMALLEST[id] || [360, 320];
+
+// The usual place of each window. Apps use everything. The files on home share it: README with the photo
+// beside it, and the resume below.
 export function usualBox(id, { w, h }) {
   const all = { x: GAP, y: GAP, w: w - 2 * GAP, h: h - 2 * GAP };
   if (APP_WINDOWS.includes(id)) return all;
-  const col = (all.w - GAP) / 2;
-  const row = (all.h - GAP) / 2;
-  if (id === "readme") return { x: GAP, y: GAP, w: col, h: row };
-  if (id === "photo") return { x: GAP, y: 2 * GAP + row, w: col, h: row };
-  return { x: 2 * GAP + col, y: GAP, w: col, h: all.h };
+  const resume = Math.round(between(all.h * (w < 900 ? 0.56 : 0.46), 360, all.h - 300));
+  const top = all.h - GAP - resume;
+  const photo = Math.round(Math.min(all.w * 0.4, (top - TITLE_BAR) * 0.76));
+  if (id === "readme") return { ...all, w: all.w - GAP - photo, h: top };
+  if (id === "photo") return { ...all, x: all.x + all.w - photo, w: photo, h: top };
+  return { ...all, y: all.y + top + GAP, h: resume };
 }
 
 // A window you placed, made to fit the browser it's in now. The saved box isn't changed, so making the
@@ -47,4 +53,23 @@ export function fitBox(box, { w, h }) {
     x: between(box.x, reach - width, w - reach),
     y: between(box.y, 0, h - TITLE_BAR - GAP),
   };
+}
+
+// The box after dragging an edge or corner. edge: any of n, s, e, w together, like "se".
+// dx, dy: how far the pointer has moved. The opposite edge stays where it is.
+export function resizeBox(box, edge, dx, dy, [minW, minH], { w, h }) {
+  const right = box.x + box.w;
+  const bottom = box.y + box.h;
+  const next = { ...box };
+  if (edge.includes("e")) next.w = between(box.w + dx, minW, w - Math.max(box.x, 0));
+  if (edge.includes("s")) next.h = between(box.h + dy, minH, h - box.y);
+  if (edge.includes("w")) {
+    next.x = between(box.x + dx, 0, right - minW);
+    next.w = right - next.x;
+  }
+  if (edge.includes("n")) {
+    next.y = between(box.y + dy, 0, bottom - minH);
+    next.h = bottom - next.y;
+  }
+  return next;
 }

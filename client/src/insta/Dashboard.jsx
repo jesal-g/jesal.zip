@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import Window from "../desktop/Window";
 import { navigate } from "../desktop/router";
+import { inWideWindow } from "../desktop/wide";
 import Item from "./Item";
 import Button from "../ui/Button";
 import Link from "../ui/Link";
@@ -40,9 +41,9 @@ async function readImport(file) {
 
 const SideButton = ({ active, onClick, color, label, count }) => (
   <button type="button" onClick={onClick} aria-pressed={active}
-    className={`flex shrink-0 items-center gap-2 rounded px-2.5 py-2 text-left text-sm lg:w-full lg:py-1 ${active ? "bg-blue-600 text-white" : "hover:bg-gray-200"}`}>
+    className={`flex shrink-0 items-center gap-2 rounded px-2.5 py-2 text-left text-sm @lg/window:w-full @lg/window:py-1 ${active ? "bg-blue-600 text-white" : "hover:bg-gray-200"}`}>
     {color && <Dot color={color} />}
-    <span className="flex-1 whitespace-nowrap lg:whitespace-normal">{label}</span>
+    <span className="flex-1 whitespace-nowrap @lg/window:whitespace-normal">{label}</span>
     <span className={`tabular-nums ${active ? "text-white" : "text-gray-600"}`}>{count}</span>
   </button>
 );
@@ -138,7 +139,7 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
     setPicked(new Set([id]));
     setKind("all");
     setQuery("");
-    if (!window.matchMedia("(min-width: 1024px)").matches) select("");
+    if (!inWideWindow(list.current)) select("");
   };
   const clearAll = () => {
     setPicked(new Set());
@@ -154,7 +155,7 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
     if (!next) return;
     e.preventDefault();
     next.focus();
-    if (window.matchMedia("(min-width: 1024px)").matches) select(next.dataset.id);
+    if (inWideWindow(list.current)) select(next.dataset.id);
   };
 
   const importFile = async (e) => {
@@ -193,26 +194,26 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
   return (
     <Window id="insta" title={`insta-dashboards/${dashboard.slug}`} tab={`${dashboard.title.toLowerCase()} · jesal.zip`} path={path}
       status={dashboard.recipe ? `${counts.written} of ${counts.all} written out` : `${counts.all} ${many}`}>
-      <div className="grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[230px_minmax(300px,360px)_minmax(0,1fr)] lg:grid-rows-1">
-        <aside className={`${current ? "hidden" : "flex"} gap-1 lg:gap-0 overflow-x-auto border-b border-gray-200 bg-gray-100 p-2 lg:flex lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:border-b-0 lg:border-r lg:p-3`} aria-label="Categories">
+      <div className="grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] @lg/window:grid-cols-[230px_minmax(300px,360px)_minmax(0,1fr)] @lg/window:grid-rows-1">
+        <aside className={`${current ? "hidden" : "flex"} gap-1 @lg/window:gap-0 overflow-x-auto border-b border-gray-200 bg-gray-100 p-2 @lg/window:flex @lg/window:flex-col @lg/window:overflow-y-auto @lg/window:overflow-x-hidden @lg/window:border-b-0 @lg/window:border-r @lg/window:p-3`} aria-label="Categories">
           <SideButton active={kind === "all"} onClick={() => setKind("all")} label={`All ${many}`} count={counts.all} />
           {dashboard.kinds.map((k, i) => (
-            <div key={k.id} className={`shrink-0 ${k.aside && !dashboard.kinds[i - 1]?.aside ? "lg:mt-2 lg:border-t lg:border-gray-300 lg:pt-2" : ""}`}>
+            <div key={k.id} className={`shrink-0 ${k.aside && !dashboard.kinds[i - 1]?.aside ? "@lg/window:mt-2 @lg/window:border-t @lg/window:border-gray-300 @lg/window:pt-2" : ""}`}>
               <SideButton active={kind === k.id} onClick={() => setKind(k.id)} color={k.color} label={k.label} count={counts[k.id] || 0} />
             </div>
           ))}
           {groups.length > 0 && (
-            <div className="mt-2 hidden border-t border-gray-300 px-1 pb-4 pt-2.5 lg:block">
+            <div className="mt-2 hidden border-t border-gray-300 px-1 pb-4 pt-2.5 @lg/window:block">
               <TagFilters groups={groups} picked={picked} counts={perTag} onToggle={toggleTag} />
             </div>
           )}
-          <label className="flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded px-2.5 py-2 text-sm text-gray-700 hover:bg-gray-200 focus-within:ring-2 focus-within:ring-blue-500 lg:mt-auto">
+          <label className="flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded px-2.5 py-2 text-sm text-gray-700 hover:bg-gray-200 focus-within:ring-2 focus-within:ring-blue-500 @lg/window:mt-auto">
             Import a file
             <input id="import" type="file" accept=".md,.txt,.json" onChange={importFile} className="sr-only" />
           </label>
         </aside>
 
-        <section className={`${current ? "hidden" : "flex"} min-h-0 flex-col border-gray-200 lg:flex lg:border-r`} aria-label={`List of ${many}`}>
+        <section className={`${current ? "hidden" : "flex"} min-h-0 flex-col border-gray-200 @lg/window:flex @lg/window:border-r`} aria-label={`List of ${many}`}>
           <div className="grid shrink-0 gap-2 border-b border-gray-200 p-3">
             <Input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder={dashboard.recipe ? "Search names and ingredients" : `Search ${many}`} aria-label={`Search ${many}`}
@@ -226,12 +227,12 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
               </Select>
             </div>
             {groups.length > 0 && (
-              <Button look="second" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters} className="text-left lg:hidden">
+              <Button look="second" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters} className="text-left @lg/window:hidden">
                 {showFilters ? "Hide tags" : "Filter by tag"}
               </Button>
             )}
             {showFilters && (
-              <div className="max-h-[45vh] overflow-y-auto lg:hidden">
+              <div className="max-h-[45cqh] overflow-y-auto @lg/window:hidden">
                 <TagFilters groups={groups} picked={picked} counts={perTag} onToggle={toggleTag} />
               </div>
             )}
@@ -284,7 +285,7 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
           </ul>
         </section>
 
-        <section className={`${current ? "block" : "hidden"} row-span-2 min-h-0 lg:row-span-1 lg:block`}>
+        <section className={`${current ? "block" : "hidden"} row-span-2 min-h-0 @lg/window:row-span-1 @lg/window:block`}>
           {current ? (
             <Item key={current.id} item={current} dashboard={dashboard} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} />
           ) : (

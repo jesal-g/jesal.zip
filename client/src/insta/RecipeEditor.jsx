@@ -9,7 +9,7 @@ const Box = ({ id, label, hint, value, onChange, rows, placeholder }) => (
   <label className="grid gap-1">
     <span className="text-lg font-bold">{label}</span>
     <span className="font-sans text-sm text-gray-700">{hint}</span>
-    <TextArea id={id} value={value} onChange={(e) => onChange(e.target.value)} rows={rows} placeholder={placeholder} className="resize-y sm:text-base" />
+    <TextArea id={id} value={value} onChange={(e) => onChange(e.target.value)} rows={rows} placeholder={placeholder} className="resize-y @sm/window:text-base" />
   </label>
 );
 
@@ -54,7 +54,7 @@ const RecipeEditor = ({ slug, id, recipe, canReset, onSave, onClose }) => {
         <Button type="submit" disabled={busy || !(draft.ingredients.trim() || draft.steps.trim())}>{busy ? "Saving…" : "Save"}</Button>
         <Button look="second" onClick={close} disabled={busy}>Cancel</Button>
         {canReset && (
-          <Link onClick={() => save(null)} disabled={busy} className="px-1 py-2 sm:ml-auto">Use the caption&apos;s version</Link>
+          <Link onClick={() => save(null)} disabled={busy} className="px-1 py-2 @sm/window:ml-auto">Use the caption&apos;s version</Link>
         )}
       </div>
     </form>

@@ -13,7 +13,7 @@
   aspect-ratio: auto 9 / 16;
 }
 .insta-video {
-  width: min(100%, (100dvh - 15rem) * 9 / 16);
+  width: min(100%, (100cqh - 13.25rem) * 9 / 16);
   margin-inline: auto;
 }
 @container (min-width: 620px) {
@@ -21,7 +21,7 @@
     display: none;
   }
   .insta-cols {
-    grid-template-columns: min(38cqw, max(16rem, (100dvh - 23rem) * 9 / 16), 26rem) minmax(0, 42rem);
+    grid-template-columns: min(38cqw, max(16rem, (100cqh - 17.5rem) * 9 / 16), 26rem) minmax(0, 42rem);
     align-items: start;
   }
   /* Beside the recipe, and still in view while the recipe scrolls */

@@ -1,10 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "../ui/Link";
 import TitleBar from "./TitleBar";
-import { fitBox, useDesktopSize, usualBox } from "./layout";
+import { fitBox, resizeBox, smallest, useDesktopSize, usualBox } from "./layout";
 import { navigate } from "./router";
 import { placeWindow, raiseWindow, useIsFront, useWindow } from "./windows";
 import "./window.css";
+
+// The strips you drag to resize. Corners come last so they sit on top of the edges.
+const EDGES = [
+  ["n", "inset-x-0 top-0 h-1 cursor-ns-resize"],
+  ["s", "inset-x-0 bottom-0 h-1.5 cursor-ns-resize"],
+  ["w", "inset-y-0 left-0 w-1.5 cursor-ew-resize"],
+  ["e", "inset-y-0 right-0 w-1.5 cursor-ew-resize"],
+  ["nw", "left-0 top-0 h-2 w-2 cursor-nwse-resize"],
+  ["ne", "right-0 top-0 h-2 w-2 cursor-nesw-resize"],
+  ["sw", "bottom-0 left-0 h-4 w-4 cursor-nesw-resize"],
+  ["se", "bottom-0 right-0 h-4 w-4 cursor-nwse-resize"],
+];
 
 // The one window everything on the site is in.
 //   id      its name in apps.js
@@ -12,7 +24,8 @@ import "./window.css";
 //   tab     what the browser tab says while this window is in front
 //   path    apps only: the trail along the bottom, [{label, href?}]
 //   status  apps only: a short fact at the bottom right
-// Its content fills it and does its own scrolling.
+// Its content fills it and does its own scrolling. Lay it out with @sm/window: and @lg/window: rather than sm:
+// and lg:, because a window can be narrow on a wide screen.
 const Window = ({ id, title, tab, path, status, children }) => {
   const win = useWindow(id);
   const size = useDesktopSize();
@@ -38,20 +51,28 @@ const Window = ({ id, title, tab, path, status, children }) => {
   const place = win.max ? { x: 0, y: 0, w: size.w, h: size.h } : fitBox(moving || win.box || usualBox(id, size), size);
   const full = size.phone || win.max;
 
-  const startDrag = (e) => {
-    if (full || e.button || e.target.closest("button, a")) return;
-    drag.current = { x: e.clientX - place.x, y: e.clientY - place.y };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const onDrag = (e) => {
-    if (drag.current) setMoving(fitBox({ ...place, x: e.clientX - drag.current.x, y: e.clientY - drag.current.y }, size));
-  };
-  const endDrag = () => {
+  // Dragging the title bar moves the window; dragging an edge or corner resizes it
+  const grab = (edge) => ({
+    onPointerDown: (e) => {
+      if (full || e.button || e.target.closest("button, a")) return;
+      drag.current = { edge, x: e.clientX, y: e.clientY, from: place };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e) => {
+      if (!drag.current) return;
+      const { edge, x, y, from } = drag.current;
+      const [dx, dy] = [e.clientX - x, e.clientY - y];
+      setMoving(edge ? resizeBox(from, edge, dx, dy, smallest(id), size) : fitBox({ ...from, x: from.x + dx, y: from.y + dy }, size));
+    },
+    onPointerUp: endDrag,
+    onPointerCancel: endDrag,
+  });
+  function endDrag() {
     drag.current = null;
     if (!moving) return;
     placeWindow(id, moving);
     setMoving(null);
-  };
+  }
 
   return (
     <section
@@ -68,12 +89,9 @@ const Window = ({ id, title, tab, path, status, children }) => {
       <TitleBar
         title={title}
         className={full ? "" : "cursor-move touch-none"}
-        onPointerDown={startDrag}
-        onPointerMove={onDrag}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        {...grab("")}
       />
-      <div className="relative min-h-0 flex-1">{children}</div>
+      <div className={`window-body relative min-h-0 flex-1 ${flows ? "window-body-flows" : ""}`}>{children}</div>
       {path && (
         <div className="hidden shrink-0 items-center gap-4 border-t border-gray-200 bg-gray-100 px-3 py-1 text-small text-gray-700 sm:flex">
           <nav aria-label="Path" className="flex min-w-0 flex-1 gap-1.5 overflow-hidden whitespace-nowrap">
@@ -91,6 +109,7 @@ const Window = ({ id, title, tab, path, status, children }) => {
           {status && <span className="shrink-0">{status}</span>}
         </div>
       )}
+      {!full && EDGES.map(([edge, look]) => <div key={edge} className={`absolute z-20 touch-none ${look}`} {...grab(edge)} />)}
     </section>
   );
 };

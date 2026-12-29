@@ -10,3 +10,11 @@
 .site-window[hidden] {
   display: none;
 }
+
+/* What's inside measures the window: 100cqw and 100cqh are its size, @lg/window: is by its width */
+.window-body {
+  container: window / size;
+}
+.window-body-flows {
+  container-type: inline-size;
+}

@@ -42,14 +42,14 @@ const DrillsWindow = ({ problems, today, paused }) => {
         </div>
         <ul className="grid divide-y divide-gray-200">
           {shown.map((d) => (
-            <li key={d.id} className="py-2 grid grid-cols-[2.25rem_1fr] sm:grid-cols-[2.25rem_1fr_auto] gap-x-2 items-baseline text-sm">
+            <li key={d.id} className="py-2 grid grid-cols-[2.25rem_1fr] @sm/window:grid-cols-[2.25rem_1fr_auto] gap-x-2 items-baseline text-sm">
               <span className="tabular-nums text-gray-600">{d.num}</span>
               <span className="min-w-0">
                 <Link href={drillUrl(d.id)} className="break-words">{d.title}</Link>{" "}
                 <span className="whitespace-nowrap text-small text-gray-600">{d.minutes} min</span>
               </span>
               <span
-                className={`col-start-2 inline-flex items-center gap-2 whitespace-nowrap text-small sm:col-start-3 ${d.status.order === 0 ? "text-red-700" : "text-gray-600"}`}
+                className={`col-start-2 inline-flex items-center gap-2 whitespace-nowrap text-small @sm/window:col-start-3 ${d.status.order === 0 ? "text-red-700" : "text-gray-600"}`}
               >
                 <History attempts={d.rec?.attempts} />
                 {d.status.text}

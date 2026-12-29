@@ -195,10 +195,10 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
 
   return (
     <article className="insta-item h-full overflow-y-auto" aria-label={item.title}>
-      <header className="px-4 pb-5 pt-3 sm:px-6" style={{ background: tint(kind.color) }}>
+      <header className="px-4 pb-5 pt-3 @sm/window:px-6" style={{ background: tint(kind.color) }}>
         <div className="flex items-center justify-between gap-2 text-sm">
-          <button type="button" onClick={onBack} className="-ml-2 rounded px-2 py-2 hover:bg-white/60 lg:hidden">‹ Back to list</button>
-          <span className="hidden lg:block">{kind.label}{item.recipe ? ", your version" : ""}</span>
+          <button type="button" onClick={onBack} className="-ml-2 rounded px-2 py-2 hover:bg-white/60 @lg/window:hidden">‹ Back to list</button>
+          <span className="hidden @lg/window:block">{kind.label}{item.recipe ? ", your version" : ""}</span>
           <button type="button" onClick={() => setEditing(!editing)} aria-expanded={editing} className="-mr-2 rounded px-2 py-2 hover:bg-white/60">Edit</button>
         </div>
         <BigTitle className="mt-1">{item.title}</BigTitle>
@@ -233,7 +233,7 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
         ))}
       </div>
 
-      <div className="insta-cols grid gap-8 p-4 sm:p-6">
+      <div className="insta-cols grid gap-8 p-4 @sm/window:p-6">
         <div className="insta-side min-w-0" data-off={tab === "recipe" ? undefined : ""}>
           {writing && canWrite && (
             <RecipeEditor slug={dashboard.slug} id={item.id} recipe={recipe} onSave={onSave} onClose={() => setWriting(false)}

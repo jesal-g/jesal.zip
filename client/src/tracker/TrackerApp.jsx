@@ -347,16 +347,16 @@ const TrackerApp = () => {
     <Window id="tracker" title="tracker" tab="tracker · jesal.zip" path={[{ label: "jesal.zip", href: home }, { label: "tracker" }]}
       status={auth === "in" ? `${all.length} tracked, ${mastered} mastered` : ""}>
       <div className="h-full overflow-y-auto">
-        <div className="mx-auto max-w-3xl px-4 sm:px-6">
-          <section className="grid gap-4 py-6">
-            <p className="text-sm sm:hidden"><Link href={home} target="_self">jesal.zip</Link></p>
-            <BigTitle>Practice tracker</BigTitle>
+        <div className="px-4 @sm/window:px-6">
+          <section className="grid grid-cols-1 gap-4 py-6">
+            <p className="text-sm @sm/window:hidden"><Link href={home} target="_self">jesal.zip</Link></p>
+            <BigTitle className="text-3xl @sm/window:text-4xl">Practice tracker</BigTitle>
             <p className="max-w-prose font-sans leading-relaxed text-gray-700">
               LeetCode problems and coding drills, on one schedule. Anything you fail comes back tomorrow, then at
               3, 7, 14, 30 and 60 days as you solve it cleanly. Clean at every step and it&apos;s mastered.
             </p>
             {auth === "in" && (
-              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-2 @sm/window:grid-cols-4">
                 {[
                   [due.length, "due today"],
                   [inNextWeek, "next 7 days"],
@@ -431,91 +431,132 @@ const TrackerApp = () => {
 
           {auth === "in" && (
             <>
-              <InboxWindow
-                inbox={inbox}
-                catalog={catalog}
-                problems={problems}
-                onRate={rateInbox}
-                onDismiss={dismissEntry}
-                onAddPast={addPastProblems}
-                onSync={() => loadInbox(true)}
-                syncNote={syncNote}
-              />
+              <div className="border-t border-gray-200 @lg/window:grid @lg/window:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @lg/window:gap-x-10">
+                <div>
+                  <InboxWindow
+                    inbox={inbox}
+                    catalog={catalog}
+                    problems={problems}
+                    onRate={rateInbox}
+                    onDismiss={dismissEntry}
+                    onAddPast={addPastProblems}
+                    onSync={() => loadInbox(true)}
+                    syncNote={syncNote}
+                  />
 
-              <Section title="Due today" note={onBreak || !due.length ? "" : `${due.length} to review`}>
-                {onBreak ? (
-                  <p className="font-sans text-gray-700">Paused for your break. Press &quot;I&apos;m back&quot; at the top when you return.</p>
-                ) : due.length === 0 ? (
-                  <p className="font-sans text-gray-700">
-                    {all.length
-                      ? "No reviews due today. Do a new drill, or a new problem and log it below."
-                      : "Nothing here yet. Log your first attempt below, especially a failed one. Those are what this queue is for."}
-                  </p>
-                ) : (
-                  <ul className="grid gap-3">
-                    {due.map((p) => {
-                      const late = p.next < today;
-                      return (
-                        <li key={p.id} className="grid gap-2 rounded border border-gray-200 p-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <ProblemLink p={p} />
-                            <Difficulty level={p.diff} />
-                            <Tag>{p.pattern}</Tag>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-gray-600">
-                            <span className={late ? "text-red-700" : ""}>{late ? relative(p.next, today) : "due today"}</span>
-                            <span>level {p.stage} of 5</span>
-                            <History attempts={p.attempts} />
-                          </div>
-                          {p.note && (
-                            <details className="text-sm">
-                              <summary className="cursor-pointer">Show my key insight (try first)</summary>
-                              <p className="mt-1 whitespace-pre-wrap rounded bg-gray-100 px-3 py-2 font-sans">{p.note}</p>
-                            </details>
-                          )}
-                          {p.site === "drill" ? (
-                            <Button href={p.url} className="justify-self-start">Open drill</Button>
+                  <Section title="Due today" note={onBreak || !due.length ? "" : `${due.length} to review`}>
+                    {onBreak ? (
+                      <p className="font-sans text-gray-700">Paused for your break. Press &quot;I&apos;m back&quot; at the top when you return.</p>
+                    ) : due.length === 0 ? (
+                      <p className="font-sans text-gray-700">
+                        {all.length
+                          ? "No reviews due today. Do a new drill, or a new problem and log it below."
+                          : "Nothing here yet. Log your first attempt below, especially a failed one. Those are what this queue is for."}
+                      </p>
+                    ) : (
+                      <ul className="grid grid-cols-1 gap-3 @xl/window:grid-cols-2">
+                        {due.map((p) => {
+                          const late = p.next < today;
+                          return (
+                            <li key={p.id} className="grid content-start gap-2 rounded border border-gray-200 p-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <ProblemLink p={p} />
+                                <Difficulty level={p.diff} />
+                                <Tag>{p.pattern}</Tag>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-gray-600">
+                                <span className={late ? "text-red-700" : ""}>{late ? relative(p.next, today) : "due today"}</span>
+                                <span>level {p.stage} of 5</span>
+                                <History attempts={p.attempts} />
+                              </div>
+                              {p.note && (
+                                <details className="text-sm">
+                                  <summary className="cursor-pointer">Show my key insight (try first)</summary>
+                                  <p className="mt-1 whitespace-pre-wrap rounded bg-gray-100 px-3 py-2 font-sans">{p.note}</p>
+                                </details>
+                              )}
+                              {p.site === "drill" ? (
+                                <Button href={p.url} className="justify-self-start">Open drill</Button>
+                              ) : (
+                                <RatingButtons onRate={(result) => record(p, result)} />
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </Section>
+
+                  <Section id="log-attempt" title="Log an attempt">
+                    <div className="grid gap-4">
+                      <div className="grid items-start gap-3 @sm/window:grid-cols-2">
+                        <ProblemSearch catalog={catalog} onPick={setPicked} label="NeetCode problem" inputRef={searchRef} />
+                        <div className={`grid min-h-[4rem] content-center gap-1 rounded border px-3 py-2 ${found ? "border-gray-300" : "border-dashed border-gray-400"}`}>
+                          {!found ? (
+                            <span className="font-sans text-gray-700">Search by name and pick the problem.</span>
                           ) : (
-                            <RatingButtons onRate={(result) => record(p, result)} />
+                            <>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <ProblemLink p={found} />
+                                <Difficulty level={found.diff} />
+                                <Tag>{found.pattern}</Tag>
+                              </div>
+                              {tracked && (
+                                <span className="font-sans text-sm text-gray-700">
+                                  Already tracked{tracked.mastered ? " (mastered)" : `, next review ${niceDate(tracked.next)}`}. Logging now counts as a review.
+                                </span>
+                              )}
+                            </>
                           )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </Section>
-
-              <DrillsWindow problems={problems} today={today} paused={onBreak} />
-
-              <Section id="log-attempt" title="Log an attempt">
-                <div className="grid gap-4">
-                  <div className="grid items-start gap-3 sm:grid-cols-2">
-                    <ProblemSearch catalog={catalog} onPick={setPicked} label="NeetCode problem" inputRef={searchRef} />
-                    <div className={`grid min-h-[4rem] content-center gap-1 rounded border px-3 py-2 ${found ? "border-gray-300" : "border-dashed border-gray-400"}`}>
-                      {!found ? (
-                        <span className="font-sans text-gray-700">Search by name and pick the problem.</span>
-                      ) : (
-                        <>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <ProblemLink p={found} />
-                            <Difficulty level={found.diff} />
-                            <Tag>{found.pattern}</Tag>
-                          </div>
-                          {tracked && (
-                            <span className="font-sans text-sm text-gray-700">
-                              Already tracked{tracked.mastered ? " (mastered)" : `, next review ${niceDate(tracked.next)}`}. Logging now counts as a review.
-                            </span>
-                          )}
-                        </>
-                      )}
+                        </div>
+                      </div>
+                      <Field label="Key insight (optional, hidden at review time until you choose to show it)">
+                        <TextArea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="What you'd tell yourself next time" />
+                      </Field>
+                      <RatingButtons onRate={logNew} disabled={!found} />
                     </div>
-                  </div>
-                  <Field label="Key insight (optional, hidden at review time until you choose to show it)">
-                    <TextArea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="What you'd tell yourself next time" />
-                  </Field>
-                  <RatingButtons onRate={logNew} disabled={!found} />
+                  </Section>
                 </div>
-              </Section>
+                <div className="border-t border-gray-200 @lg/window:border-t-0">
+                  <Section title="Schedule" note="next 30 days">
+                    {scheduleDays.length === 0 ? (
+                      <p className="font-sans text-gray-700">
+                        {upcoming.length
+                          ? `Nothing in the next 30 days. ${upcoming.length} scheduled later.`
+                          : "Nothing scheduled yet. Everything you do gets a review date here."}
+                      </p>
+                    ) : (
+                      <div className="grid divide-y divide-gray-200">
+                        {scheduleDays.map((d) => (
+                          <div key={d.date} className="grid gap-1 py-2.5 @sm/window:grid-cols-[8.5rem_1fr] @sm/window:gap-3">
+                            <div>
+                              <div className="text-sm font-bold">{niceDate(d.date)}</div>
+                              <div className="text-small text-gray-600">
+                                {relative(d.date, today)}{d.items.length > 1 ? `, ${d.items.length} reviews` : ""}
+                              </div>
+                            </div>
+                            <ul className="grid min-w-0 gap-1.5">
+                              {d.items.map((p) => (
+                                <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm">
+                                  <ProblemLink p={p} />
+                                  <Difficulty level={p.diff} />
+                                  {p.site === "drill" && <Tag>{p.pattern}</Tag>}
+                                  <span className="text-small text-gray-600">level {p.stage} of 5</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                        {upcoming.length > next30.length && (
+                          <p className="pt-2 text-small text-gray-600">{upcoming.length - next30.length} more scheduled after 30 days.</p>
+                        )}
+                      </div>
+                    )}
+                  </Section>
+
+                  <DrillsWindow problems={problems} today={today} paused={onBreak} />
+                </div>
+              </div>
 
               <PatternWindow
                 catalog={catalog}
@@ -526,42 +567,6 @@ const TrackerApp = () => {
                 onSetPattern={setProblemPattern}
                 onResetPattern={resetProblemPattern}
               />
-
-              <Section title="Schedule" note="next 30 days">
-                {scheduleDays.length === 0 ? (
-                  <p className="font-sans text-gray-700">
-                    {upcoming.length
-                      ? `Nothing in the next 30 days. ${upcoming.length} scheduled later.`
-                      : "Nothing scheduled yet. Everything you do gets a review date here."}
-                  </p>
-                ) : (
-                  <div className="grid divide-y divide-gray-200">
-                    {scheduleDays.map((d) => (
-                      <div key={d.date} className="grid gap-1 py-2.5 sm:grid-cols-[8.5rem_1fr] sm:gap-3">
-                        <div>
-                          <div className="text-sm font-bold">{niceDate(d.date)}</div>
-                          <div className="text-small text-gray-600">
-                            {relative(d.date, today)}, {d.items.length} review{d.items.length > 1 ? "s" : ""}
-                          </div>
-                        </div>
-                        <ul className="grid min-w-0 gap-1.5">
-                          {d.items.map((p) => (
-                            <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm">
-                              <ProblemLink p={p} />
-                              <Difficulty level={p.diff} />
-                              {p.site === "drill" && <Tag>{p.pattern}</Tag>}
-                              <span className="text-small text-gray-600">level {p.stage} of 5</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                    {upcoming.length > next30.length && (
-                      <p className="pt-2 text-small text-gray-600">{upcoming.length - next30.length} more scheduled after 30 days.</p>
-                    )}
-                  </div>
-                )}
-              </Section>
 
               <Section title="All items" note={`${all.length} tracked`}>
                 <div className="grid gap-3">

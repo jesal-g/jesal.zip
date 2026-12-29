@@ -56,7 +56,7 @@ const NotFound = () => (
 // Left side: what to write, then hints, tests and the answer, each closed until you open it.
 function Question({ drill, note, hintsOpen, onHint, answerReady }) {
   return (
-    <Pane title={`${drill.num}, ${drill.langLabel}`} className="border-gray-200 lg:border-r">
+    <Pane title={`${drill.num}, ${drill.langLabel}`} className="border-gray-200 @lg/window:border-r">
       <div className="grid gap-4 content-start p-4 overflow-y-auto text-sm leading-6">
         <Heading>{drill.title}</Heading>
         <ul className="grid gap-2">
@@ -287,9 +287,9 @@ const Drill = ({ drill }) => {
   const failed = saved?.record.attempts.at(-1).result === "fail";
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto lg:overflow-hidden">
+    <div className="flex h-full flex-col overflow-y-auto @lg/window:overflow-hidden">
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-gray-200 px-4 py-2 text-sm">
-        <Link href="/tracker" className="sm:hidden">tracker</Link>
+        <Link href="/tracker" className="@sm/window:hidden">tracker</Link>
         <span className="truncate font-bold">{drill.num} {drill.title}</span>
         <span className={`ml-auto tabular-nums ${late ? "text-red-700" : ""}`}>
           {clock(seconds)} of {drill.minutes} min{late ? ", over time" : ""}
@@ -299,7 +299,7 @@ const Drill = ({ drill }) => {
         )}
       </header>
 
-      <div className="grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(20rem,2fr)_3fr]">
+      <div className="grid @lg/window:min-h-0 @lg/window:flex-1 @lg/window:grid-cols-[minmax(20rem,2fr)_3fr]">
         <Question
           drill={drill}
           note={saved ? "" : record?.note}
@@ -323,16 +323,16 @@ const Drill = ({ drill }) => {
             </div>
           </Pane>
         ) : (
-          <div className="grid lg:min-h-0 lg:grid-rows-[3fr_2fr]">
+          <div className="grid @lg/window:min-h-0 @lg/window:grid-rows-[3fr_2fr]">
             <Pane
               title={drill.file}
               right={
                 <Button onClick={run} disabled={Boolean(running)} className="shrink-0">
-                  {running ? "Running…" : "Run tests"} <span className="ml-1 hidden text-gray-300 sm:inline">{isMac ? "⌘" : "Ctrl"} ↵</span>
+                  {running ? "Running…" : "Run tests"} <span className="ml-1 hidden text-gray-300 @sm/window:inline">{isMac ? "⌘" : "Ctrl"} ↵</span>
                 </Button>
               }
             >
-              <div className="relative flex-1 min-h-[50vh] lg:min-h-0 bg-[#1e1e1e]">
+              <div className="relative flex-1 min-h-[50cqh] @lg/window:min-h-0 bg-[#1e1e1e]">
                 <Suspense fallback={<p className="p-4 text-sm text-gray-300">Loading the editor…</p>}>
                   <Editor lang={drill.lang} initial={initial} version={version} onChange={onChange} onRun={run} />
                 </Suspense>

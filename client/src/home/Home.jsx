@@ -17,6 +17,7 @@ let visited = false;
 // The files on the desktop. here: home is the page you're on; otherwise an app is in front of it.
 const Home = ({ here }) => {
   const [state, setState] = useState(zip);
+  const [wasOpen] = useState(zip === "open"); // only fade in when you've just unzipped it
   const { phone } = useDesktopSize();
   const windows = useWindows();
   if (here) visited = true;
@@ -41,7 +42,7 @@ const Home = ({ here }) => {
   }
   return (
     <motion.div
-      initial={{ opacity: 0 }}
+      initial={wasOpen ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 2 }}
       className={`absolute inset-0 ${phone ? "space-y-3 overflow-y-auto p-3" : ""}`}
