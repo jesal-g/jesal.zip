@@ -106,17 +106,19 @@ export async function editItem(slug, template, id, change) {
 }
 
 export const videoKey = (slug, id) => `${slug}/${id}.mp4`;
+export const stillKey = (slug, id) => `${slug}/${id}.jpg`; // pictures.js
+export const clipKey = (slug, id) => `${slug}/${id}.clip.mp4`;
 
 // Notes that a copy of the video is in storage. Reads the post again first, so an edit made while
 // the video was copying isn't lost.
 export async function markVideo(slug, id, video) {
   const item = (await getItems(slug))[id];
-  if (item) await redis("HSET", itemsKey(slug), id, JSON.stringify({ ...item, video }));
+  if (item) await redis("HSET", itemsKey(slug), id, JSON.stringify({ ...item, video: { ...item.video, ...video } }));
 }
 
 export async function removeItem(slug, id) {
   const item = (await getItems(slug))[id];
-  if (item?.video && r2Configured()) await deleteFile(videoKey(slug, id));
+  if (item?.video && r2Configured()) await Promise.all([videoKey, stillKey, clipKey].map((key) => deleteFile(key(slug, id))));
   await redis("HDEL", itemsKey(slug), id);
 }
 

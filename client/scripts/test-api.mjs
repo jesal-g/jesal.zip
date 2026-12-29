@@ -1,3 +1,8 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import ffmpeg from "ffmpeg-static";
 import { asked, fakeGoogle } from "./fake-google.mjs";
 // End-to-end check of the /api handlers against an in-memory fake of Upstash's REST API.
 // Usage: npm run test:api
@@ -33,15 +38,22 @@ let runnerSaw = null;
 let doc = "%PDF-1.7 first version"; // what Google Docs exports
 let docUrl = "";
 const bucket = new Map(); // the fake R2
+function sampleVideo(seconds) {
+  const dir = mkdtempSync(join(tmpdir(), "sample-"));
+  execFileSync(ffmpeg, ["-v", "error", "-f", "lavfi", "-i", `testsrc=size=720x1280:rate=30:duration=${seconds}`, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", join(dir, "a.mp4")]);
+  const bytes = readFileSync(join(dir, "a.mp4"));
+  rmSync(dir, { recursive: true });
+  return bytes;
+}
 let cdn = { ok: true, type: "video/mp4", bytes: Buffer.from("video-bytes") };
 globalThis.fetch = async (url, opts) => {
   const google = await fakeGoogle(url, opts);
   if (google) return google;
   if (new URL(url).hostname.endsWith(".r2.cloudflarestorage.com")) {
     const key = new URL(url).pathname;
-    if (opts.method === "PUT") bucket.set(key, opts.body);
-    if (opts.method === "DELETE") bucket.delete(key);
-    return { ok: true, status: 200 };
+    if (opts?.method === "PUT") bucket.set(key, opts.body);
+    if (opts?.method === "DELETE") bucket.delete(key);
+    return { ok: true, status: 200, arrayBuffer: async () => bucket.get(key) };
   }
   if (new URL(url).hostname.endsWith(".cdninstagram.com")) {
     return { ok: cdn.ok, headers: new Headers({ "content-type": cdn.type }), arrayBuffer: async () => cdn.bytes };
@@ -251,6 +263,20 @@ r = await call(video, { method: "POST", query: v, cookie, body: { from } }); ass
 r = await call(video, { query: v, cookie }); assert(/^https:\/\/acct\.r2\.cloudflarestorage\.com\/videos\/recipes\/AAA\.mp4\?.*X-Amz-Expires=21600.*X-Amz-Signature=[0-9a-f]{64}$/.test(r.data.url), "signed-in viewers get a link that expires");
 r = await call(sync, { query: d, key: process.env.SYNC_KEY }); assert(!r.data.needVideo.includes("AAA") && r.data.needVideo.includes("BBB"), "sync says which posts still need a video");
 r = await call(dashboards, { method: "PATCH", query: v, cookie, body: { title: "Best Soup" } }); assert(r.data.item.video.bytes === 11, "editing a post keeps its video");
+// Browsing by picture
+const pics = (ids, who = cookie) => call(video, { query: { ...d, pictures: ids }, cookie: who });
+r = await pics("AAA"); assert(!Object.keys(r.data.pictures).length && !r.data.error, "a video that can't be read has no picture, and is still saved");
+bucket.set("/videos/recipes/AAA.mp4", await sampleVideo(3));
+r = await call(video, { method: "POST", query: v, key: process.env.SYNC_KEY, body: { pictures: true } }); assert(r.status === 401, "making pictures needs sign-in");
+r = await call(video, { method: "POST", query: v, cookie, body: { pictures: true } }); assert(r.data.video?.pictures === true && r.data.video.bytes === 11, "pictures are made from your copy", r.data);
+const [stillFile, clipFile] = ["jpg", "clip.mp4"].map((end) => bucket.get(`/videos/recipes/AAA.${end}`));
+assert(stillFile.subarray(0, 2).toString("hex") === "ffd8" && clipFile.subarray(4, 8).toString() === "ftyp" && clipFile.length < 400_000, "a small still and a small clip");
+r = await pics("AAA,BBB,nope,__proto__"); assert(Object.keys(r.data.pictures).join() === "AAA" && /AAA\.jpg\?/.test(r.data.pictures.AAA.still) && /AAA\.clip\.mp4\?/.test(r.data.pictures.AAA.clip), "links only for the ones that have them");
+assert((await pics("AAA")).data.pictures.AAA.still === r.data.pictures.AAA.still, "that stay the same, so the browser keeps the picture");
+r = await pics("AAA", null); assert(r.status === 401, "pictures need sign-in");
+r = await call(dashboards, { query: d }); assert(!JSON.stringify(r.data.items).includes('"video"'), "visitors don't hear about them");
+cdn = { ...cdn, bytes: await sampleVideo(0.3) }; r = await call(video, { method: "POST", query: { ...d, id: "BBB" }, key: process.env.SYNC_KEY, body: { from } }); assert(r.data.saved && bucket.has("/videos/recipes/BBB.jpg"), "a new video gets its pictures right away, even a very short one");
+await call(dashboards, { method: "DELETE", query: { ...d, id: "BBB" }, cookie });
 await call(dashboards, { method: "DELETE", query: v, cookie }); assert(bucket.size === 0, "removing a post deletes its video too");
 await call(dashboards, { method: "POST", query: d, cookie, body: { items: [soup] } });
 const batch = (from) => Array.from({ length: 100 }, (_, i) => ({ link: reel(`P${from + i}`), account: "a", caption: "x" }));

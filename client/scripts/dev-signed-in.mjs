@@ -1,7 +1,12 @@
 // The site with its /api, on a fake Redis filled with made-up data, for looking at signed-in pages.
 // Usage: npm run dev:signed-in, then open the address it prints. Nothing here touches the real database.
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import http from "node:http";
+import { execFile } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import ffmpeg from "ffmpeg-static";
 import { createServer } from "vite";
 import { fakeGoogle } from "./fake-google.mjs";
 
@@ -60,7 +65,7 @@ for (let i = 0; i < 40; i++) {
   const youtube = i === 39; // one dashboard can mix where posts come from
   const id = `${youtube ? "yt-" : ""}Fake${String(i).padStart(7, "0")}`;
   const link = youtube ? `https://www.youtube.com/watch?v=${id.slice(3)}` : `https://www.instagram.com/reel/${id}/`;
-  items.set(id, JSON.stringify({ id, link, account, caption, title: i < posts.length ? title : `${title} ${Math.floor(i / posts.length) + 1}`, kind, at: Date.now() - i * 36e5 }));
+  items.set(id, JSON.stringify({ id, link, account, caption, title: i < posts.length ? title : `${title} ${Math.floor(i / posts.length) + 1}`, kind, at: Date.now() - i * 36e5, ...(i > 1 && !youtube ? { video: { bytes: 1 } } : {}) }));
 }
 hashes.set("ig:items:recipes", items);
 // A second dashboard, without `access`, so it's private
@@ -83,6 +88,21 @@ process.env.AI_TAKES = "1500"; // so you can see it working
 process.env.RESUME_DOC_ID = "a-made-up-google-doc-id";
 process.env.DASHBOARDS_PAGE = `http://localhost:${port}/dashboards`;
 
+// Stands in for the private bucket. A saved video is a few seconds of moving color, different for each post
+Object.assign(process.env, { R2_ACCOUNT_ID: "made-up", R2_BUCKET: "videos", R2_ACCESS_KEY_ID: "made-up", R2_SECRET_ACCESS_KEY: "made-up" });
+const files = new Map();
+const PALETTE = ["dd7a17", "ffd19c", "c79a00", "b0ecb0", "3f9e4d", "d9487d", "ffbcae", "7d5bd6", "1f968c", "ffee99"];
+async function savedFile(key) {
+  if (files.has(key) || key.includes(".clip.") || !key.endsWith(".mp4")) return files.get(key) || "";
+  const n = Number(key.match(/(\d+)\.mp4$/)?.[1] || 0);
+  const to = join(tmpdir(), `made-up-${process.pid}-${n}.mp4`);
+  const color = (i) => `0x${PALETTE[(n * 3 + i) % PALETTE.length]}`;
+  await promisify(execFile)(ffmpeg, ["-v", "error", "-y", "-f", "lavfi", "-i", `gradients=size=270x480:rate=20:duration=5:speed=0.05:seed=${n + 1}:nb_colors=3:c0=${color(0)}:c1=${color(1)}:c2=${color(2)}`, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", to]);
+  files.set(key, readFileSync(to));
+  rmSync(to);
+  return files.get(key);
+}
+
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, opts) => {
   if (String(url).startsWith("https://docs.google.com/")) {
@@ -90,8 +110,14 @@ globalThis.fetch = async (url, opts) => {
   }
   const google = await fakeGoogle(url, opts);
   if (google) return google;
+  if (new URL(url).hostname.endsWith(".r2.cloudflarestorage.com")) {
+    const key = new URL(url).pathname;
+    if (opts?.method === "PUT") files.set(key, Buffer.from(opts.body));
+    if (opts?.method === "DELETE") files.delete(key);
+    return new Response(opts?.method ? "" : await savedFile(key));
+  }
   if (!String(url).startsWith("https://fake-redis.local")) {
-    if (/github|godbolt|r2\.cloudflarestorage|cdninstagram/.test(String(url))) throw new TypeError("no outside calls locally");
+    if (/github|godbolt|cdninstagram/.test(String(url))) throw new TypeError("no outside calls locally");
     return realFetch(url, opts);
   }
   const [cmd, ...a] = JSON.parse(opts.body);
@@ -119,6 +145,11 @@ http.createServer(async (req, res) => {
   if (url.pathname === "/sign-in") {
     res.writeHead(302, { "Set-Cookie": `lc_session=${makeSession()}; Path=/; HttpOnly; SameSite=Strict`, Location: "/" });
     return res.end();
+  }
+  // desktop_checks.py sends the browser here for anything it wants from the bucket
+  if (url.pathname.startsWith("/made-up-bucket/")) {
+    res.writeHead(200, { "Content-Type": url.pathname.endsWith(".jpg") ? "image/jpeg" : "video/mp4" });
+    return res.end(await savedFile(url.pathname.slice("/made-up-bucket".length)));
   }
   // What vercel.json sends to a function
   const post = /^\/dashboards\/([a-z0-9-]+)\/([\w-]+)$/.exec(url.pathname);

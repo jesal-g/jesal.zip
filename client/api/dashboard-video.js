@@ -1,13 +1,18 @@
 import { isAuthed } from "./_lib/auth.js";
 import { getDashboards, getItems, markVideo, validSyncKey, videoKey } from "./_lib/dashboards.js";
+import { makePictures, pictureLinks } from "./_lib/pictures.js";
 import { putFile, r2Configured, signedUrl } from "./_lib/r2.js";
 
 // Your own copies of the videos, in a private R2 bucket.
 // GET  /api/dashboard-video?d=recipes&id=…                 -> { url } that plays for 6 hours (sign-in only)
 // POST /api/dashboard-video?d=recipes&id=…  {from: "https://….cdninstagram.com/…"}
 //      copies one video from Instagram's servers. Needs sign-in or the sync key.
+// Browsing by picture (sign-in only):
+// GET  /api/dashboard-video?d=recipes&pictures=id,id,…     -> { pictures: { id: { still, clip } } } for the ones that have them
+// POST /api/dashboard-video?d=recipes&id=…  {pictures: true}  makes them from your copy -> { video }
 const HOURS = 6;
 const MAX_BYTES = 150 * 1024 * 1024;
+const MOST = 60; // pictures asked for at once
 
 // Only Instagram's own video servers: this must never fetch an address someone made up
 function instagramFile(address) {
@@ -20,6 +25,11 @@ function instagramFile(address) {
   }
 }
 
+const withPictures = async (d, id, bytes) => {
+  await makePictures(d, id, bytes);
+  await markVideo(d, id, { pictures: true });
+};
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const signedIn = isAuthed(req);
@@ -28,7 +38,12 @@ export default async function handler(req, res) {
   try {
     const d = String(req.query.d || "");
     const id = String(req.query.id || "");
-    const item = Object.hasOwn(await getDashboards(), d) ? (await getItems(d))[id] : null;
+    const items = Object.hasOwn(await getDashboards(), d) ? await getItems(d) : {};
+    if (req.method === "GET" && req.query.pictures) {
+      const ids = String(req.query.pictures).split(",").slice(0, MOST).filter((one) => Object.hasOwn(items, one) && items[one].video?.pictures);
+      return res.status(200).json({ pictures: pictureLinks(d, ids) });
+    }
+    const item = Object.hasOwn(items, id) ? items[id] : null;
     if (!item) return res.status(404).json({ error: "That post isn't on this dashboard." });
 
     if (req.method === "GET") {
@@ -36,6 +51,12 @@ export default async function handler(req, res) {
       return res.status(200).json({ url: signedUrl("GET", videoKey(d, id), HOURS * 3600) });
     }
     if (req.method !== "POST") return res.status(405).json({ error: "GET or POST only" });
+    if (req.body?.pictures === true) {
+      if (!signedIn) return res.status(401).json({ error: "Sign in first." });
+      if (!item.video) return res.status(404).json({ error: "There's no saved copy of this video." });
+      if (!item.video.pictures) await withPictures(d, id);
+      return res.status(200).json({ video: { ...item.video, pictures: true } });
+    }
     if (item.video) return res.status(200).json({ saved: true, already: true, bytes: item.video.bytes });
 
     const from = instagramFile(req.body?.from);
@@ -48,6 +69,8 @@ export default async function handler(req, res) {
     if (!bytes.length || bytes.length > MAX_BYTES) return res.status(502).json({ error: "The video came back empty or too big." });
     await putFile(videoKey(d, id), bytes, "video/mp4");
     await markVideo(d, id, { bytes: bytes.length });
+    // Without them the post still works, and browsing by picture tries again
+    await withPictures(d, id, bytes).catch((e) => console.error(`No pictures for ${id}:`, e.message));
     return res.status(200).json({ saved: true, bytes: bytes.length });
   } catch (e) {
     console.error(e);
