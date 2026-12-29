@@ -4,6 +4,9 @@ import { DRILLS, drillUrl, getDrill } from "../drills";
 import { buildSource, summarize } from "../drills/parse";
 import { applyAttempt, localDate, niceDate, relative } from "../srs";
 import LoginForm from "../LoginForm";
+import Window from "../../desktop/Window";
+import { sessionChanged } from "../../desktop/session";
+import { useIsFront } from "../../desktop/windows";
 import { clearDraft, loadDraft, saveDraft } from "./draft";
 
 const Editor = lazy(() => import("./Editor.jsx"));
@@ -41,11 +44,15 @@ const Code = ({ children }) => (
   <pre className="overflow-x-auto rounded bg-gray-100 px-3 py-2 text-[13px] leading-5 text-gray-900">{children}</pre>
 );
 
+const TRAIL = [{ label: "jesal.zip", href: "/" }, { label: "tracker", href: "/tracker" }];
+
 const NotFound = () => (
-  <main className="font-mono p-8 grid gap-3 justify-items-start">
-    <h1 className="text-xl font-bold">No drill with that name</h1>
-    <a href="/tracker" className="text-blue-600 hover:underline">← Back to the tracker</a>
-  </main>
+  <Window id="drill" title="tracker/drills" tab="drill · jesal.zip" path={[...TRAIL, { label: "not found" }]}>
+    <div className="grid justify-items-start gap-3 p-8">
+      <h2 className="text-xl font-bold">No drill with that name</h2>
+      <a href="/tracker" className="text-blue-600 hover:underline">← Back to the tracker</a>
+    </div>
+  </Window>
 );
 
 // Left side: what to write, then hints, tests and the answer, each closed until you open it.
@@ -128,6 +135,7 @@ function Results({ result, running, error }) {
 }
 
 const Drill = ({ drill }) => {
+  const front = useIsFront("drill");
   const [auth, setAuth] = useState("checking"); // "checking" | "unconfigured" | "out" | "in"
   const [loadError, setLoadError] = useState("");
   const [problems, setProblems] = useState({});
@@ -164,13 +172,17 @@ const Drill = ({ drill }) => {
       else setLoadError("Couldn't reach the server. Reload to try again.");
     }
   }, []);
+  // Read again each time you come back: the tracker may have changed this drill's record meanwhile
   useEffect(() => {
-    document.title = `${drill.num} ${drill.title} · jesal.zip`;
-    load();
-  }, [drill, load]);
+    if (front) load();
+  }, [front, load]);
+  const signedIn = () => {
+    sessionChanged("drill");
+    return load();
+  };
 
-  // The clock counts while the page is on screen, and stops once the drill is rated
-  const ticking = auth === "in" && !saved;
+  // The clock counts while the drill is the window in front, and stops once it's rated
+  const ticking = auth === "in" && !saved && front;
   useEffect(() => {
     if (!ticking) return;
     const id = setInterval(() => {
@@ -279,7 +291,7 @@ const Drill = ({ drill }) => {
   const failed = saved?.record.attempts.at(-1).result === "fail";
 
   return (
-    <div className="font-mono text-gray-900 bg-pg-background min-h-screen lg:h-screen flex flex-col gap-3 p-3">
+    <div className="flex h-full flex-col gap-3 overflow-y-auto bg-gray-100 p-3 lg:overflow-hidden">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-sm">
         <a href="/tracker" className="text-blue-700 hover:underline">← tracker</a>
         <span className="truncate font-bold">{drill.num} {drill.title}</span>
@@ -293,7 +305,7 @@ const Drill = ({ drill }) => {
         )}
       </header>
 
-      <main className="flex-1 min-h-0 grid gap-3 lg:grid-cols-[minmax(20rem,2fr)_3fr]">
+      <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(20rem,2fr)_3fr]">
         <Question
           drill={drill}
           note={saved ? "" : record?.note}
@@ -312,12 +324,12 @@ const Drill = ({ drill }) => {
               ) : auth === "unconfigured" ? (
                 <p>Sign-in isn&apos;t set up here. Add TOTP_SECRET and SESSION_SECRET for this environment in Vercel, then redeploy.</p>
               ) : (
-                <LoginForm onSignedIn={load} />
+                <LoginForm onSignedIn={signedIn} />
               )}
             </div>
           </Panel>
         ) : (
-          <div className="min-h-0 grid gap-3 lg:grid-rows-[3fr_2fr]">
+          <div className="grid gap-3 lg:min-h-0 lg:grid-rows-[3fr_2fr]">
             <Panel
               title={drill.file}
               right={
@@ -392,14 +404,21 @@ const Drill = ({ drill }) => {
             </Panel>
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 };
 
-const DrillApp = () => {
-  const drill = getDrill(new URLSearchParams(window.location.search).get("id") || "");
-  return drill ? <Drill drill={drill} /> : <NotFound />;
+// url: the address this window is on, /tracker/drill?id=<drill>
+const DrillApp = ({ url }) => {
+  const drill = getDrill(new URL(url, window.location.href).searchParams.get("id") || "");
+  if (!drill) return <NotFound />;
+  return (
+    <Window id="drill" title={`tracker/drills/${drill.id}`} tab={`${drill.num} ${drill.title} · jesal.zip`}
+      path={[...TRAIL, { label: drill.title }]}>
+      <Drill key={drill.id} drill={drill} />
+    </Window>
+  );
 };
 
 export default DrillApp;

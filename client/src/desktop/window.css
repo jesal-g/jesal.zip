@@ -1,0 +1,12 @@
+/* Windows are always light. Without this, a browser in dark mode paints its own text boxes,
+   checkboxes and scrollbars black under our dark text. */
+.site-window {
+  color-scheme: light;
+}
+.site-window :is(input, select, textarea):not([type="checkbox"]) {
+  background-color: #fff;
+  color: #111827;
+}
+.site-window[hidden] {
+  display: none;
+}

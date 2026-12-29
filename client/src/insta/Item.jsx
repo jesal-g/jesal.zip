@@ -8,6 +8,8 @@ import { tint } from "./colors";
 import { Chip } from "./Tags";
 import { tagLabel } from "./filters";
 import { MAX_TAG } from "./templates";
+import { useIsFront } from "../desktop/windows";
+import "./insta.css";
 
 const URL_RE = /(https?:\/\/[^\s)]+)/g;
 const linked = (text) =>
@@ -42,6 +44,12 @@ const SavedVideo = ({ item, getVideo }) => {
   const video = useRef(null);
   const retried = useRef(false);
   const load = useRef(getVideo);
+  const front = useIsFront("insta");
+
+  // Don't keep playing in a window you've left
+  useEffect(() => {
+    if (!front) video.current?.pause();
+  }, [front]);
 
   useEffect(() => {
     let gone = false;
@@ -74,13 +82,14 @@ const SavedVideo = ({ item, getVideo }) => {
   );
 };
 
-const Player = ({ item, embed, getVideo }) => {
+const Player = ({ item, getVideo }) => {
+  const front = useIsFront("insta");
   if (!item.link) return <p className="font-sans text-sm text-gray-700">Instagram gave no link for this one, so there&apos;s no video.</p>;
   return (
     <div>
       {item.video ? (
         <SavedVideo item={item} getVideo={getVideo} />
-      ) : embed ? (
+      ) : front ? (
         <iframe
           key={item.id}
           src={`${item.link}embed/`}
@@ -90,9 +99,7 @@ const Player = ({ item, embed, getVideo }) => {
           className="h-[600px] w-full rounded-lg border border-gray-200 bg-gray-100"
         />
       ) : (
-        <p className="rounded bg-gray-100 p-3 font-sans text-sm text-gray-800">
-          Videos can&apos;t play in this preview. On the live site, most of them play right here.
-        </p>
+        <div className="h-[600px] w-full rounded-lg bg-gray-100" /> // Instagram's player can't be paused from here, only taken away
       )}
       <a href={item.link} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block py-1.5 text-sm text-gray-700 underline hover:text-gray-900">
         Open on Instagram
@@ -169,7 +176,7 @@ const EditForm = ({ item, dashboard, groups, onSave, onRemove, onClose }) => {
 };
 
 // One saved post, opened: name, video, and the recipe when the caption has one
-const Item = ({ item, dashboard, groups, embed, getVideo, grams, setGrams, onTag, onSave, onRemove, onBack }) => {
+const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSave, onRemove, onBack }) => {
   const [tab, setTab] = useState("recipe"); // narrow windows show one side at a time
   const [editing, setEditing] = useState(false);
   const [writing, setWriting] = useState(() => Boolean(readDraft(dashboard.slug, item.id))); // editing the recipe itself
@@ -289,7 +296,7 @@ const Item = ({ item, dashboard, groups, embed, getVideo, grams, setGrams, onTag
           )}
         </div>
         <div className="insta-side insta-video" data-off={tab === "video" ? undefined : ""}>
-          <Player item={item} embed={embed} getVideo={getVideo} />
+          <Player item={item} getVideo={getVideo} />
         </div>
       </div>
     </article>

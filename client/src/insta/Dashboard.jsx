@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Finder from "./Finder";
+import { useCallback, useMemo, useRef, useState } from "react";
+import Window from "../desktop/Window";
+import { navigate } from "../desktop/router";
 import Item from "./Item";
 import { dot } from "./colors";
 import { parseMacros, parseMuseExport } from "./parse";
@@ -23,8 +24,6 @@ const readGrams = () => {
   }
 };
 
-const openId = () => decodeURIComponent(window.location.hash.slice(1));
-
 // Reads a file for import: Muse's export (.md or .txt), or a .json list of posts
 async function readImport(file) {
   const text = await file.text();
@@ -44,8 +43,11 @@ const SideButton = ({ active, onClick, color, label, count }) => (
   </button>
 );
 
+const HOME = "/insta-dashboards";
+
 // One dashboard: categories, list, open post. Everything specific to it comes from `dashboard`.
-const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = true, root = "/", home = "/insta-dashboards" }) => {
+// open: the id of the open post, or ""
+const Dashboard = ({ dashboard, items: loaded, api, open }) => {
   const [items, setItems] = useState(loaded);
   const [kind, setKind] = useState("all");
   const [query, setQuery] = useState("");
@@ -53,17 +55,10 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
   const [onlyWritten, setOnlyWritten] = useState(false);
   const [picked, setPicked] = useState(() => new Set()); // tags being filtered by
   const [showFilters, setShowFilters] = useState(false); // phones: the tags sit behind a button
-  const [open, setOpen] = useState(openId);
   const [grams, setGramsState] = useState(readGrams);
   const [message, setMessage] = useState("");
   const list = useRef(null);
   const [one, many] = dashboard.item;
-
-  useEffect(() => {
-    const onHash = () => setOpen(openId());
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
 
   const setGrams = (on) => {
     setGramsState(on);
@@ -121,10 +116,12 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
 
   const current = rows.find((r) => r.id === open) || null;
 
-  const select = useCallback((id) => {
-    setOpen(id);
-    window.history.replaceState(null, "", id ? `#${id}` : window.location.pathname + window.location.search);
-  }, []);
+  // Opening a post from the list is a step the back button can undo. Going from one to the next isn't,
+  // or you'd have to press back once for every post you looked at.
+  const select = useCallback(
+    (id) => navigate(`${HOME}/${dashboard.slug}${id ? `#${encodeURIComponent(id)}` : ""}`, { replace: Boolean(open) }),
+    [dashboard.slug, open]
+  );
 
   const toggleTag = (id) =>
     setPicked((now) => {
@@ -183,14 +180,14 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
   };
 
   const path = [
-    { label: "jesal.zip", href: root },
-    { label: "insta-dashboards", href: home },
+    { label: "jesal.zip", href: "/" },
+    { label: "insta-dashboards", href: HOME },
     { label: dashboard.slug },
     ...(current ? [{ label: current.title }] : []),
   ];
 
   return (
-    <Finder title={`insta-dashboards/${dashboard.slug}`} path={path} background={background}
+    <Window id="insta" title={`insta-dashboards/${dashboard.slug}`} tab={`${dashboard.title.toLowerCase()} · jesal.zip`} path={path}
       status={dashboard.recipe ? `${counts.written} of ${counts.all} written out` : `${counts.all} ${many}`}>
       <div className="grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[230px_minmax(300px,360px)_minmax(0,1fr)] lg:grid-rows-1">
         <aside className={`${current ? "hidden" : "flex"} gap-1 lg:gap-0 overflow-x-auto border-b border-gray-200 bg-gray-100 p-2 lg:flex lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:border-b-0 lg:border-r lg:p-3`} aria-label="Categories">
@@ -289,7 +286,7 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
 
         <section className={`${current ? "block" : "hidden"} row-span-2 min-h-0 lg:row-span-1 lg:block`}>
           {current ? (
-            <Item key={current.id} item={current} dashboard={dashboard} embed={embed} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} />
+            <Item key={current.id} item={current} dashboard={dashboard} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} />
           ) : (
             <div className="grid h-full place-content-center p-8 text-center">
               <p className="font-title text-[clamp(2rem,4vw,3.5rem)] uppercase leading-none">{dashboard.title}</p>
@@ -298,7 +295,7 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
           )}
         </section>
       </div>
-    </Finder>
+    </Window>
   );
 };
 

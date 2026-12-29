@@ -23,7 +23,7 @@ const colors = [
   [255, 215, 0], // golds
   [50, 205, 50], // lime-green
   [0, 191, 255], // deep-sky-blue
-];
+].map((color) => color.map((c) => Math.round(255 + (c - 255) * (100 / 255)))); // softened to pastels
 
 const ReactiveBackground = () => {
   const step = 0.09; // increase -> more blocky effect
@@ -72,7 +72,7 @@ const ReactiveBackground = () => {
         p5.push();
         p5.noStroke();
         p5.translate((x - 1) * scale, (y - 1) * scale);
-        p5.fill(color[0], color[1], color[2], 100);
+        p5.fill(...color);
         p5.rect(0, 0, scale, scale);
         p5.pop();
       }

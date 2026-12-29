@@ -1,0 +1,15 @@
+import { onLeetHost } from "../tracker/host";
+
+// Every window on the desktop. The first three are files on the home screen; the rest are apps with
+// an address of their own.
+export const HOME_WINDOWS = ["readme", "photo", "resume"];
+export const APP_WINDOWS = ["tracker", "drill", "insta"];
+
+// Which app an address belongs to: "home", one of APP_WINDOWS, or null when it isn't a page of this site
+export function appFor(pathname) {
+  if (pathname === "/") return onLeetHost() ? "tracker" : "home";
+  if (/^\/tracker\/drill\/?$/.test(pathname)) return "drill";
+  if (/^\/tracker\/?$/.test(pathname)) return "tracker";
+  if (/^\/insta-dashboards(?:\/[a-z0-9-]+)?\/?$/.test(pathname)) return "insta";
+  return null;
+}

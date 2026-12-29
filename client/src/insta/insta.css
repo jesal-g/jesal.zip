@@ -1,13 +1,3 @@
-/* These windows are always light. Without this, a browser in dark mode paints its own text boxes,
-   checkboxes and scrollbars black under our dark text. */
-.insta-window {
-  color-scheme: light;
-}
-.insta-window :is(input, select, textarea):not([type="checkbox"]) {
-  background-color: #fff;
-  color: #111827;
-}
-
 /* The open post lays itself out by the width of its own pane, not the browser window's */
 .insta-item {
   container-type: inline-size;

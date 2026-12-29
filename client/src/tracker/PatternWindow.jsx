@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import Window from "../components/Window";
+import Section from "./Section";
 import ProblemSearch from "./ProblemSearch";
 import { describe } from "./catalog";
 import { niceDate } from "./srs";
@@ -211,7 +211,7 @@ const PatternWindow = ({ catalog, problems, custom, today, onLog, onSetPattern, 
 
   const select = "text-sm border border-gray-300 rounded px-2 py-1";
   return (
-    <Window width="w-full" height="h-auto" title={`🧭 patterns.md (${attempted}/${entries.length} attempted)`}>
+    <Section title="Patterns" note={`${attempted} of ${entries.length} attempted`}>
       <div className="grid gap-3">
         <p className="text-sm text-gray-700">
           The NeetCode 150 roadmap and Sean Prashad&apos;s LeetCode Patterns list, under NeetCode&apos;s patterns. Problems
@@ -325,7 +325,7 @@ const PatternWindow = ({ catalog, problems, custom, today, onLog, onSetPattern, 
           </div>
         </details>
       </div>
-    </Window>
+    </Section>
   );
 };
 

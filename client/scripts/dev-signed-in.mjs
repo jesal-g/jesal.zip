@@ -1,0 +1,115 @@
+// The site with its /api, on a fake Redis filled with made-up data, for looking at signed-in pages.
+// Usage: npm run dev:signed-in, then open the address it prints. Nothing here touches the real database.
+import http from "node:http";
+import { createServer } from "vite";
+
+const api = (name) => new URL(`../api/${name}.js`, import.meta.url).href;
+const port = Number(process.env.PORT || 5199);
+process.env.KV_REST_API_URL = "https://fake-redis.local";
+process.env.KV_REST_API_TOKEN = "t";
+process.env.SESSION_SECRET = "local-session-secret";
+process.env.TOTP_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+
+const iso = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const store = new Map();
+const hashes = new Map();
+const prob = (id, stage, next, results, note = "", site = "neetcode") => [
+  id,
+  JSON.stringify({ id, site, note, stage, next: iso(next), mastered: false, added: iso(-40), attempts: results.map((r, i) => ({ date: iso(-30 + i * 6), result: r })) }),
+];
+hashes.set("lc:problems", new Map([
+  prob("max-water-container", 1, -4, ["hint", "ok"], "Move the shorter wall inward."),
+  prob("binary-search", 3, -2, ["ok", "ok", "ok"]),
+  prob("merge-two-sorted-linked-lists", 3, -2, ["fail", "ok", "ok"], "Dummy head, then compare and advance."),
+  prob("same-binary-tree", 2, 0, ["ok", "ok"]),
+  prob("valid-tree", 0, 0, ["fail"]),
+  prob("two-integer-sum", 2, 1, ["ok", "ok"]),
+  prob("anagram-groups", 2, 3, ["hint", "ok", "ok"]),
+  prob("duplicate-integer", 4, 6, ["ok", "ok", "ok", "ok"]),
+  prob("is-palindrome", 3, 9, ["ok", "hint", "ok"]),
+  prob("three-integer-sum", 1, 12, ["fail", "ok"]),
+  prob("cpp-log-line", 1, 2, ["ok"], "", "drill"),
+  prob("py-merge", 0, 0, ["fail"], "", "drill"),
+]));
+hashes.set("lc:inbox", new Map([
+  ["nc-top-k-elements-in-list", JSON.stringify({ id: "nc-top-k-elements-in-list", slug: "top-k-elements-in-list", site: "neetcode", at: new Date(Date.now() - 864e5).toISOString(), source: "neetcode" })],
+]));
+store.set("lc:sync:at", String(Date.now() + 864e7)); // never calls GitHub
+
+const posts = [
+  ["Crispy Gochujang Chicken Bowl", "mains", "madeup.kitchen", "Ingredients:\n1 lb chicken thighs\n2 tbsp gochujang\n1 cup rice\n1 tbsp honey\n2 cloves garlic\nInstructions:\n1. Cook the rice.\n2. Toss the chicken in gochujang, honey and garlic.\n3. Sear 5 minutes a side until crisp.\n4. Slice and serve over the rice.\n520 calories, 45g protein", { mains: 1 }],
+  ["Lemon Orzo with Peas", "pasta", "sample.cook", "Ingredients:\n1 cup orzo\n1 cup peas\n1 lemon\n1/2 cup parmesan\nInstructions:\n1. Boil the orzo.\n2. Stir in peas, lemon and parmesan.\n410 calories, 18g protein"],
+  ["Smashed Turkey Tacos", "wraps", "not.a.real.chef", "Ingredients:\n1 lb ground turkey\n8 small tortillas\n1 cup shredded cheese\nInstructions:\n1. Press turkey onto tortillas.\n2. Cook meat side down 3 minutes.\n3. Flip and add cheese.\n480 calories, 42g protein"],
+  ["Red Lentil Soup", "soups", "madeup.kitchen", "Ingredients:\n1 cup red lentils\n1 onion\n4 cups broth\nInstructions:\n1. Soften the onion.\n2. Add lentils and broth, simmer 20 minutes.\n320 calories, 19g protein"],
+  ["Cottage Cheese Egg Bites", "breakfast", "sample.cook", "Ingredients:\n6 eggs\n1 cup cottage cheese\nInstructions:\n1. Blend.\n2. Bake at 325 for 25 minutes.\n210 calories, 24g protein"],
+  ["Charred Broccoli Salad", "sides", "not.a.real.chef", "A side for everything. Char the broccoli hard, then dress it while it is hot."],
+  ["Chili Lime Popcorn", "snacks", "sample.cook", "Popcorn, lime zest, chili powder. That is it."],
+  ["Whipped Feta Dip", "sauces", "madeup.kitchen", "Ingredients:\n8 oz feta\n1/2 cup Greek yogurt\nInstructions:\n1. Blend until smooth.\n2. Top with honey."],
+  ["Protein Brownie Bake", "desserts", "sample.cook", "Ingredients:\n1/2 cup cocoa powder\n2 scoops protein powder\n1 cup Greek yogurt\nInstructions:\n1. Mix.\n2. Bake 20 minutes.\n180 calories, 20g protein"],
+  ["How to Temper Chocolate", "tips", "not.a.real.chef", "Technique: melt two thirds, stir in the rest off the heat."],
+];
+const items = new Map();
+for (let i = 0; i < 40; i++) {
+  const [title, kind, account, caption] = posts[i % posts.length];
+  const id = `Fake${String(i).padStart(7, "0")}`;
+  items.set(id, JSON.stringify({ id, link: `https://www.instagram.com/reel/${id}/`, account, caption, title: i < posts.length ? title : `${title} ${Math.floor(i / posts.length) + 1}`, kind, at: Date.now() - i * 36e5 }));
+}
+hashes.set("ig:items:recipes", items);
+
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, opts) => {
+  if (!String(url).startsWith("https://fake-redis.local")) {
+    if (/github|godbolt|r2\.cloudflarestorage|cdninstagram/.test(String(url))) throw new TypeError("no outside calls locally");
+    return realFetch(url, opts);
+  }
+  const [cmd, ...a] = JSON.parse(opts.body);
+  let result = null;
+  if (cmd === "GET") result = store.get(a[0]) ?? null;
+  else if (cmd === "SET") { store.set(a[0], a[1]); result = "OK"; }
+  else if (cmd === "DEL") { a.forEach((k) => { store.delete(k); hashes.delete(k); }); result = 1; }
+  else if (cmd === "INCR") { store.set(a[0], String(Number(store.get(a[0]) || 0) + 1)); result = Number(store.get(a[0])); }
+  else if (cmd === "EXPIRE") result = 1;
+  else if (cmd === "HSET") { const h = hashes.get(a[0]) || new Map(); for (let i = 1; i < a.length; i += 2) h.set(a[i], a[i + 1]); hashes.set(a[0], h); result = 1; }
+  else if (cmd === "HGETALL") result = [...(hashes.get(a[0]) || new Map())].flat();
+  else if (cmd === "HDEL") { a.slice(1).forEach((f) => hashes.get(a[0])?.delete(f)); result = 1; }
+  else throw new Error(`unhandled ${cmd}`);
+  return { ok: true, json: async () => ({ result }) };
+};
+
+const { makeSession, totpAt } = await import(api("_lib/auth"));
+const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "mpa", logLevel: "warn" });
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://localhost:${port}`);
+  // /sign-in sets the cookie without an authenticator code
+  if (url.pathname === "/sign-in") {
+    res.writeHead(302, { "Set-Cookie": `lc_session=${makeSession()}; Path=/; HttpOnly; SameSite=Strict`, Location: "/" });
+    return res.end();
+  }
+  const m = /^\/api\/([a-z-]+)$/.exec(url.pathname);
+  if (!m) {
+    if (/^\/tracker\/drill\/?$/.test(url.pathname)) req.url = `/tracker/drill/index.html${url.search}`;
+    else if (/^\/tracker\/?$/.test(url.pathname)) req.url = `/tracker/index.html${url.search}`;
+    return vite.middlewares(req, res);
+  }
+  let body = "";
+  for await (const c of req) body += c;
+  req.body = body ? JSON.parse(body) : undefined;
+  req.query = Object.fromEntries(url.searchParams);
+  res.status = (c) => { res.statusCode = c; return res; };
+  res.json = (d) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(d)); };
+  try {
+    const { default: handler } = await import(api(m[1]));
+    await handler(req, res);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: String(e.message) });
+  }
+}).listen(port, () => {
+  console.log(`Signed out:  http://localhost:${port}\nSigned in:   http://localhost:${port}/sign-in`);
+  console.log(`A sign-in code that works right now: ${totpAt(process.env.TOTP_SECRET, Math.floor(Date.now() / 30000))}`);
+});

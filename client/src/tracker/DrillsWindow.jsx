@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Window from "../components/Window";
+import Section from "./Section";
 import { DRILLS, drillUrl } from "./drills";
 import { RESULT_LABEL, niceDate } from "./srs";
 
@@ -23,7 +23,7 @@ const DrillsWindow = ({ problems, today, paused }) => {
   const next = (paused ? null : due[0]) || shown.find((d) => !d.rec);
 
   return (
-    <Window width="w-full" height="h-auto" title={`⌨️ drills/ (${tried}/${rows.length} tried)`}>
+    <Section title="Drills" note={`${tried} of ${rows.length} tried`}>
       <div className="grid gap-3">
         <p className="text-sm text-gray-700">
           Small things to write from a blank editor, with tests. No autocomplete, no lookup.
@@ -67,7 +67,7 @@ const DrillsWindow = ({ problems, today, paused }) => {
           ))}
         </ul>
       </div>
-    </Window>
+    </Section>
   );
 };
 
