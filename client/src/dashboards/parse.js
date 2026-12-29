@@ -29,7 +29,7 @@ const NOT_PART = /^(?:soy|hot|fish|oyster|hoisin|bbq|worcestershire|buffalo|mari
 const FILLER = /^(?:(?:and |time to |serve and )?enjoy\b.{0,25}|bone apple teeth.*|full recipe.{0,12}|recipe.{0,12}|optional:?)$/i;
 
 // The end of a YouTube description: who made the music, and thanks for watching
-const CREDITS = /^(?:music|musician|song|track|artist|audio|licen[cs]e|credits?)(?: (?:by|from|credits?|used))?\s*[:\-–|]|youtube audio library|welcome to (?:my|our) channel|thanks for watching/i;
+const CREDITS = /^(?:original (?:video|recipe)|music|musician|song|track|artist|audio|licen[cs]e|credits?)(?: (?:by|from|credits?|used))?\s*[:\-–|]|youtube audio library|welcome to (?:my|our) channel|thanks for watching/i;
 
 // "**bold**" and styled unicode letters (𝐅𝐔𝐋𝐋) become plain text
 const plain = (s) =>
@@ -82,6 +82,18 @@ function looksLikeIngredient(text, bulleted) {
   return bulleted && text.length < 60 && !/[.!?]$/.test(text);
 }
 
+// Where the search words are at the end of a YouTube description: four or more short lines in a row, with no punctuation
+function findSearchWords(lines) {
+  const found = new Set();
+  let run = [];
+  [...lines, ""].forEach((line, i) => {
+    if (line && !/[.,:;!?()[\]\d]/.test(line) && line.split(/\s+/).length <= 8 && !looksLikeStep(line)) return run.push(i);
+    if (run.length >= 4) run.forEach((at) => found.add(at));
+    run = [];
+  });
+  return found;
+}
+
 // -> { ingredients: [{ group, items: [] }], steps: [] }
 export function parseCaption(caption) {
   const lines = oneLanguage(captionLines(plain(String(caption || ""))));
@@ -90,6 +102,7 @@ export function parseCaption(caption) {
   let mode = null; // null until something recipe-like shows up
   let group = null; // heading waiting for its first ingredient
   let counted = 0; // steps that had a number
+  const searchWords = findSearchWords(lines);
 
   const addIngredient = (text) => {
     const last = ingredients[ingredients.length - 1];
@@ -140,9 +153,8 @@ export function parseCaption(caption) {
         return;
       }
       const step = line.replace(STEP_NUMBER, "").replace(BULLET, "").trim();
-      // After numbered steps, a short line without a number is a remark or a list of search words, unless it's a heading
       if (numbered) counted++;
-      else if (counted > 1 && text.length < 95 && !looksLikeStep(text) && !/[.!:]$|^[[(]|^for the\b/i.test(stripEmoji(text))) return;
+      else if (counted > 1 && searchWords.has(i)) return;
       if (stripEmoji(step).length > 7) steps.push(step);
       return;
     }
