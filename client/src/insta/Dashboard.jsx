@@ -3,6 +3,9 @@ import Finder from "./Finder";
 import Item from "./Item";
 import { dot } from "./colors";
 import { parseCaption, parseMacros, parseMuseExport } from "./parse";
+import { autoTags } from "./templates";
+import { TagFilters } from "./Tags";
+import { fits, tagCounts, tagGroups, tagLabel } from "./filters";
 
 const SORTS = {
   new: ["Newest saved", (a, b) => b.at - a.at],
@@ -33,7 +36,7 @@ async function readImport(file) {
 
 const SideButton = ({ active, onClick, color, label, count }) => (
   <button type="button" onClick={onClick} aria-pressed={active}
-    className={`flex shrink-0 items-center gap-2 rounded px-2.5 py-2 text-left text-sm lg:w-full lg:py-1.5 ${active ? "bg-blue-600 text-white" : "hover:bg-gray-200"}`}>
+    className={`flex shrink-0 items-center gap-2 rounded px-2.5 py-2 text-left text-sm lg:w-full lg:py-1 ${active ? "bg-blue-600 text-white" : "hover:bg-gray-200"}`}>
     {color && <span className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/70" style={{ background: dot(color) }} />}
     <span className="flex-1 whitespace-nowrap lg:whitespace-normal">{label}</span>
     <span className={`tabular-nums ${active ? "text-white" : "text-gray-600"}`}>{count}</span>
@@ -47,6 +50,8 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("new");
   const [onlyWritten, setOnlyWritten] = useState(false);
+  const [picked, setPicked] = useState(() => new Set()); // tags being filtered by
+  const [showFilters, setShowFilters] = useState(false); // phones: the tags sit behind a button
   const [open, setOpen] = useState(openId);
   const [grams, setGramsState] = useState(readGrams);
   const [message, setMessage] = useState("");
@@ -70,13 +75,17 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
 
   const rows = useMemo(() => {
     const aside = new Set(dashboard.kinds.filter((k) => k.aside).map((k) => k.id));
-    return items.map((it) => ({
-      ...it,
-      aside: aside.has(it.kind),
-      ...(dashboard.recipe ? parseMacros(it.caption) : {}),
-      written: dashboard.recipe && !aside.has(it.kind) && parseCaption(it.caption).ingredients.length > 0,
-      haystack: `${it.title} @${it.account} ${it.caption}`.toLowerCase(),
-    }));
+    return items.map((it) => {
+      const numbers = dashboard.recipe ? parseMacros(it.caption) : {};
+      return {
+        ...it,
+        ...numbers,
+        aside: aside.has(it.kind),
+        tags: it.tags || autoTags(dashboard, it, numbers),
+        written: dashboard.recipe && !aside.has(it.kind) && parseCaption(it.caption).ingredients.length > 0,
+        haystack: `${it.title} @${it.account} ${it.caption}`.toLowerCase(),
+      };
+    });
   }, [items, dashboard]);
 
   const counts = useMemo(() => {
@@ -89,15 +98,24 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
     return c;
   }, [rows]);
 
+  const groups = useMemo(() => tagGroups(dashboard, rows), [dashboard, rows]);
+  const words = useMemo(() => query.toLowerCase().split(/[\s,]+/).filter(Boolean), [query]);
+  // Everything but the tags, so the tag counts can follow the category and search
+  const pool = useMemo(
+    () =>
+      rows
+        .filter((r) => (kind === "all" ? !r.aside : r.kind === kind))
+        .filter((r) => !onlyWritten || r.written)
+        .filter((r) => words.every((w) => r.haystack.includes(w))),
+    [rows, kind, onlyWritten, words]
+  );
+  const perTag = useMemo(() => tagCounts(pool, groups, picked), [pool, groups, picked]);
   const shown = useMemo(() => {
-    const words = query.toLowerCase().split(/[\s,]+/).filter(Boolean);
     const titleHit = (r) => (words.length && words.every((w) => r.title.toLowerCase().includes(w)) ? 1 : 0);
-    return rows
-      .filter((r) => (kind === "all" ? !r.aside : r.kind === kind))
-      .filter((r) => !onlyWritten || r.written)
-      .filter((r) => words.every((w) => r.haystack.includes(w)))
+    return pool
+      .filter((r) => fits(r, groups, picked))
       .sort((a, b) => titleHit(b) - titleHit(a) || SORTS[sort][1](a, b));
-  }, [rows, kind, query, sort, onlyWritten]);
+  }, [pool, groups, picked, words, sort]);
 
   const current = rows.find((r) => r.id === open) || null;
 
@@ -105,6 +123,26 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
     setOpen(id);
     window.history.replaceState(null, "", id ? `#${id}` : window.location.pathname + window.location.search);
   }, []);
+
+  const toggleTag = (id) =>
+    setPicked((now) => {
+      const next = new Set(now);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  // Clicking a tag on an open post: show everything with that tag
+  const onlyTag = (id) => {
+    setPicked(new Set([id]));
+    setKind("all");
+    setQuery("");
+    if (!window.matchMedia("(min-width: 1024px)").matches) select("");
+  };
+  const clearAll = () => {
+    setPicked(new Set());
+    setKind("all");
+    setQuery("");
+    setOnlyWritten(false);
+  };
 
   const onKeyDown = (e) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -153,13 +191,18 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
     <Finder title={`insta-dashboards/${dashboard.slug}`} path={path} background={background}
       status={dashboard.recipe ? `${counts.written} of ${counts.all} written out` : `${counts.all} ${many}`}>
       <div className="grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[230px_minmax(300px,360px)_minmax(0,1fr)] lg:grid-rows-1">
-        <aside className={`${current ? "hidden" : "flex"} gap-1 overflow-x-auto border-b border-gray-200 bg-gray-100 p-2 lg:flex lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-3`} aria-label="Categories">
+        <aside className={`${current ? "hidden" : "flex"} gap-1 lg:gap-0 overflow-x-auto border-b border-gray-200 bg-gray-100 p-2 lg:flex lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:border-b-0 lg:border-r lg:p-3`} aria-label="Categories">
           <SideButton active={kind === "all"} onClick={() => setKind("all")} label={`All ${many}`} count={counts.all} />
           {dashboard.kinds.map((k, i) => (
-            <div key={k.id} className={`shrink-0 ${k.aside && !dashboard.kinds[i - 1]?.aside ? "lg:mt-3 lg:border-t lg:border-gray-300 lg:pt-3" : ""}`}>
+            <div key={k.id} className={`shrink-0 ${k.aside && !dashboard.kinds[i - 1]?.aside ? "lg:mt-2 lg:border-t lg:border-gray-300 lg:pt-2" : ""}`}>
               <SideButton active={kind === k.id} onClick={() => setKind(k.id)} color={k.color} label={k.label} count={counts[k.id] || 0} />
             </div>
           ))}
+          {groups.length > 0 && (
+            <div className="mt-2 hidden border-t border-gray-300 px-1 pb-4 pt-2.5 lg:block">
+              <TagFilters groups={groups} picked={picked} counts={perTag} onToggle={toggleTag} />
+            </div>
+          )}
           <label className="flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded px-2.5 py-2 text-sm text-gray-700 hover:bg-gray-200 focus-within:ring-2 focus-within:ring-blue-500 lg:mt-auto">
             Import a file
             <input id="import" type="file" accept=".md,.txt,.json" onChange={importFile} className="sr-only" />
@@ -182,6 +225,29 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
                 {Object.entries(SORTS).filter(([id]) => dashboard.recipe || id === "new" || id === "name").map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}
               </select>
             </div>
+            {groups.length > 0 && (
+              <button type="button" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}
+                className="rounded border border-gray-300 px-3 py-2 text-left text-sm hover:border-gray-800 lg:hidden">
+                {showFilters ? "Hide tags" : "Filter by tag"}
+              </button>
+            )}
+            {showFilters && (
+              <div className="max-h-[45vh] overflow-y-auto lg:hidden">
+                <TagFilters groups={groups} picked={picked} counts={perTag} onToggle={toggleTag} />
+              </div>
+            )}
+            {picked.size > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+                <span className="mr-1">{shown.length} {shown.length === 1 ? one : many}</span>
+                {[...picked].map((id) => (
+                  <button key={id} type="button" onClick={() => toggleTag(id)} aria-label={`Remove filter ${tagLabel(dashboard, id)}`}
+                    className="rounded-full bg-blue-600 px-2.5 py-1 text-white hover:bg-blue-700">
+                    {tagLabel(dashboard, id)} ×
+                  </button>
+                ))}
+                <button type="button" onClick={() => setPicked(new Set())} className="px-1.5 py-1 underline">Clear</button>
+              </div>
+            )}
             {message && <p role="status" className="text-sm">{message}</p>}
           </div>
           <ul ref={list} onKeyDown={onKeyDown} className="min-h-0 flex-1 overflow-y-auto">
@@ -205,10 +271,15 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
               );
             })}
             {!shown.length && (
-              <li className="p-6 font-sans text-gray-700">
-                {items.length === 0
-                  ? `Nothing here yet. Import the file Muse made from your ${dashboard.folder} folder to fill this in.`
-                  : `No ${many} match. Try fewer words, or another category.`}
+              <li className="grid justify-items-start gap-3 p-6 font-sans text-gray-700">
+                {items.length === 0 ? (
+                  `Nothing here yet. Import the file Muse made from your ${dashboard.folder} folder to fill this in.`
+                ) : (
+                  <>
+                    <p>No {many} match all of that.</p>
+                    <button type="button" onClick={clearAll} className="rounded bg-gray-800 px-3 py-1.5 font-mono text-sm text-white hover:bg-gray-700">Clear search and filters</button>
+                  </>
+                )}
               </li>
             )}
           </ul>
@@ -216,10 +287,10 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
 
         <section className={`${current ? "block" : "hidden"} row-span-2 min-h-0 lg:row-span-1 lg:block`}>
           {current ? (
-            <Item key={current.id} item={current} dashboard={dashboard} embed={embed} grams={grams} setGrams={setGrams} onSave={save} onRemove={remove} onBack={() => select("")} />
+            <Item key={current.id} item={current} dashboard={dashboard} embed={embed} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} />
           ) : (
             <div className="grid h-full place-content-center p-8 text-center">
-              <p className="font-title bg-gradient-to-r bg-clip-text text-[clamp(2rem,4vw,3.5rem)] uppercase leading-none text-transparent">{dashboard.title}</p>
+              <p className="font-title text-[clamp(2rem,4vw,3.5rem)] uppercase leading-none">{dashboard.title}</p>
               <p className="mt-4 font-sans text-gray-700">Pick a {one} from the list.</p>
             </div>
           )}

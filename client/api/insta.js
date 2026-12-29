@@ -4,8 +4,8 @@ import { MAX_ITEMS, addItems, editItem, getDashboards, getItems, removeItem } fr
 // The Instagram dashboards, behind the same sign-in as the tracker.
 // GET    /api/insta                    -> { dashboards: [{ ...template, count }] }
 // GET    /api/insta?d=recipes          -> { dashboard, items }
-// POST   /api/insta?d=recipes          {items: [{link, account, caption, title?, kind?}]} adds new posts
-// PATCH  /api/insta?d=recipes&id=…     {title?, kind?}
+// POST   /api/insta?d=recipes          {items: [{link, account, caption, title?, kind?, tags?}]} adds new posts
+// PATCH  /api/insta?d=recipes&id=…     {title?, kind?, tags?}
 // DELETE /api/insta?d=recipes&id=…     takes a post off the dashboard (Instagram isn't touched)
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");

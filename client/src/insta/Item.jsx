@@ -2,6 +2,9 @@ import { useMemo, useState } from "react";
 import { parseCaption } from "./parse";
 import { toGrams } from "./grams";
 import { tint } from "./colors";
+import { Chip } from "./Tags";
+import { tagLabel } from "./filters";
+import { MAX_TAG } from "./templates";
 import "./insta.css";
 
 const URL_RE = /(https?:\/\/[^\s)]+)/g;
@@ -56,11 +59,27 @@ const Player = ({ item, embed }) => {
   );
 };
 
-const EditForm = ({ item, dashboard, onSave, onRemove, onClose }) => {
+const EditForm = ({ item, dashboard, groups, onSave, onRemove, onClose }) => {
   const [title, setTitle] = useState(item.title);
   const [kind, setKind] = useState(item.kind);
+  const [tags, setTags] = useState(item.tags);
+  const [own, setOwn] = useState("");
   const [sure, setSure] = useState(false);
   const [error, setError] = useState("");
+  const toggle = (id) => setTags((now) => (now.includes(id) ? now.filter((t) => t !== id) : [...now, id]));
+  // "chicken" typed by hand is the Chicken tag, not a second one
+  const addOwn = () => {
+    const name = own.trim().replace(/\s+/g, " ");
+    if (!name) return tags;
+    const match = groups.flatMap((g) => g.tags).find((t) => [t.id, t.label].some((x) => x.toLowerCase() === name.toLowerCase()));
+    const id = match?.id || tags.find((t) => t.toLowerCase() === name.toLowerCase()) || name;
+    const next = tags.includes(id) ? tags : [...tags, id];
+    setTags(next);
+    setOwn("");
+    return next;
+  };
+  const listed = new Set(groups.flatMap((g) => g.tags).map((t) => t.id));
+  const extra = tags.filter((t) => !listed.has(t));
   const run = (fn) => async (e) => {
     e.preventDefault();
     setError("");
@@ -71,7 +90,7 @@ const EditForm = ({ item, dashboard, onSave, onRemove, onClose }) => {
     }
   };
   return (
-    <form onSubmit={run(async () => { await onSave({ title, kind }); onClose(); })} className="mt-4 grid max-w-md gap-3 rounded bg-white/80 p-3 text-sm">
+    <form onSubmit={run(async () => { await onSave({ title, kind, tags: addOwn() }); onClose(); })} className="mt-4 grid max-w-xl gap-3 rounded bg-white p-4 text-sm">
       <label className="grid gap-1">
         Name
         <input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="rounded border border-gray-400 px-2 py-1.5 text-base" />
@@ -82,11 +101,24 @@ const EditForm = ({ item, dashboard, onSave, onRemove, onClose }) => {
           {dashboard.kinds.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
         </select>
       </label>
+      <fieldset>
+        <legend className="mb-1.5">Tags</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {groups.flatMap((g) => g.tags).map((t) => <Chip key={t.id} on={tags.includes(t.id)} onClick={() => toggle(t.id)}>{t.label}</Chip>)}
+          {extra.map((t) => <Chip key={t} on onClick={() => toggle(t)}>{t}</Chip>)}
+        </div>
+        <div className="mt-2.5 flex gap-2">
+          <input id="own-tag" value={own} onChange={(e) => setOwn(e.target.value)} maxLength={MAX_TAG} placeholder="Your own tag, like date night" aria-label="Your own tag"
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOwn(); } }}
+            className="w-full rounded border border-gray-400 px-2 py-1.5 text-base placeholder:text-gray-600" />
+          <button type="button" onClick={addOwn} disabled={!own.trim()} className="shrink-0 rounded border border-gray-400 px-3 py-1.5 hover:bg-gray-100 disabled:opacity-40">Add tag</button>
+        </div>
+      </fieldset>
       {error && <p className="text-red-700">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={!title.trim()} className="rounded bg-gray-800 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-40">Save</button>
-        <button type="button" onClick={onClose} className="rounded border border-gray-400 px-3 py-1.5 hover:bg-white">Cancel</button>
-        <button type="button" onClick={sure ? run(onRemove) : () => setSure(true)} className="ml-auto rounded px-3 py-1.5 text-red-700 hover:bg-white">
+        <button type="button" onClick={onClose} className="rounded border border-gray-400 px-3 py-1.5 hover:bg-gray-100">Cancel</button>
+        <button type="button" onClick={sure ? run(onRemove) : () => setSure(true)} className="ml-auto rounded px-3 py-1.5 text-red-700 hover:bg-gray-100">
           {sure ? "Remove it for good?" : "Remove from dashboard"}
         </button>
       </div>
@@ -95,7 +127,7 @@ const EditForm = ({ item, dashboard, onSave, onRemove, onClose }) => {
 };
 
 // One saved post, opened: name, video, and the recipe when the caption has one
-const Item = ({ item, dashboard, embed, grams, setGrams, onSave, onRemove, onBack }) => {
+const Item = ({ item, dashboard, groups, embed, grams, setGrams, onTag, onSave, onRemove, onBack }) => {
   const [tab, setTab] = useState("recipe"); // narrow windows show one side at a time
   const [editing, setEditing] = useState(false);
   const kind = dashboard.kinds.find((k) => k.id === item.kind) || dashboard.kinds[0];
@@ -122,7 +154,20 @@ const Item = ({ item, dashboard, embed, grams, setGrams, onSave, onRemove, onBac
           )}
           {facts.map((f) => <span key={f}>{f}</span>)}
         </p>
-        {editing && <EditForm key={item.id} item={item} dashboard={dashboard} onSave={onSave} onRemove={onRemove} onClose={() => setEditing(false)} />}
+        {!editing && (dashboard.tags?.length > 0 || item.tags.length > 0) && (
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            {item.tags.map((t) => (
+              <button key={t} type="button" onClick={() => onTag(t)} title={`Show everything tagged ${tagLabel(dashboard, t)}`}
+                className="rounded-full bg-white/70 px-2.5 py-1 text-[13px] leading-5 hover:bg-white">
+                {tagLabel(dashboard, t)}
+              </button>
+            ))}
+            <button type="button" onClick={() => setEditing(true)} className="rounded-full border border-dashed border-gray-700 px-2.5 py-1 text-[13px] leading-5 hover:bg-white/60">
+              {item.tags.length ? "Change tags" : "Add tags"}
+            </button>
+          </div>
+        )}
+        {editing && <EditForm key={item.id} item={item} dashboard={dashboard} groups={groups} onSave={onSave} onRemove={onRemove} onClose={() => setEditing(false)} />}
       </header>
 
       <div className="insta-tabs flex border-b border-gray-200 text-sm" role="tablist">

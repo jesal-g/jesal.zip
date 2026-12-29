@@ -3,7 +3,7 @@
 //   ig:items:<slug>      hash  post id -> saved post JSON
 import { createHash } from "node:crypto";
 import { redis } from "./redis.js";
-import { BUILT_IN, cleanTemplate, guessKind } from "../../src/insta/templates.js";
+import { BUILT_IN, cleanTags, cleanTemplate, guessKind } from "../../src/insta/templates.js";
 import { guessTitle, reelId } from "../../src/insta/parse.js";
 
 const DASHBOARDS = "ig:dashboards";
@@ -48,6 +48,8 @@ export function cleanItem(raw, template) {
     caption,
     title,
     kind: known ? raw.kind : guessKind(template, title, caption),
+    // Only stored when given. Without it, the template's rules tag the post each time it's shown
+    ...(Array.isArray(raw.tags) ? { tags: cleanTags(raw.tags) } : {}),
   };
 }
 
@@ -75,6 +77,7 @@ export async function editItem(slug, template, id, change) {
   const title = text(change?.title, 120);
   if (title) item.title = title;
   if (template.kinds.some((k) => k.id === change?.kind)) item.kind = change.kind;
+  if (Array.isArray(change?.tags)) item.tags = cleanTags(change.tags);
   await redis("HSET", itemsKey(slug), id, JSON.stringify(item));
   return item;
 }

@@ -21,12 +21,14 @@ plus an entry under the Vercel project's Domains settings. Keep both.
 ## Instagram dashboards
 
 Each dashboard mirrors one Instagram saved folder. The page draws whatever its template says
-(`src/insta/templates.js`: name, categories, colors), so a new dashboard needs a template and no new code.
+(`src/insta/templates.js`: name, categories, tags, colors), so a new dashboard needs a template and no new code.
 
 - **Recipes:** ingredients and steps are read out of the caption in the browser (`src/insta/parse.js`), and
   cups become grams (`src/insta/grams.js`). Improving either one improves every saved post.
+- **Tags:** each template has groups of tags with rules (words, or numbers such as 30 g protein). A post is tagged by the
+  rules until you edit its tags. Tags you type yourself show up as a "My tags" group.
 - **Data:** Redis hashes `ig:items:<slug>` and `ig:dashboards`. Saved posts are never in this repo, which is public.
-- **Filling it:** sign in, then **Import a file** with Muse's export, or a `.json` list of `{link, account, caption, title?, kind?}`.
+- **Filling it:** sign in, then **Import a file** with Muse's export, or a `.json` list of `{link, account, caption, title?, kind?, tags?}`.
 - **New saves:** `POST /api/insta-sync?d=recipes` with `Authorization: Bearer <INSTA_SYNC_KEY>` adds posts that
   aren't there yet. `GET` lists the ids it already has. Set `INSTA_SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
 
