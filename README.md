@@ -25,6 +25,8 @@ Each dashboard mirrors one Instagram saved folder. The page draws whatever its t
 
 - **Recipes:** ingredients and steps are read out of the caption in the browser (`src/insta/parse.js`), and
   cups become grams (`src/insta/grams.js`). Improving either one improves every saved post.
+- **Your own recipes:** write or fix ingredients and steps on any post. Your version is stored on the post as `recipe` and
+  wins over the caption until you go back to it. Unsaved typing is kept in the browser.
 - **Tags:** each template has groups of tags with rules (words, or numbers such as 30 g protein). A post is tagged by the
   rules until you edit its tags. Tags you type yourself show up as a "My tags" group.
 - **Data:** Redis hashes `ig:items:<slug>` and `ig:dashboards`. Saved posts are never in this repo, which is public.

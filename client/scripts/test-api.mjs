@@ -192,6 +192,18 @@ assert(tagged("Chicken Shawarma", "2 lbs chicken thighs\n1 cup beef broth", "mai
 assert(tagged("Brownies", "3 eggs\n#chicken #highprotein", "desserts") === "", "eggs in a dessert and stray hashtags don't count");
 const gym = cleanTemplate({ slug: "workouts", title: "Workouts", kinds: [{ id: "legs", label: "Legs" }], tags: [{ id: "gear", label: "Gear", match: "any", tags: [{ id: "dumbbells", label: "Dumbbells", words: "dumbbell, dumbbells" }, { id: "Bad Id", label: "x" }] }] });
 assert(gym.tags[0].tags.length === 1 && autoTags(gym, { title: "Dumbbell lunges", caption: "", kind: "legs" }).join() === "dumbbells", "another dashboard brings its own tags");
+// Writing a recipe yourself
+const mine = { ingredients: [{ group: " Sauce ", items: [" 60 g yogurt ", "", 5] }, { group: "empty", items: [] }], steps: ["Mix.", " "], extra: "x" };
+r = await call(insta, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { recipe: mine } });
+assert(JSON.stringify(r.data.item.recipe) === '{"ingredients":[{"group":"Sauce","items":["60 g yogurt"]}],"steps":["Mix."]}' && r.data.item.title === "Best Soup", "your own recipe is saved clean");
+r = await call(insta, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { title: "Best Soup" } }); assert(r.data.item.recipe.steps.length === 1, "renaming keeps your recipe");
+r = await call(insta, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { recipe: null } }); assert(!("recipe" in r.data.item), "clearing it goes back to the caption");
+const { ingredientsToText, recipeOf, textToRecipe } = await import(new URL("../src/insta/recipe.js", import.meta.url).href);
+const typed = textToRecipe("- 450 g chicken\n2 cloves garlic\n\nSauce:\n60 g yogurt\nLemon: half", "1. Sear it.\n\n2) Rest 5 minutes.");
+assert(JSON.stringify(typed) === '{"ingredients":[{"group":"","items":["450 g chicken","2 cloves garlic"]},{"group":"Sauce","items":["60 g yogurt","Lemon: half"]}],"steps":["Sear it.","Rest 5 minutes."]}', "typed lines become ingredients, sections and steps");
+assert(JSON.stringify(textToRecipe(ingredientsToText(typed.ingredients), "").ingredients) === JSON.stringify(typed.ingredients), "editing again starts from the same text");
+assert(recipeOf({ caption: soup.caption }).ingredients.length === 1 && recipeOf({ caption: soup.caption, recipe: typed }) === typed, "your version wins over the caption");
+
 // Your own copies of the videos
 const v = { ...d, id: "AAA" };
 const from = "https://scontent-lga3-1.cdninstagram.com/o1/v/clip.mp4?oe=1";

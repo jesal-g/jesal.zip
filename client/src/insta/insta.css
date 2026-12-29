@@ -3,7 +3,7 @@
 .insta-window {
   color-scheme: light;
 }
-.insta-window :is(input, select):not([type="checkbox"]) {
+.insta-window :is(input, select, textarea):not([type="checkbox"]) {
   background-color: #fff;
   color: #111827;
 }

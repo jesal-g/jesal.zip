@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { hasRecipe, recipeOf } from "./recipe";
 import { parseCaption } from "./parse";
+import RecipeEditor from "./RecipeEditor";
+import { readDraft } from "./drafts";
 import { toGrams } from "./grams";
 import { tint } from "./colors";
 import { Chip } from "./Tags";
@@ -178,13 +181,12 @@ const EditForm = ({ item, dashboard, groups, onSave, onRemove, onClose }) => {
 const Item = ({ item, dashboard, groups, embed, getVideo, grams, setGrams, onTag, onSave, onRemove, onBack }) => {
   const [tab, setTab] = useState("recipe"); // narrow windows show one side at a time
   const [editing, setEditing] = useState(false);
+  const [writing, setWriting] = useState(() => Boolean(readDraft(dashboard.slug, item.id))); // editing the recipe itself
   const kind = dashboard.kinds.find((k) => k.id === item.kind) || dashboard.kinds[0];
-  const recipe = useMemo(
-    () => (dashboard.recipe && !kind.aside ? parseCaption(item.caption) : { ingredients: [], steps: [] }),
-    [item.caption, dashboard.recipe, kind.aside]
-  );
-  const written = recipe.ingredients.length > 0;
-  const convertible = written && recipe.ingredients.some((g) => g.items.some((line) => toGrams(line)));
+  const canWrite = dashboard.recipe && (!kind.aside || Boolean(item.recipe));
+  const recipe = useMemo(() => (canWrite ? recipeOf(item) : { ingredients: [], steps: [] }), [item, canWrite]);
+  const written = hasRecipe(recipe);
+  const convertible = recipe.ingredients.some((g) => g.items.some((line) => toGrams(line)));
   const facts = [item.cal && `${item.cal} calories`, item.protein && `${item.protein} g protein`].filter(Boolean);
 
   return (
@@ -192,7 +194,7 @@ const Item = ({ item, dashboard, groups, embed, getVideo, grams, setGrams, onTag
       <header className="px-4 pb-5 pt-3 sm:px-6" style={{ background: tint(kind.color) }}>
         <div className="flex items-center justify-between gap-2 text-sm">
           <button type="button" onClick={onBack} className="-ml-2 rounded px-2 py-2 hover:bg-white/60 lg:hidden">‹ Back to list</button>
-          <span className="hidden lg:block">{kind.label}</span>
+          <span className="hidden lg:block">{kind.label}{item.recipe ? ", your version" : ""}</span>
           <button type="button" onClick={() => setEditing(!editing)} aria-expanded={editing} className="-mr-2 rounded px-2 py-2 hover:bg-white/60">Edit</button>
         </div>
         <h2 className="mt-1 font-title uppercase leading-[1.05] [overflow-wrap:break-word] [text-wrap:balance]">{item.title}</h2>
@@ -219,7 +221,7 @@ const Item = ({ item, dashboard, groups, embed, getVideo, grams, setGrams, onTag
       </header>
 
       <div className="insta-tabs flex border-b border-gray-200 text-sm" role="tablist">
-        {[["recipe", written ? "Recipe" : "Caption"], ["video", "Video"]].map(([id, label]) => (
+        {[["recipe", written || writing ? "Recipe" : "Caption"], ["video", "Video"]].map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={`flex-1 py-3 ${tab === id ? "border-b-2 border-gray-800 font-bold" : "text-gray-700"}`}>
             {label}
@@ -229,46 +231,56 @@ const Item = ({ item, dashboard, groups, embed, getVideo, grams, setGrams, onTag
 
       <div className="insta-cols grid gap-8 px-4 py-5 sm:px-6">
         <div className="insta-side min-w-0" data-off={tab === "recipe" ? undefined : ""}>
-          {written && (
-            <section>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-lg font-bold">Ingredients</h3>
-                {convertible && (
-                  <label className="flex cursor-pointer items-center gap-2 py-1 text-sm">
-                    <input id="grams" type="checkbox" checked={grams} onChange={(e) => setGrams(e.target.checked)} className="h-4 w-4 accent-gray-800" />
-                    Cups and pounds in grams
-                  </label>
-                )}
-              </div>
-              <div className="mt-1 font-sans">
-                {recipe.ingredients.map((g, i) => (
-                  <div key={i} className="mt-2">
-                    {g.group && <h4 className="font-bold">{g.group}</h4>}
-                    <ul>{g.items.map((line, n) => <Ingredient key={n} line={line} grams={grams} />)}</ul>
+          {writing && canWrite && (
+            <RecipeEditor slug={dashboard.slug} id={item.id} recipe={recipe} onSave={onSave} onClose={() => setWriting(false)}
+              canReset={Boolean(item.recipe) && hasRecipe(parseCaption(item.caption))} />
+          )}
+          {!(writing && canWrite) && (
+            <>
+              {recipe.ingredients.length > 0 && (
+                <section>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-lg font-bold">Ingredients</h3>
+                    {convertible && (
+                      <label className="flex cursor-pointer items-center gap-2 py-1 text-sm">
+                        <input id="grams" type="checkbox" checked={grams} onChange={(e) => setGrams(e.target.checked)} className="h-4 w-4 accent-gray-800" />
+                        Cups and pounds in grams
+                      </label>
+                    )}
                   </div>
-                ))}
-              </div>
-              {convertible && grams && <p className="mt-2 font-sans text-sm text-gray-600">Grams are estimates from standard cup weights. The creator&apos;s own measure is in brackets.</p>}
-            </section>
-          )}
-          {recipe.steps.length > 0 && (
-            <section className="mt-7">
-              <h3 className="text-lg font-bold">Steps</h3>
-              <ol className="mt-2 grid max-w-prose gap-3 font-sans leading-relaxed">
-                {recipe.steps.map((s, i) => (
-                  <li key={i} className="flex gap-3">
-                    <span className="w-6 shrink-0 text-right font-mono font-bold">{i + 1}</span>
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{linked(s)}</span>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
-          {written && !recipe.steps.length && <p className="mt-6 font-sans text-gray-700">The caption lists no steps. They&apos;re in the video.</p>}
-          {dashboard.recipe && !kind.aside && !written && (
-            <p className="rounded bg-gray-100 p-3 font-sans">
-              No ingredient list in this caption, so it isn&apos;t written out yet. Here&apos;s what the creator wrote.
-            </p>
+                  <div className="mt-1 font-sans">
+                    {recipe.ingredients.map((g, i) => (
+                      <div key={i} className="mt-2">
+                        {g.group && <h4 className="font-bold">{g.group}</h4>}
+                        <ul>{g.items.map((line, n) => <Ingredient key={n} line={line} grams={grams} />)}</ul>
+                      </div>
+                    ))}
+                  </div>
+                  {convertible && grams && <p className="mt-2 font-sans text-sm text-gray-600">Grams are estimates from standard cup weights. The original measure is in brackets.</p>}
+                </section>
+              )}
+              {recipe.steps.length > 0 && (
+                <section className="mt-7">
+                  <h3 className="text-lg font-bold">Steps</h3>
+                  <ol className="mt-2 grid max-w-prose gap-3 font-sans leading-relaxed">
+                    {recipe.steps.map((s, i) => (
+                      <li key={i} className="flex gap-3">
+                        <span className="w-6 shrink-0 text-right font-mono font-bold">{i + 1}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{linked(s)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
+              {written && !recipe.steps.length && <p className="mt-6 font-sans text-gray-700">No steps yet. The caption doesn&apos;t list any, so they&apos;re in the video.</p>}
+              {written && <button type="button" onClick={() => setWriting(true)} className="mt-7 rounded border border-gray-400 px-3 py-1.5 text-sm hover:bg-gray-100">Edit ingredients and steps</button>}
+              {canWrite && !written && (
+                <div className="grid justify-items-start gap-3 rounded bg-gray-100 p-4 font-sans">
+                  <p>This one isn&apos;t written out yet: the caption has no ingredient list.</p>
+                  <button type="button" onClick={() => setWriting(true)} className="rounded bg-gray-800 px-4 py-2 font-mono text-sm text-white hover:bg-gray-700">Write the recipe</button>
+                </div>
+              )}
+            </>
           )}
           {written ? (
             <details className="mt-7 border-t border-gray-200 pt-3 font-sans">

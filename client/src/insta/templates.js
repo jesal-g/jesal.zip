@@ -143,7 +143,8 @@ function rulesOf(template) {
 export function autoTags(template, post, numbers = {}) {
   if (template.kinds.find((k) => k.id === post.kind)?.aside) return [];
   // Hashtags are left out: creators add ones that have nothing to do with the post
-  const body = `${post.title}\n${post.caption}`.replace(/#[\p{L}\p{N}_]+/gu, " ").replace(NOT_THE_DISH, " ");
+  const own = (post.recipe?.ingredients || []).flatMap((g) => g.items).join("\n");
+  const body = `${post.title}\n${own}\n${post.caption}`.replace(/#[\p{L}\p{N}_]+/gu, " ").replace(NOT_THE_DISH, " ");
   return rulesOf(template)
     .filter((x) => {
       if (x.no?.test(body) || x.skip?.includes(post.kind)) return false;

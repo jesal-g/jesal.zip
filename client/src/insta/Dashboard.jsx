@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Finder from "./Finder";
 import Item from "./Item";
 import { dot } from "./colors";
-import { parseCaption, parseMacros, parseMuseExport } from "./parse";
+import { parseMacros, parseMuseExport } from "./parse";
+import { hasRecipe, ingredientsToText, recipeOf } from "./recipe";
 import { autoTags } from "./templates";
 import { TagFilters } from "./Tags";
 import { fits, tagCounts, tagGroups, tagLabel } from "./filters";
@@ -77,13 +78,14 @@ const Dashboard = ({ dashboard, items: loaded, api, embed = true, background = t
     const aside = new Set(dashboard.kinds.filter((k) => k.aside).map((k) => k.id));
     return items.map((it) => {
       const numbers = dashboard.recipe ? parseMacros(it.caption) : {};
+      const own = it.recipe ? `${ingredientsToText(it.recipe.ingredients)} ${it.recipe.steps.join(" ")}` : "";
       return {
         ...it,
         ...numbers,
         aside: aside.has(it.kind),
         tags: it.tags || autoTags(dashboard, it, numbers),
-        written: dashboard.recipe && !aside.has(it.kind) && parseCaption(it.caption).ingredients.length > 0,
-        haystack: `${it.title} @${it.account} ${it.caption}`.toLowerCase(),
+        written: dashboard.recipe && !aside.has(it.kind) && hasRecipe(recipeOf(it)),
+        haystack: `${it.title} @${it.account} ${own} ${it.caption}`.toLowerCase(),
       };
     });
   }, [items, dashboard]);

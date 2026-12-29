@@ -5,7 +5,7 @@ import { MAX_ITEMS, addItems, editItem, getDashboards, getItems, removeItem } fr
 // GET    /api/insta                    -> { dashboards: [{ ...template, count }] }
 // GET    /api/insta?d=recipes          -> { dashboard, items }
 // POST   /api/insta?d=recipes          {items: [{link, account, caption, title?, kind?, tags?}]} adds new posts
-// PATCH  /api/insta?d=recipes&id=…     {title?, kind?, tags?}
+// PATCH  /api/insta?d=recipes&id=…     {title?, kind?, tags?, recipe?}  recipe: null goes back to the caption
 // DELETE /api/insta?d=recipes&id=…     takes a post off the dashboard (Instagram isn't touched)
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");

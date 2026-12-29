@@ -6,6 +6,7 @@ import { deleteFile, r2Configured } from "./r2.js";
 import { redis } from "./redis.js";
 import { BUILT_IN, cleanTags, cleanTemplate, guessKind } from "../../src/insta/templates.js";
 import { guessTitle, reelId } from "../../src/insta/parse.js";
+import { cleanRecipe } from "../../src/insta/recipe.js";
 
 const DASHBOARDS = "ig:dashboards";
 const itemsKey = (slug) => `ig:items:${slug}`;
@@ -79,6 +80,11 @@ export async function editItem(slug, template, id, change) {
   if (title) item.title = title;
   if (template.kinds.some((k) => k.id === change?.kind)) item.kind = change.kind;
   if (Array.isArray(change?.tags)) item.tags = cleanTags(change.tags);
+  if (change && "recipe" in change) {
+    const recipe = cleanRecipe(change.recipe);
+    if (recipe) item.recipe = recipe;
+    else delete item.recipe; // back to what the caption says
+  }
   await redis("HSET", itemsKey(slug), id, JSON.stringify(item));
   return item;
 }
