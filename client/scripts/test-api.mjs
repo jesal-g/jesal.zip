@@ -293,6 +293,9 @@ for (const [pasted, id, to] of [
   ["instagram.com/some.cook/reel/New_Post-1", "New_Post-1", "https://www.instagram.com/reel/New_Post-1/"],
 ]) assert(JSON.stringify(readLink(pasted)) === JSON.stringify({ id, link: to }), `understands ${pasted.trim()}`);
 for (const bad of ["", "hello", "https://youtube.com.evil.com/watch?v=madeupvid01", "https://evil.com/youtu.be/madeupvid01", "https://www.youtube.com/@cook", "https://www.youtube.com/watch?v=../../etc", "javascript:alert(1)//youtu.be/madeupvid01"]) assert(readLink(bad) === null, `refuses ${bad || "nothing"}`);
+const { parseCaption: read } = await import(new URL("../src/dashboards/parse.js", import.meta.url).href);
+const long = read("Welcome to our channel\nIngredients:\n300 g noodles\n2 tbsp oil\n1 onion\nYouTube Audio Library License\nMusic: Some Song\nInstructions:\n1. Boil the noodles.\n2. Fry the onion.\nFor the top\nServe it hot\nThis recipe is simple and perfect for dinner 🍽️\nnoodles\nhow to make noodles\nveg noodles at home");
+assert(long.ingredients[0].items.length === 3 && JSON.stringify(long.steps) === JSON.stringify(["Boil the noodles.", "Fry the onion.", "For the top", "Serve it hot"]), "search words and music credits aren't part of a recipe", long);
 const paste = (link, who = cookie) => call(dashboards, { method: "POST", query: d, cookie: who, body: { link } });
 const write = (id, who = cookie) => call(dashboards, { method: "POST", query: d, cookie: who, body: { write: id } });
 r = await paste("https://youtu.be/madeupvid01", null); assert(r.status === 401 && asked.length === 0, "adding a link needs sign-in");

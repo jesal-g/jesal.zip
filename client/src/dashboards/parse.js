@@ -28,6 +28,9 @@ const PART_NAME =
 const NOT_PART = /^(?:soy|hot|fish|oyster|hoisin|bbq|worcestershire|buffalo|marinara|tomato|teriyaki|sriracha|cooked|ground|shredded|leftover|rotisserie|jasmine|basmati|white|brown|sushi|black|smoked|taco|cajun|italian|your|any|low|light)\b/i;
 const FILLER = /^(?:(?:and |time to |serve and )?enjoy\b.{0,25}|bone apple teeth.*|full recipe.{0,12}|recipe.{0,12}|optional:?)$/i;
 
+// The end of a YouTube description: who made the music, and thanks for watching
+const CREDITS = /^(?:music|musician|song|track|artist|audio|licen[cs]e|credits?)(?: (?:by|from|credits?|used))?\s*[:\-–|]|youtube audio library|welcome to (?:my|our) channel|thanks for watching/i;
+
 // "**bold**" and styled unicode letters (𝐅𝐔𝐋𝐋) become plain text
 const plain = (s) =>
   s
@@ -86,6 +89,7 @@ export function parseCaption(caption) {
   const steps = [];
   let mode = null; // null until something recipe-like shows up
   let group = null; // heading waiting for its first ingredient
+  let counted = 0; // steps that had a number
 
   const addIngredient = (text) => {
     const last = ingredients[ingredients.length - 1];
@@ -119,7 +123,7 @@ export function parseCaption(caption) {
       if (mode === "steps" || (mode === "ingredients" && /^(?:notes?|tips?|storage)/i.test(heading))) mode = "notes";
       return;
     }
-    if (PROMO.test(line) || FILLER.test(stripEmoji(text))) return;
+    if (CREDITS.test(heading) || PROMO.test(line) || FILLER.test(stripEmoji(text))) return;
     if (NUTRITION.test(heading) && !/powder|shake|scoop/i.test(heading)) return;
     if (/\b(?:calories|k?cals?)\b/i.test(line) && /\b(?:protein|carbs|fat)\b|\d+\s*[gp]\b/i.test(line)) return;
 
@@ -136,6 +140,9 @@ export function parseCaption(caption) {
         return;
       }
       const step = line.replace(STEP_NUMBER, "").replace(BULLET, "").trim();
+      // After numbered steps, a short line without a number is a remark or a list of search words, unless it's a heading
+      if (numbered) counted++;
+      else if (counted > 1 && text.length < 95 && !looksLikeStep(text) && !/[.!:]$|^[[(]|^for the\b/i.test(stripEmoji(text))) return;
       if (stripEmoji(step).length > 7) steps.push(step);
       return;
     }
