@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import Home from "../home/Home";
 import { APP_WINDOWS, PRIVATE, appFor } from "./apps";
+import { useKeepUp } from "../home/news";
 import { useUnzipped } from "../home/zip";
 import { Dock } from "./Dock";
 import MenuBar from "./MenuBar";
@@ -31,6 +32,7 @@ const Desktop = () => {
   const app = appFor(new URL(useUrl(), window.location.href).pathname);
   const here = app === "home";
   useTabIcon(app);
+  useKeepUp(app);
 
   return (
     <div className="fixed inset-0 isolate overflow-hidden">

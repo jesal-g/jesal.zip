@@ -101,7 +101,7 @@ const ReadMeWindow = () => {
     <Window id="readme" title="README.md" tab="jesal.zip">
       <div className="flex h-full flex-col items-center overflow-y-auto px-3 py-4 text-center [justify-content:safe_center] text-xl">
         <p>Hi, my name is</p>
-        <BigTitle className={`my-2 !leading-[0.95] ${phone ? "!whitespace-nowrap text-[11.4cqw]" : "text-[clamp(2rem,min(16cqw,30cqh),7.5rem)]"}`}>Jesal Gandhi</BigTitle>
+        <BigTitle className={`my-2 !leading-[0.95] ${phone ? "!whitespace-nowrap text-[11.4cqw]" : "text-[clamp(2rem,min(16cqw,calc((100cqh-13rem)/1.9)),7.5rem)]"}`}>Jesal Gandhi</BigTitle>
         <p>software engineer</p>
         {still ? (
           <p>{lines[0]}</p>

@@ -65,7 +65,7 @@ for (let i = 0; i < 40; i++) {
   const youtube = i === 39; // one dashboard can mix where posts come from
   const id = `${youtube ? "yt-" : ""}Fake${String(i).padStart(7, "0")}`;
   const link = youtube ? `https://www.youtube.com/watch?v=${id.slice(3)}` : `https://www.instagram.com/reel/${id}/`;
-  items.set(id, JSON.stringify({ id, link, account, caption, title: i < posts.length ? title : `${title} ${Math.floor(i / posts.length) + 1}`, kind, at: Date.now() - i * 36e5, ...(i > 1 && !youtube ? { video: { bytes: 1 } } : {}) }));
+  items.set(id, JSON.stringify({ id, link, account, caption, title: i < posts.length ? title : `${title} ${Math.floor(i / posts.length) + 1}`, kind, at: Date.now() - i * 36e5, ...(i > 1 && !youtube ? { video: { bytes: 1, ...(i === 10 ? { pictures: true } : {}) } } : {}) }));
 }
 hashes.set("ig:items:recipes", items);
 // A second dashboard, without `access`, so it's private
@@ -137,6 +137,8 @@ globalThis.fetch = async (url, opts) => {
 };
 
 const { makeSession, totpAt } = await import(api("_lib/auth"));
+// One post has its pictures already, so home has a recipe to show
+await (await import(api("_lib/pictures"))).makePictures("recipes", "Fake0000010");
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "mpa", logLevel: "warn" });
 
 http.createServer(async (req, res) => {

@@ -7,6 +7,7 @@ import { DesktopIcons } from "../desktop/Dock";
 import { openFile } from "../desktop/items";
 import { useHomeSeen, useWindows } from "../desktop/windows";
 import BouncingZip from "./BouncingZip";
+import Cards from "./Cards";
 import ImageWindow from "./ImageWindow";
 import ReadMeWindow from "./ReadMeWindow";
 import ResumeWindow from "./ResumeWindow";
@@ -71,6 +72,7 @@ const Home = ({ here }) => {
       {phone && <ResumeWindow />}
       <ImageWindow />
       {!phone && <ResumeWindow />}
+      <Cards />
       {!phone && <DesktopIcons />}
     </motion.div>
   );

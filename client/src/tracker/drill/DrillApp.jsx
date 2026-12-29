@@ -9,6 +9,7 @@ import { useKept } from "../../desktop/kept";
 import { notify } from "../../desktop/notify";
 import { useSession } from "../../desktop/session";
 import { useIsFront } from "../../desktop/windows";
+import { tellProblems } from "../../home/news";
 import { clearDraft, loadDraft, saveDraft } from "./draft";
 import Button from "../../ui/Button";
 import { RatingButtons } from "../../ui/Rating";
@@ -181,6 +182,10 @@ const Drill = ({ drill, onLoad }) => {
   useEffect(() => {
     if (front) load();
   }, [front, load, turn]);
+
+  useEffect(() => {
+    if (loaded) tellProblems(problems);
+  }, [loaded, problems]);
 
   // The clock counts while the drill is the window in front, and stops once it's rated
   const ticking = loaded && signedIn && !saved && front;
