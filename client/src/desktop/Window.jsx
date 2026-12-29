@@ -134,7 +134,7 @@ const Window = ({ id, title, tab, path, status, children }) => {
       aria-label={title}
       hidden={!win.open || win.min}
       onPointerDownCapture={use}
-      className={`site-window flex flex-col overflow-hidden bg-white font-mono text-gray-900 shadow-lg outline-none ${
+      className={`site-window flex flex-col overflow-hidden bg-white font-mono text-gray-900 outline-none ${front ? "site-window-front" : "shadow-lg"} ${
         flows ? "relative rounded-lg" : size.phone ? "fixed inset-x-0" : `absolute ${win.max ? "" : "rounded-lg"}`
       }`}
       style={size.phone ? { zIndex: win.z, ...(flows ? {} : { top: PHONE_MENU, bottom: PHONE_DOCK }) } : { zIndex: win.z, left: place.x, top: place.y, width: place.w, height: place.h }}

@@ -9,6 +9,8 @@ export const PHONE_MENU = 44;
 const DOCK = 88; // windows stop this far from the bottom, so the dock never covers one
 export const PHONE_DOCK = "calc(62px + env(safe-area-inset-bottom, 0px))";
 const ICONS = 136; // the icons down the right side of home
+export const PAGE = 880; // the widest the resume is drawn. Wider is harder to read, and its window is no wider either
+const ROOMY = 1400; // from here on, apps leave some desktop showing on each side
 const PHONE = 640; // narrower than this, windows are full screen and stack
 
 const read = () => ({ w: window.innerWidth, h: window.innerHeight, phone: window.innerWidth < PHONE });
@@ -33,24 +35,31 @@ const between = (n, low, high) => Math.min(Math.max(n, low), Math.max(low, high)
 const SMALLEST = { readme: [260, 260], photo: [160, 188], resume: [280, 240] };
 export const smallest = (id) => SMALLEST[id] || [360, 320];
 
-// The usual place of each window. Apps use everything. The files on home share it: README over a small photo
-// on the left and the resume on the right, or on a narrow screen the resume below both.
+// The usual place of each window. Apps sit in the middle with some desktop on each side, or on a smaller screen
+// use everything. The files on home share the space left of the icons: README over a small photo on the left and the
+// resume on the right, or on a narrow screen the resume below both.
 export function usualBox(id, { w, h }) {
   const all = { x: GAP, y: MENU + GAP, w: w - 2 * GAP, h: h - MENU - GAP - DOCK };
-  if (APP_WINDOWS.includes(id)) return all;
+  if (APP_WINDOWS.includes(id)) {
+    const side = w < ROOMY ? GAP : Math.round(between((w - 900) * 0.13, ICONS + 4, 320)); // clear of the icons
+    return { ...all, x: side, w: w - 2 * side };
+  }
   all.w = w - GAP - ICONS;
   if (w < 900) {
     const top = Math.round(between(all.h * 0.4, 300, 420));
     const photo = Math.round(Math.min(all.w * 0.4, (top - TITLE_BAR) * 0.8));
     if (id === "readme") return { ...all, w: all.w - GAP - photo, h: top };
     if (id === "photo") return { ...all, x: all.x + all.w - photo, w: photo, h: top };
-    return { ...all, y: all.y + top + GAP, h: all.h - GAP - top };
+    const page = Math.min(PAGE, all.w);
+    return { ...all, x: all.x + Math.round((all.w - page) / 2), w: page, y: all.y + top + GAP, h: all.h - GAP - top };
   }
   const left = Math.round(between(all.w * 0.28, 320, 480));
   const photo = Math.round(Math.min(left * 0.8 + TITLE_BAR, all.h * 0.38, Math.max(140, all.h - GAP - 310))); // README needs about 310
-  if (id === "readme") return { ...all, w: left, h: all.h - GAP - photo };
-  if (id === "photo") return { ...all, y: all.y + all.h - photo, w: left, h: photo };
-  return { ...all, x: all.x + left + GAP, w: all.w - GAP - left };
+  const page = Math.min(PAGE, all.w - GAP - left);
+  const x = all.x + Math.round((all.w - left - GAP - page) / 2); // the three of them together in the middle
+  if (id === "readme") return { ...all, x, w: left, h: all.h - GAP - photo };
+  if (id === "photo") return { ...all, x, y: all.y + all.h - photo, w: left, h: photo };
+  return { ...all, x: x + left + GAP, w: page };
 }
 
 // A window you placed, made to fit the browser it's in now. The saved box isn't changed, so making the

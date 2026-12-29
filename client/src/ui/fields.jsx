@@ -13,7 +13,7 @@ export const TextArea = ({ className = "", ...rest }) => (
 export const Select = ({ className = "", ...rest }) => <select className={`min-w-0 px-2 py-2 ${BOX} ${className}`} {...rest} />;
 
 export const Check = ({ children, className = "", ...rest }) => (
-  <label className={`flex cursor-pointer items-center gap-2 py-1 text-sm ${className}`}>
+  <label className={`flex shrink-0 cursor-pointer items-center gap-2 py-1 text-sm ${className}`}>
     <input type="checkbox" className="h-4 w-4 shrink-0 accent-gray-800" {...rest} />
     {children}
   </label>

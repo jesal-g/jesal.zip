@@ -35,7 +35,7 @@ const Desktop = () => {
         </Suspense>
       </div>
       <MenuBar />
-      <main className="absolute inset-0 isolate z-0">
+      <main data-app={here ? undefined : ""} className="absolute inset-0 isolate z-0">
         {(here || !phone) && <Home here={here} />}
         {APP_WINDOWS.filter((id) => windows[id].live && (signedIn || lapsed || !PRIVATE.includes(id))).map((id) => {
           const App = APPS[id];
