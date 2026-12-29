@@ -342,6 +342,11 @@ async def clicks():
         ok("one click from a recipe to the tracker", "/tracker" in pg.url)
         await dock.get_by_label("Dashboards").click()
         ok("and back to the same recipe", pg.url == post)
+        path = R.get_by_role("navigation", name="Path")
+        await path.get_by_role("link", name="recipes", exact=True).click()
+        ok("the dashboard's own name closes the open post", pg.url == BASE + "/dashboards/recipes" and await path.get_by_role("link").all_inner_texts() == ["jesal.zip", "dashboards"])
+        await pg.go_back()
+        await pg.wait_for_timeout(200)
         await press("Minimize dashboards/recipes")
         await pg.wait_for_timeout(500)
         ok("minimizing an app goes home", pg.url == BASE + "/" and not await R.is_visible())
@@ -362,6 +367,21 @@ async def clicks():
         ok("signing out reaches every page", await T.get_by_label("Google Authenticator code").count() == 1 and await bar.get_by_role("button", name="Sign in").count() == 1 and await pg.evaluate("window.__same") == 1)
         ok("and the Tracker leaves the dock", await dock.get_by_label("Tracker").count() == 0)
         ok("no errors on any page", not s.errors, s.errors)
+
+
+async def phone_clicks():
+    async with Session(390, 844) as s:
+        pg = s.page
+        path = pg.get_by_role("navigation", name="Path")
+        await s.go("/tracker/drill?id=py-merge")
+        ok("on a phone the title bar shows the path", await path.inner_text() == "tracker\n›\nMerge dicts", await path.inner_text())
+        await path.get_by_role("link", name="tracker").click()
+        ok("and its parts are links", pg.url == BASE + "/tracker", pg.url)
+        await s.go("/dashboards/recipes#Fake0000001")
+        await path.get_by_role("link", name="recipes").click()
+        ok("closing a recipe from the path works there too", pg.url == BASE + "/dashboards/recipes")
+        ok("nothing is wider than the phone", await pg.evaluate("document.documentElement.scrollWidth") <= 390)
+        ok("no errors on a phone", not s.errors, s.errors)
 
 
 async def shots(sizes, dark, out):
@@ -394,7 +414,11 @@ def main():
             except OSError:
                 assert server.poll() is None, f"the local server stopped. Is port {PORT} in use?"
                 time.sleep(0.5)
-        asyncio.run(clicks() if a.what == "clicks" else shots([tuple(map(int, x.split("x"))) for x in a.sizes], a.dark, a.out))
+        if a.what == "clicks":
+            asyncio.run(clicks())
+            asyncio.run(phone_clicks())
+        else:
+            asyncio.run(shots([tuple(map(int, x.split("x"))) for x in a.sizes], a.dark, a.out))
     finally:
         server.terminate()
     print(f"\n{len(failed)} failed" if failed else "\nall good")

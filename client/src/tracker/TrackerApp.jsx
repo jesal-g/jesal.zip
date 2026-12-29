@@ -354,7 +354,6 @@ const TrackerApp = () => {
       <div className="h-full overflow-y-auto">
         <div className="px-4 @sm/window:px-6">
           <section className="grid grid-cols-1 gap-4 py-6">
-            <p className="text-sm @sm/window:hidden"><Link href={home} target="_self">jesal.zip</Link></p>
             <BigTitle className="text-3xl @sm/window:text-4xl">Practice tracker</BigTitle>
             <p className="max-w-prose font-sans leading-relaxed text-gray-700">
               LeetCode problems and coding drills, on one schedule. Anything you fail comes back tomorrow, then at

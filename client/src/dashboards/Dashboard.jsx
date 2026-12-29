@@ -192,8 +192,8 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
   const path = [
     { label: "jesal.zip", href: "/" },
     { label: "dashboards", href: HOME },
-    { label: dashboard.slug },
-    ...(current ? [{ label: current.title }] : []),
+    { label: dashboard.slug, href: current ? `${HOME}/${dashboard.slug}` : undefined },
+    ...(current ? [{ label: current.title, long: true }] : []),
   ];
 
   return (
