@@ -24,7 +24,7 @@ from playwright.async_api import async_playwright
 PORT = int(os.environ.get("PORT", "5199"))
 BASE = f"http://localhost:{PORT}"
 CHROME = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
-PAGES = [("tracker", "/tracker"), ("drill", "/tracker/drill?id=cpp-log-line"), ("recipes", "/insta-dashboards/recipes#Fake0000001"), ("home", "/")]
+PAGES = [("tracker", "/tracker"), ("drill", "/tracker/drill?id=cpp-log-line"), ("recipes", "/dashboards/recipes#Fake0000001"), ("home", "/")]
 failed = []
 
 
@@ -178,9 +178,21 @@ async def clicks():
         ok("an unknown drill has a way back", await pg.get_by_role("link", name="Back to the tracker").count() == 1)
 
         # Recipes
-        name = "insta-dashboards/recipes"
+        name = "dashboards/recipes"
         R = s.window(name)
-        await s.go("/insta-dashboards/recipes")
+
+        async def source(post):
+            await s.go(f"/dashboards/recipes#{post}")
+            await pg.reload()
+            await pg.wait_for_timeout(1200)
+            return f'{await R.get_by_role("link", name="Open on").inner_text()} {await R.locator("header a").get_attribute("href")}'
+
+        await s.go("/dashboards/recipes")
+        ok("a post from YouTube links to YouTube", await source("yt-Fake0000039") == "Open on YouTube https://www.youtube.com/@not.a.real.chef")
+        ok("and one from Instagram to Instagram", await source("Fake0000001") == "Open on Instagram https://www.instagram.com/sample.cook/")
+        await s.go("/insta-dashboards/recipes#Fake0000001")
+        ok("an old link opens the same recipe", pg.url == BASE + "/dashboards/recipes#Fake0000001" and await R.get_by_role("heading", name="Lemon Orzo with Peas").count() == 1, pg.url)
+        await s.go("/dashboards/recipes")
         await R.get_by_role("button", name="High protein").first.click()
         await R.get_by_role("button", name="Chicken").first.click()
         ok("tag filters stack", "4 recipes" in await R.inner_text())
@@ -198,7 +210,7 @@ async def clicks():
         ok("text boxes stay white in dark mode", await draft.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)")
         await R.get_by_role("button", name="Save", exact=True).click()
         await pg.wait_for_timeout(500)
-        items = (await s.api("/api/insta?d=recipes"))["items"]
+        items = (await s.api("/api/dashboards?d=recipes"))["items"]
         ok("your own recipe saves", any(i.get("recipe", {}).get("ingredients", [{}])[0].get("items") == ["200 g red lentils"] for i in items))
         await R.get_by_role("button", name="Edit", exact=True).click()
         await R.locator("#own-tag").fill("date night")
@@ -209,7 +221,7 @@ async def clicks():
         await R.get_by_role("button", name="Remove from dashboard").click()
         await R.get_by_role("button", name="Remove it for good?").click()
         await pg.wait_for_timeout(500)
-        ok("removing a post works", len((await s.api("/api/insta?d=recipes"))["items"]) == len(items) - 1)
+        ok("removing a post works", len((await s.api("/api/dashboards?d=recipes"))["items"]) == len(items) - 1)
 
         # Windows
         a = await s.box(name)

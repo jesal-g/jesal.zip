@@ -1,37 +1,37 @@
 /* The open post lays itself out by the width of its own pane, not the browser window's */
-.insta-item {
+.post-item {
   container-type: inline-size;
 }
-.insta-item h2 {
+.post-item h2 {
   font-size: clamp(1.6rem, 6cqw, 2.75rem);
 }
-.insta-side[data-off] {
+.post-side[data-off] {
   display: none;
 }
 /* The video is as big as it can be with all of it, controls included, on screen at once */
-.insta-frame {
+.post-frame {
   aspect-ratio: auto 9 / 16;
 }
-.insta-video {
+.post-video {
   width: min(100%, (100cqh - 13.25rem) * 9 / 16);
   margin-inline: auto;
 }
 @container (min-width: 620px) {
-  .insta-item .insta-tabs {
+  .post-item .post-tabs {
     display: none;
   }
-  .insta-cols {
+  .post-cols {
     grid-template-columns: min(38cqw, max(16rem, (100cqh - 17.5rem) * 9 / 16), 26rem) minmax(0, 42rem);
     align-items: start;
   }
   /* Beside the recipe, and still in view while the recipe scrolls */
-  .insta-video {
+  .post-video {
     grid-area: 1 / 1;
     position: sticky;
     top: 1.5rem;
     width: 100%;
   }
-  .insta-side[data-off] {
+  .post-side[data-off] {
     display: block;
   }
 }

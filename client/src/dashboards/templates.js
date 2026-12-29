@@ -1,8 +1,8 @@
-// Every Instagram dashboard is one of these plus its saved posts. The page draws whatever the
+// Every dashboard is one of these plus its saved posts. The page draws whatever the
 // template says, so a new dashboard (restaurants, workouts, …) needs a template and no new code.
 //
-//   slug      address: jesal.zip/insta-dashboards/<slug>
-//   folder    the Instagram saved folder it mirrors
+//   slug      address: jesal.zip/dashboards/<slug>
+//   folder    the Instagram saved folder that fills it
 //   item      what one saved post is called, singular and plural
 //   recipe    true: read ingredients, steps and macros out of each caption
 //   kinds     categories in the sidebar. `words` sort new saves that arrive without a category.

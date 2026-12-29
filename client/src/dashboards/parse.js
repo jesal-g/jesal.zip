@@ -1,5 +1,5 @@
 // Turns an Instagram caption into ingredients and steps. Used by the page (importing a file)
-// and by /api/insta/sync (new saves), so both read captions the same way.
+// and by /api/dashboard-sync (new saves), so both read captions the same way.
 
 const FRACTIONS = "¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞";
 const UNIT =

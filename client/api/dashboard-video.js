@@ -1,10 +1,10 @@
 import { isAuthed } from "./_lib/auth.js";
-import { getDashboards, getItems, markVideo, validSyncKey, videoKey } from "./_lib/insta.js";
+import { getDashboards, getItems, markVideo, validSyncKey, videoKey } from "./_lib/dashboards.js";
 import { putFile, r2Configured, signedUrl } from "./_lib/r2.js";
 
 // Your own copies of the videos, in a private R2 bucket.
-// GET  /api/insta-video?d=recipes&id=…                 -> { url } that plays for 6 hours (sign-in only)
-// POST /api/insta-video?d=recipes&id=…  {from: "https://….cdninstagram.com/…"}
+// GET  /api/dashboard-video?d=recipes&id=…                 -> { url } that plays for 6 hours (sign-in only)
+// POST /api/dashboard-video?d=recipes&id=…  {from: "https://….cdninstagram.com/…"}
 //      copies one video from Instagram's servers. Needs sign-in or the sync key.
 const HOURS = 6;
 const MAX_BYTES = 150 * 1024 * 1024;

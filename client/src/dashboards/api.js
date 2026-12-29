@@ -1,15 +1,15 @@
-// Calls to /api/insta. Sign-in is shared with the tracker (same cookie, same authenticator code).
+// Calls to /api/dashboards. Sign-in is shared with the tracker (same cookie, same authenticator code).
 import { call } from "../tracker/api";
 
-const at = (slug, id) => `/api/insta?d=${encodeURIComponent(slug)}${id ? `&id=${encodeURIComponent(id)}` : ""}`;
+const at = (slug, id) => `/api/dashboards?d=${encodeURIComponent(slug)}${id ? `&id=${encodeURIComponent(id)}` : ""}`;
 
 export { getSession } from "../tracker/api";
-export const getDashboards = () => call("/api/insta").then((r) => r.dashboards);
+export const getDashboards = () => call("/api/dashboards").then((r) => r.dashboards);
 export const getDashboard = (slug) => call(at(slug));
 export const editItem = (slug, id, change) => call(at(slug, id), { method: "PATCH", body: change }).then((r) => r.item);
 export const removeItem = (slug, id) => call(at(slug, id), { method: "DELETE" });
 
-export const getVideo = (slug, id) => call(`/api/insta-video?d=${encodeURIComponent(slug)}&id=${encodeURIComponent(id)}`).then((r) => r.url);
+export const getVideo = (slug, id) => call(`/api/dashboard-video?d=${encodeURIComponent(slug)}&id=${encodeURIComponent(id)}`).then((r) => r.url);
 
 // Imports go up in batches, last ones first, so the newest saves end up on top
 export async function addItems(slug, items, onProgress) {
