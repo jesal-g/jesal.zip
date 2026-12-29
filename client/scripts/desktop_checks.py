@@ -241,10 +241,14 @@ async def clicks():
         await pg.wait_for_timeout(500)
         ok("removing a post works", len((await s.api("/api/dashboards?d=recipes"))["items"]) == len(items) - 1)
 
+        # Room around an app: some desktop on each side, and it stops before the icons
+        around = await s.box("dashboards/recipes")
+        ok("an app leaves some desktop on each side", around[0] >= 100 and around[0] + around[2] <= 1440 - 100, around)
+
         # Browsing by picture
         await R.get_by_role("button", name="Pictures", exact=True).click()
         wall = R.get_by_label("Pictures of recipes")
-        await wall.locator("img").nth(7).wait_for(timeout=30000)
+        await wall.locator("img").nth(4).wait_for(timeout=30000)
         ok("saved videos turn into pictures", await wall.locator("button[data-id]").count() >= 34, await wall.locator("button[data-id]").count())
         ok("a recipe without a video shows its name", "Lemon Orzo" in await wall.locator("button[data-id]").nth(1).inner_text())
         third = wall.locator("button[data-id]").nth(2)

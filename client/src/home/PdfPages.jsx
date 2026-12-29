@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.min.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import { PAGE } from "../desktop/layout";
 import Button from "../ui/Button";
 import Message from "../ui/Message";
 import "./pdf.css";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-const WIDEST = 880; // px. Wider than this, a page is harder to read, so it's centered instead
 
 // One page: the picture, the same words on top so you can select them, search them and hear them read, and its links
 const Page = ({ doc, number, width }) => {
@@ -71,7 +71,7 @@ const PdfPages = ({ src, label }) => {
   // Drawn again a moment after the window stops changing size
   useEffect(() => {
     let timer = null;
-    const measure = () => setWidth(Math.min(WIDEST, Math.floor(box.current.clientWidth)));
+    const measure = () => setWidth(Math.min(PAGE, Math.floor(box.current.clientWidth)));
     measure();
     const watch = new ResizeObserver(() => {
       clearTimeout(timer);

@@ -256,7 +256,7 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
   return (
     <Window id="dashboards" title={`dashboards/${dashboard.slug}`} tab={`${dashboard.title.toLowerCase()} · jesal.zip`} path={path}
       status={dashboard.recipe ? `${counts.written} of ${counts.all} written out` : `${counts.all} ${many}`}>
-      <div className="grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] @lg/window:grid-cols-[230px_minmax(300px,360px)_minmax(0,1fr)] @lg/window:grid-rows-1">
+      <div className="grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] @lg/window:grid-cols-[230px_clamp(290px,26cqw,360px)_minmax(0,1fr)] @lg/window:grid-rows-1">
         <aside className={`${current ? "hidden" : "flex"} gap-1 @lg/window:gap-0 overflow-x-auto border-b border-gray-200 bg-gray-100 p-2 @lg/window:flex @lg/window:flex-col @lg/window:overflow-y-auto @lg/window:overflow-x-hidden @lg/window:border-b-0 @lg/window:border-r @lg/window:p-3`} aria-label="Categories">
           <SideButton active={kind === "all"} onClick={() => setKind("all")} label={`All ${many}`} count={counts.all} />
           {dashboard.kinds.map((k, i) => (
@@ -280,7 +280,7 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
 
         <section className={`${current ? "hidden" : "flex"} min-h-0 flex-col border-gray-200 ${pictures ? "@lg/window:col-span-2" : "@lg/window:flex @lg/window:border-r"}`} aria-label={`List of ${many}`}>
           {adding && <AddLink one={one} onAdd={addLink} onClose={() => setAdding(false)} />}
-          <div className={`grid shrink-0 gap-2 border-b border-gray-200 p-3 ${pictures ? "@lg/window:grid-cols-[minmax(0,1fr)_auto] @lg/window:gap-x-5 @lg/window:px-5" : ""}`}>
+          <div className={`grid shrink-0 grid-cols-1 gap-2 border-b border-gray-200 p-3 ${pictures ? "@lg/window:grid-cols-[minmax(0,1fr)_auto] @lg/window:gap-x-5 @lg/window:px-5" : ""}`}>
             <div className="flex gap-2">
               <Input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
                 placeholder={dashboard.recipe ? "Search names and ingredients" : `Search ${many}`} aria-label={`Search ${many}`}
@@ -290,11 +290,11 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
                 <ViewButton on={pictures} onClick={() => setView("pictures")} label="Pictures" icon={PICTURES_ICON} />
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 text-sm">
+            <div className={`flex items-center justify-between text-sm ${pictures ? "gap-5" : "gap-2"}`}>
               {dashboard.recipe && (
                 <Check id="written" checked={onlyWritten} onChange={(e) => setOnlyWritten(e.target.checked)}>Written out</Check>
               )}
-              <Select id="sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+              <Select id="sort" className="min-w-0 shrink" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
                 {Object.entries(SORTS).filter(([id]) => dashboard.recipe || id === "new" || id === "name").map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}
               </Select>
             </div>
