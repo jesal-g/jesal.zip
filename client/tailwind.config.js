@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ["./index.html", "./tracker/**/*.html", "./src/**/*.{js,jsx,ts,tsx}"],
+  content: ["./index.html", "./tracker/**/*.html", "./insta-dashboards/**/*.html", "./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
       backgroundImage: {

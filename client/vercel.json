@@ -4,6 +4,9 @@
     { "source": "/leetcode", "destination": "/tracker", "permanent": false },
     { "source": "/leetcode/", "destination": "/tracker", "permanent": false }
   ],
+  "rewrites": [
+    { "source": "/insta-dashboards/:slug", "destination": "/insta-dashboards" }
+  ],
   "functions": {
     "api/run.js": { "maxDuration": 60 }
   }

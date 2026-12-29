@@ -9,6 +9,7 @@ coding drills at [jesal.zip/tracker](https://jesal.zip/tracker). React + Vite + 
 | --- | --- | --- |
 | `jesal.zip` | `client/index.html` → `src/main.jsx` | Click the zip, it "unzips" into draggable windows (README, photo, resume) over a p5 noise background. |
 | `jesal.zip/tracker` | `client/tracker/index.html` → `src/tracker/main.jsx` | Spaced-repetition tracker for NeetCode problems and coding drills, saved to a database behind a Google Authenticator login. |
+| `jesal.zip/insta-dashboards/recipes` | `client/insta-dashboards/index.html` → `src/insta/main.jsx` | Saved Instagram posts as a searchable dashboard, behind the tracker's login. |
 | `jesal.zip/tracker/drill?id=cpp-log-line` | `client/tracker/drill/index.html` → `src/tracker/drill/main.jsx` | One drill: question on the left, blank editor and tests on the right. |
 
 `/leetcode` redirects to `/tracker` (`client/vercel.json`).
@@ -16,6 +17,18 @@ coding drills at [jesal.zip/tracker](https://jesal.zip/tracker). React + Vite + 
 It only stays open if that browser still holds problems from before the database, because browser
 storage can't be read from another address. The subdomain is a CNAME at Porkbun pointing to Vercel,
 plus an entry under the Vercel project's Domains settings. Keep both.
+
+## Instagram dashboards
+
+Each dashboard mirrors one Instagram saved folder. The page draws whatever its template says
+(`src/insta/templates.js`: name, categories, colors), so a new dashboard needs a template and no new code.
+
+- **Recipes:** ingredients and steps are read out of the caption in the browser (`src/insta/parse.js`), and
+  cups become grams (`src/insta/grams.js`). Improving either one improves every saved post.
+- **Data:** Redis hashes `ig:items:<slug>` and `ig:dashboards`. Saved posts are never in this repo, which is public.
+- **Filling it:** sign in, then **Import a file** with Muse's export, or a `.json` list of `{link, account, caption, title?, kind?}`.
+- **New saves:** `POST /api/insta-sync?d=recipes` with `Authorization: Bearer <INSTA_SYNC_KEY>` adds posts that
+  aren't there yet. `GET` lists the ids it already has. Set `INSTA_SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
 
 ## Drills
 

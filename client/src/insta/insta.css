@@ -1,0 +1,21 @@
+/* The open post lays itself out by the width of its own pane, not the browser window's */
+.insta-item {
+  container-type: inline-size;
+}
+.insta-item h2 {
+  font-size: clamp(1.6rem, 6cqw, 2.75rem);
+}
+.insta-side[data-off] {
+  display: none;
+}
+@container (min-width: 620px) {
+  .insta-item .insta-tabs {
+    display: none;
+  }
+  .insta-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  }
+  .insta-side[data-off] {
+    display: block;
+  }
+}

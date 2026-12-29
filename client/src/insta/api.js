@@ -1,0 +1,22 @@
+// Calls to /api/insta. Sign-in is shared with the tracker (same cookie, same authenticator code).
+import { call } from "../tracker/api";
+
+const at = (slug, id) => `/api/insta?d=${encodeURIComponent(slug)}${id ? `&id=${encodeURIComponent(id)}` : ""}`;
+
+export { getSession } from "../tracker/api";
+export const getDashboards = () => call("/api/insta").then((r) => r.dashboards);
+export const getDashboard = (slug) => call(at(slug));
+export const editItem = (slug, id, change) => call(at(slug, id), { method: "PATCH", body: change }).then((r) => r.item);
+export const removeItem = (slug, id) => call(at(slug, id), { method: "DELETE" });
+
+// Imports go up in batches, last ones first, so the newest saves end up on top
+export async function addItems(slug, items, onProgress) {
+  let added = 0;
+  const batches = [];
+  for (let i = 0; i < items.length; i += 100) batches.push(items.slice(i, i + 100));
+  for (const [n, batch] of batches.reverse().entries()) {
+    added += (await call(at(slug), { method: "POST", body: { items: batch } })).added;
+    onProgress?.(Math.round(((n + 1) / batches.length) * 100));
+  }
+  return added;
+}

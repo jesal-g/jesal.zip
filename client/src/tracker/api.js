@@ -1,6 +1,6 @@
 // Calls to the /api functions. Errors carry the server's message and HTTP status.
 
-async function call(path, options = {}) {
+export async function call(path, options = {}) {
   const res = await fetch(path, {
     credentials: "same-origin",
     headers: options.body ? { "Content-Type": "application/json" } : undefined,

@@ -1,0 +1,197 @@
+import { useMemo, useState } from "react";
+import { parseCaption } from "./parse";
+import { toGrams } from "./grams";
+import { tint } from "./colors";
+import "./insta.css";
+
+const URL_RE = /(https?:\/\/[^\s)]+)/g;
+const linked = (text) =>
+  text.split(URL_RE).map((part, i) =>
+    i % 2 ? (
+      <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="break-all text-blue-700 underline">{part}</a>
+    ) : (
+      part
+    )
+  );
+
+const Ingredient = ({ line, grams }) => {
+  const [done, setDone] = useState(false);
+  const converted = grams ? toGrams(line) : null;
+  return (
+    <li>
+      <label className={`flex cursor-pointer gap-3 py-1.5 ${done ? "text-gray-400 line-through" : ""}`}>
+        <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-gray-800" />
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          {converted ? converted.text : line}
+          {converted && <span className="text-sm text-gray-600"> ({converted.was})</span>}
+        </span>
+      </label>
+    </li>
+  );
+};
+
+const Player = ({ item, embed }) => {
+  if (!item.link) return <p className="font-sans text-sm text-gray-700">Instagram gave no link for this one, so there&apos;s no video.</p>;
+  return (
+    <div>
+      {embed ? (
+        <iframe
+          key={item.id}
+          src={`${item.link}embed/`}
+          title={`Instagram video: ${item.title}`}
+          allow="encrypted-media; fullscreen; picture-in-picture"
+          loading="lazy"
+          className="h-[600px] w-full rounded border border-gray-200 bg-gray-100"
+        />
+      ) : (
+        <div className="grid aspect-[9/14] place-content-center gap-2 rounded bg-gray-800 p-6 text-center text-sm text-white">
+          <p>The reel plays here on jesal.zip.</p>
+          <p className="font-sans text-gray-300">This preview can&apos;t load Instagram.</p>
+        </div>
+      )}
+      <a href={item.link} target="_blank" rel="noopener noreferrer" className="mt-2 block rounded bg-gray-800 px-3 py-2 text-center text-sm text-white hover:bg-gray-700">
+        Watch on Instagram
+      </a>
+    </div>
+  );
+};
+
+const EditForm = ({ item, dashboard, onSave, onRemove, onClose }) => {
+  const [title, setTitle] = useState(item.title);
+  const [kind, setKind] = useState(item.kind);
+  const [sure, setSure] = useState(false);
+  const [error, setError] = useState("");
+  const run = (fn) => async (e) => {
+    e.preventDefault();
+    setError("");
+    try {
+      await fn();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  return (
+    <form onSubmit={run(async () => { await onSave({ title, kind }); onClose(); })} className="mt-4 grid max-w-md gap-3 rounded bg-white/80 p-3 text-sm">
+      <label className="grid gap-1">
+        Name
+        <input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="rounded border border-gray-400 px-2 py-1.5 text-base" />
+      </label>
+      <label className="grid gap-1">
+        Category
+        <select id="edit-kind" value={kind} onChange={(e) => setKind(e.target.value)} className="rounded border border-gray-400 bg-white px-2 py-1.5 text-base">
+          {dashboard.kinds.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+        </select>
+      </label>
+      {error && <p className="text-red-700">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={!title.trim()} className="rounded bg-gray-800 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-40">Save</button>
+        <button type="button" onClick={onClose} className="rounded border border-gray-400 px-3 py-1.5 hover:bg-white">Cancel</button>
+        <button type="button" onClick={sure ? run(onRemove) : () => setSure(true)} className="ml-auto rounded px-3 py-1.5 text-red-700 hover:bg-white">
+          {sure ? "Remove it for good?" : "Remove from dashboard"}
+        </button>
+      </div>
+    </form>
+  );
+};
+
+// One saved post, opened: name, video, and the recipe when the caption has one
+const Item = ({ item, dashboard, embed, grams, setGrams, onSave, onRemove, onBack }) => {
+  const [tab, setTab] = useState("recipe"); // narrow windows show one side at a time
+  const [editing, setEditing] = useState(false);
+  const kind = dashboard.kinds.find((k) => k.id === item.kind) || dashboard.kinds[0];
+  const recipe = useMemo(
+    () => (dashboard.recipe && !kind.aside ? parseCaption(item.caption) : { ingredients: [], steps: [] }),
+    [item.caption, dashboard.recipe, kind.aside]
+  );
+  const written = recipe.ingredients.length > 0;
+  const convertible = written && recipe.ingredients.some((g) => g.items.some((line) => toGrams(line)));
+  const facts = [item.cal && `${item.cal} calories`, item.protein && `${item.protein} g protein`].filter(Boolean);
+
+  return (
+    <article className="insta-item h-full overflow-y-auto" aria-label={item.title}>
+      <header className="px-4 pb-5 pt-3 sm:px-6" style={{ background: tint(kind.color) }}>
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <button type="button" onClick={onBack} className="-ml-2 rounded px-2 py-2 hover:bg-white/60 lg:hidden">‹ Back to list</button>
+          <span className="hidden lg:block">{kind.label}</span>
+          <button type="button" onClick={() => setEditing(!editing)} aria-expanded={editing} className="-mr-2 rounded px-2 py-2 hover:bg-white/60">Edit</button>
+        </div>
+        <h2 className="mt-1 font-title uppercase leading-[1.05] [overflow-wrap:break-word] [text-wrap:balance]">{item.title}</h2>
+        <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          {item.account && (
+            <a href={`https://www.instagram.com/${item.account}/`} target="_blank" rel="noopener noreferrer" className="underline">@{item.account}</a>
+          )}
+          {facts.map((f) => <span key={f}>{f}</span>)}
+        </p>
+        {editing && <EditForm key={item.id} item={item} dashboard={dashboard} onSave={onSave} onRemove={onRemove} onClose={() => setEditing(false)} />}
+      </header>
+
+      <div className="insta-tabs flex border-b border-gray-200 text-sm" role="tablist">
+        {[["recipe", written ? "Recipe" : "Caption"], ["video", "Video"]].map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+            className={`flex-1 py-3 ${tab === id ? "border-b-2 border-gray-800 font-bold" : "text-gray-700"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="insta-cols grid gap-8 px-4 py-5 sm:px-6">
+        <div className="insta-side min-w-0" data-off={tab === "recipe" ? undefined : ""}>
+          {written && (
+            <section>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-lg font-bold">Ingredients</h3>
+                {convertible && (
+                  <label className="flex cursor-pointer items-center gap-2 py-1 text-sm">
+                    <input id="grams" type="checkbox" checked={grams} onChange={(e) => setGrams(e.target.checked)} className="h-4 w-4 accent-gray-800" />
+                    Cups and pounds in grams
+                  </label>
+                )}
+              </div>
+              <div className="mt-1 font-sans">
+                {recipe.ingredients.map((g, i) => (
+                  <div key={i} className="mt-2">
+                    {g.group && <h4 className="font-bold">{g.group}</h4>}
+                    <ul>{g.items.map((line, n) => <Ingredient key={n} line={line} grams={grams} />)}</ul>
+                  </div>
+                ))}
+              </div>
+              {convertible && grams && <p className="mt-2 font-sans text-sm text-gray-600">Grams are estimates from standard cup weights. The creator&apos;s own measure is in brackets.</p>}
+            </section>
+          )}
+          {recipe.steps.length > 0 && (
+            <section className="mt-7">
+              <h3 className="text-lg font-bold">Steps</h3>
+              <ol className="mt-2 grid max-w-prose gap-3 font-sans leading-relaxed">
+                {recipe.steps.map((s, i) => (
+                  <li key={i} className="flex gap-3">
+                    <span className="w-6 shrink-0 text-right font-mono font-bold">{i + 1}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{linked(s)}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {written && !recipe.steps.length && <p className="mt-6 font-sans text-gray-700">The caption lists no steps. They&apos;re in the video.</p>}
+          {dashboard.recipe && !kind.aside && !written && (
+            <p className="rounded bg-gray-100 p-3 font-sans">
+              No ingredient list in this caption, so it isn&apos;t written out yet. Here&apos;s what the creator wrote.
+            </p>
+          )}
+          {written ? (
+            <details className="mt-7 border-t border-gray-200 pt-3 font-sans">
+              <summary className="cursor-pointer py-1 font-mono text-sm">Original caption</summary>
+              <p className="mt-2 max-w-prose whitespace-pre-wrap text-gray-800 [overflow-wrap:anywhere]">{linked(item.caption)}</p>
+            </details>
+          ) : (
+            <p className="mt-4 max-w-prose whitespace-pre-wrap font-sans leading-relaxed [overflow-wrap:anywhere]">{item.caption ? linked(item.caption) : "This post has no caption."}</p>
+          )}
+        </div>
+        <div className="insta-side mx-auto w-full max-w-[340px]" data-off={tab === "video" ? undefined : ""}>
+          <Player item={item} embed={embed} />
+        </div>
+      </div>
+    </article>
+  );
+};
+
+export default Item;

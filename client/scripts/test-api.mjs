@@ -62,11 +62,13 @@ const inbox = (await import(`${API}/inbox.js`)).default;
 const settings = (await import(`${API}/settings.js`)).default;
 const patterns = (await import(`${API}/patterns.js`)).default;
 const run = (await import(`${API}/run.js`)).default;
-function call(handler, { method = "GET", body, query, cookie, ip = "1.1.1.1" } = {}) {
+const insta = (await import(`${API}/insta.js`)).default;
+const sync = (await import(`${API}/insta-sync.js`)).default;
+function call(handler, { method = "GET", body, query, cookie, key, ip = "1.1.1.1" } = {}) {
   return new Promise((resolve) => {
     const res = { headers: {}, statusCode: 200, setHeader(k, v) { this.headers[k] = v; },
       status(c) { this.statusCode = c; return this; }, json(d) { resolve({ status: this.statusCode, data: d, headers: this.headers }); } };
-    handler({ method, body, query: query || {}, headers: { cookie, "x-forwarded-for": ip } }, res);
+    handler({ method, body, query: query || {}, headers: { cookie, authorization: key && `Bearer ${key}`, "x-forwarded-for": ip } }, res);
   });
 }
 const assert = (c, m) => { if (!c) { console.error("FAIL:", m); process.exit(1); } console.log("ok -", m); };
@@ -148,4 +150,30 @@ runner = { code: -1, didExecute: false, timedOut: false, stdout: [], stderr: [{ 
 r = await call(run, { method: "POST", body: code, cookie }); assert(!r.data.compiled && r.data.compileOutput === "your_code.cpp:3:5: error: no", "compile errors come back without color codes");
 runner = "down";
 r = await call(run, { method: "POST", body: code, cookie }); assert(r.status === 502 && /code runner/.test(r.data.error), "a runner outage gives a clear message");
+// Instagram dashboards
+const d = { d: "recipes" };
+const reel = (id) => `https://www.instagram.com/reel/${id}/`;
+const soup = { link: reel("AAA"), account: "@cook", caption: "Tomato Soup\n\nIngredients:\n2 cups tomatoes\n1 onion\n1 tbsp olive oil\n\nMethod\nCook the onion.\nAdd the tomatoes." };
+r = await call(insta); assert(r.status === 401, "dashboards need sign-in");
+r = await call(insta, { method: "POST", query: d, body: { items: [soup] } }); assert(r.status === 401, "adding posts needs sign-in");
+r = await call(insta, { cookie }); assert(r.data.dashboards[0].slug === "recipes" && r.data.dashboards[0].count === 0, "the recipes dashboard exists before anything is saved");
+r = await call(insta, { method: "POST", query: d, cookie, body: { items: [{ ...soup, title: "Soup", kind: "soups" }, { link: "javascript:alert(1)", account: "x", caption: "no reel" }, { link: null }, soup] } });
+assert(r.data.added === 2 && r.data.skipped === 2, "import adds posts once and skips empty ones");
+r = await call(insta, { query: d, cookie });
+assert(r.data.items[0].id === "AAA" && r.data.items[0].title === "Soup" && r.data.items[1].link === null, "posts come back in order, and only Instagram links are kept");
+r = await call(insta, { query: { d: "constructor" }, cookie }); assert(r.status === 404, "unknown dashboard is a 404");
+r = await call(insta, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { title: "Best Soup", kind: "nope" } }); assert(r.data.item.title === "Best Soup" && r.data.item.kind === "soups", "rename works, unknown category is ignored");
+r = await call(sync, { query: d, key: "undefined" }); assert(r.status === 401, "sync is off until a key is set");
+process.env.INSTA_SYNC_KEY = "k".repeat(40);
+r = await call(sync, { query: d, cookie }); assert(r.status === 401, "sync needs its own key");
+r = await call(sync, { query: d, key: process.env.INSTA_SYNC_KEY }); assert(r.data.folder === "Recipes" && r.data.known.includes("AAA") && !JSON.stringify(r.data).includes("Tomato"), "sync lists known posts without their captions");
+r = await call(sync, { method: "POST", query: d, key: process.env.INSTA_SYNC_KEY, body: { items: [{ ...soup, title: "Overwritten" }, { link: reel("BBB"), account: "chef", caption: "Creamy Garlic Pasta 🍝\n300g pasta" }] } });
+assert(r.data.added === 1 && r.data.skipped === 1, "sync adds only new posts");
+r = await call(insta, { query: d, cookie });
+assert(r.data.items[0].id === "BBB" && r.data.items[0].title === "Creamy Garlic Pasta" && r.data.items[0].kind === "pasta", "a new save lands on top with a name and category");
+assert(r.data.items.find((i) => i.id === "AAA").title === "Best Soup", "sync never changes a post you edited");
+const batch = (from) => Array.from({ length: 100 }, (_, i) => ({ link: reel(`P${from + i}`), account: "a", caption: "x" }));
+await call(insta, { method: "POST", query: d, cookie, body: { items: batch(100) } }); await call(insta, { method: "POST", query: d, cookie, body: { items: batch(0) } });
+r = await call(insta, { query: d, cookie }); assert(r.data.items.slice(0, 200).every((it, i) => it.id === `P${i}`), "a long import keeps Instagram's order across batches");
+r = await call(insta, { method: "DELETE", query: { ...d, id: "BBB" }, cookie }); r = await call(insta, { query: d, cookie }); assert(r.data.items.length === 202, "remove takes a post off the dashboard");
 console.log("all API checks passed");
