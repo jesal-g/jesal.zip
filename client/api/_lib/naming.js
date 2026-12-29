@@ -13,6 +13,7 @@ const ask = (template, item, frames) => {
 Answer with JSON only: {"title": string, "kind": string}
 - title: what it is, in 2 to 7 words, like "Roasted Carrot Soup with Ginger". Capitalize it like a title
   - Work it out from the ingredients, the steps, the hashtags${frames ? " and the pictures, which are moments from the video in order" : ""}
+  - Always name the main things in it. "High-Protein Lunch Bowl" or "Healthy Dinner" says nothing: ${frames ? "look at what goes into the pan in the pictures" : "find them in the caption"}, and answer something like "Ground Turkey and Zucchini Bowl"
   - Never the caption's opening line if that's a hook ("you need to try this", "my new favorite"), and never "comment X for the recipe"
   - No emoji, hashtags, names of people, praise like "best" or "viral", and no words like "review" or "recipe"
   - Say "High-Protein" only when the caption does
