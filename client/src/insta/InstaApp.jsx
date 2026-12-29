@@ -4,6 +4,8 @@ import { sessionChanged } from "../desktop/session";
 import Dashboard from "./Dashboard";
 import LoginForm from "../tracker/LoginForm";
 import * as api from "./api";
+import Button from "../ui/Button";
+import { BigTitle } from "../ui/Title";
 
 const HOME = "/insta-dashboards";
 const slugOf = (url) => (url.match(/^\/insta-dashboards\/([a-z0-9-]+)/) || [])[1] || null;
@@ -65,13 +67,13 @@ const InstaApp = ({ url }) => {
         {state.view === "error" && (
           <div className="grid justify-items-start gap-3">
             <p>{state.message}</p>
-            <button type="button" onClick={load} className="rounded bg-gray-800 px-4 py-1.5 text-white hover:bg-gray-700">Try again</button>
+            <Button onClick={load}>Try again</Button>
           </div>
         )}
         {state.view === "login" && (
           <>
-            <h2 className="mb-5 font-title text-3xl uppercase leading-none">Sign in</h2>
-            {state.configured ? <LoginForm onSignedIn={signedIn} /> : <p className="max-w-prose">The database or login secrets aren&apos;t set up on this deployment.</p>}
+            <BigTitle className="mb-5 text-3xl">Sign in</BigTitle>
+            {state.configured ? <LoginForm onSignedIn={signedIn} /> : <p className="max-w-prose font-sans">The database or login secrets aren&apos;t set up on this deployment.</p>}
           </>
         )}
         {state.view === "hub" && (
@@ -81,7 +83,7 @@ const InstaApp = ({ url }) => {
                 <a href={`${HOME}/${d.slug}`} className="grid w-36 justify-items-center gap-1 rounded p-3 text-center hover:bg-gray-100 focus-visible:bg-gray-100">
                   <FolderIcon />
                   <span className="mt-1">{d.title}</span>
-                  <span className="text-sm text-gray-600">{d.count} saved</span>
+                  <span className="text-small text-gray-600">{d.count} saved</span>
                 </a>
               </li>
             ))}

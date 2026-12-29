@@ -6,7 +6,6 @@ import Section from "./Section";
 import InboxWindow from "./InboxWindow";
 import EditPanel from "./EditPanel";
 import {
-  RESULT_LABEL,
   addDays,
   applyAttempt,
   daysBetween,
@@ -24,19 +23,14 @@ import PatternWindow from "./PatternWindow";
 import DrillsWindow from "./DrillsWindow";
 import LoginForm from "./LoginForm";
 import { goToTracker, onLeetHost } from "./host";
-
-const DIFF = { E: "Easy", M: "Medium", H: "Hard" };
-const DIFF_CLASS = {
-  E: "bg-green-100 text-green-800",
-  M: "bg-yellow-100 text-yellow-800",
-  H: "bg-red-100 text-red-800",
-};
-const RESULT_BUTTONS = [
-  { result: "fail", label: "Failed", long: "Failed / read the solution", cls: "bg-red-500 hover:bg-red-600" },
-  { result: "hint", label: "Struggled", long: "Struggled (hint or 30+ min)", cls: "bg-yellow-500 hover:bg-yellow-600" },
-  { result: "ok", label: "Solved clean", long: "Solved clean", cls: "bg-green-500 hover:bg-green-600" },
-];
-const DOT = { fail: "bg-red-500", hint: "bg-yellow-500", ok: "bg-green-500" };
+import Difficulty from "./Difficulty";
+import Button from "../ui/Button";
+import Link from "../ui/Link";
+import Message from "../ui/Message";
+import { History, RatingButtons } from "../ui/Rating";
+import { Tag } from "../ui/Tag";
+import { BigTitle } from "../ui/Title";
+import { Field, Input, TextArea } from "../ui/fields";
 
 function useToday() {
   const [today, setToday] = useState(localDate);
@@ -48,19 +42,7 @@ function useToday() {
 }
 
 // Drills open here; LeetCode problems open on their own site in a new tab
-const ProblemLink = ({ p }) => (
-  <a
-    href={p.url}
-    {...(p.site === "drill" ? {} : { target: "_blank", rel: "noopener noreferrer" })}
-    className="font-bold text-blue-500 hover:underline break-words"
-  >
-    {p.title}
-  </a>
-);
-
-const Pill = ({ children, className = "bg-gray-100 text-gray-700" }) => (
-  <span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${className}`}>{children}</span>
-);
+const ProblemLink = ({ p }) => <Link href={p.url} className="break-words">{p.title}</Link>;
 
 const TrackerApp = () => {
   const { catalog, failed: catalogFailed } = useCatalog();
@@ -310,10 +292,10 @@ const TrackerApp = () => {
     setConfirmDelete(null);
     api
       .deleteProblem(key)
-      .then(() => setToast(`Deleted ${titleOf(before[key])}`))
+      .then(() => setToast(`Removed ${titleOf(before[key])}`))
       .catch((e) => {
         setProblems(before);
-        setToast(`Not deleted: ${e.message}`);
+        setToast(`Not removed: ${e.message}`);
       });
   };
 
@@ -359,389 +341,305 @@ const TrackerApp = () => {
     .filter((p) => !q || p.id.includes(q) || p.title.toLowerCase().includes(q) || p.pattern.toLowerCase().includes(q))
     .sort((a, b) => a.mastered - b.mastered || String(a.next || "9").localeCompare(String(b.next || "9")));
 
+  const mastered = all.filter((p) => p.mastered).length;
+
   return (
     <Window id="tracker" title="tracker" tab="tracker · jesal.zip" path={[{ label: "jesal.zip", href: home }, { label: "tracker" }]}
-      status={auth === "in" ? `${all.length} tracked, ${all.filter((p) => p.mastered).length} mastered` : ""}>
+      status={auth === "in" ? `${all.length} tracked, ${mastered} mastered` : ""}>
       <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 sm:px-6">
-        <section className="py-6">
-          <div className="grid gap-3">
-            <a href={home} className="text-sm text-blue-500 hover:underline sm:hidden">← jesal.zip</a>
-            <h2 className="font-title text-3xl sm:text-4xl leading-tight bg-gradient-to-r from-teal-500 via-green-500 to-teal-500 bg-clip-text text-transparent">
-              PRACTICE TRACKER
-            </h2>
-            <p className="text-gray-700">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6">
+          <section className="grid gap-4 py-6">
+            <p className="text-sm sm:hidden"><Link href={home} target="_self">jesal.zip</Link></p>
+            <BigTitle>Practice tracker</BigTitle>
+            <p className="max-w-prose font-sans leading-relaxed text-gray-700">
               LeetCode problems and coding drills, on one schedule. Anything you fail comes back tomorrow, then at
               3, 7, 14, 30 and 60 days as you solve it cleanly. Clean at every step and it&apos;s mastered.
             </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {[
-                [due.length, "due today"],
-                [inNextWeek, "next 7 days"],
-                [newThisWeek, "new this week"],
-                [all.length, `tracked · ${all.filter((p) => p.mastered).length} mastered`],
-              ].map(([value, label]) => (
-                <div key={label} className="rounded-lg bg-gray-100 px-3 py-2">
-                  <div className="text-2xl font-bold tabular-nums">{value}</div>
-                  <div className="text-xs text-gray-500">{label}</div>
-                </div>
-              ))}
-            </div>
-            {loadError && (
-              <p className="rounded-lg bg-red-100 text-red-800 px-3 py-2 text-sm">{loadError}</p>
+            {auth === "in" && (
+              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  [due.length, "due today"],
+                  [inNextWeek, "next 7 days"],
+                  [newThisWeek, "new this week"],
+                  [mastered, "mastered"],
+                ].map(([value, label]) => (
+                  <div key={label} className="flex flex-col-reverse rounded bg-gray-100 px-3 py-2">
+                    <dt className="text-small text-gray-600">{label}</dt>
+                    <dd className="text-2xl font-bold tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
             )}
+            {loadError && <Message tone="bad">{loadError}</Message>}
             {auth === "unconfigured" && (
-              <p className="rounded-lg bg-yellow-100 text-yellow-900 px-3 py-2 text-sm">
+              <Message tone="bad">
                 The database isn&apos;t connected yet. Add the Upstash Redis store and the TOTP_SECRET and
                 SESSION_SECRET environment variables in Vercel, then redeploy.
-              </p>
+              </Message>
             )}
+            {catalogFailed && <Message tone="bad">Couldn&apos;t load problem details. Reload the page to try again.</Message>}
             {auth === "in" && legacyNew.length > 0 && (
-              <div className="rounded-lg bg-blue-50 text-blue-900 px-3 py-2 text-sm flex flex-wrap items-center gap-2">
-                <span>
-                  {legacyNew.length} problem{legacyNew.length > 1 ? "s are" : " is"} saved in this browser from before
-                  the database.
+              <Message>
+                <span className="min-w-0 flex-1">
+                  {legacyNew.length} problem{legacyNew.length > 1 ? "s are" : " is"} saved in this browser from before the database.
                 </span>
-                <button onClick={uploadLegacy} className="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded">
-                  Upload to database
-                </button>
-              </div>
+                <Button onClick={uploadLegacy}>Upload to database</Button>
+              </Message>
             )}
             {auth === "in" && onBreak && (
-              <div className="rounded-lg bg-blue-50 text-blue-900 px-3 py-2 text-sm flex flex-wrap items-center gap-2">
-                <span>
-                  🏝️ On break since {niceDate(brk.start)}. Reviews are paused; when you tap the button, every review
-                  that came due during the break moves later by the number of days you were away.
+              <Message>
+                <span className="min-w-0 flex-1">
+                  On break since {niceDate(brk.start)}. Reviews are paused. When you&apos;re back, every review that came due
+                  during the break moves later by the number of days you were away.
                 </span>
-                <button onClick={endBreak} className="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded">
-                  I&apos;m back
-                </button>
-              </div>
+                <Button onClick={endBreak}>I&apos;m back</Button>
+              </Message>
             )}
             {auth === "in" && brk && !onBreak && (
-              <div className="rounded-lg bg-gray-100 px-3 py-2 text-sm flex flex-wrap items-center gap-2">
-                <span>Break starts {niceDate(brk.start)} ({relative(brk.start, today)}).</span>
-                <button onClick={cancelBreak} className="text-xs text-gray-500 underline hover:text-gray-800">
-                  Cancel break
-                </button>
-              </div>
+              <Message>
+                <span className="min-w-0 flex-1">Break starts {niceDate(brk.start)} ({relative(brk.start, today)}).</span>
+                <Button look="second" onClick={cancelBreak}>Cancel break</Button>
+              </Message>
             )}
             {auth === "in" && !brk && (
               <details className="text-sm">
-                <summary className="cursor-pointer text-gray-500">Going on a break?</summary>
-                <div className="mt-2 flex flex-wrap items-end gap-2">
-                  <label className="grid gap-1 text-xs text-gray-500">
-                    First day off
-                    <input
-                      type="date"
-                      value={breakStart || addDays(today, 2)}
-                      min={today}
-                      onChange={(e) => setBreakStart(e.target.value)}
-                      className="text-sm text-gray-900 border border-gray-300 rounded px-2 py-1"
-                    />
-                  </label>
-                  <button onClick={scheduleBreak} className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1 rounded">
-                    Schedule break
-                  </button>
+                <summary className="cursor-pointer">Going on a break?</summary>
+                <div className="mt-3 flex flex-wrap items-end gap-2">
+                  <Field label="First day off">
+                    <Input type="date" value={breakStart || addDays(today, 2)} min={today} onChange={(e) => setBreakStart(e.target.value)} />
+                  </Field>
+                  <Button onClick={scheduleBreak} className="py-2">Schedule break</Button>
                 </div>
-                <p className="mt-1 text-xs text-gray-500">
-                  Reviews pause from that day. Tap &quot;I&apos;m back&quot; when you return and due dates move later by the
+                <p className="mt-2 max-w-prose font-sans text-gray-700">
+                  Reviews pause from that day. Press &quot;I&apos;m back&quot; when you return and due dates move later by the
                   length of the break.
                 </p>
               </details>
             )}
-            {auth === "in" && (
-              <button onClick={signOut} className="justify-self-start text-xs text-gray-500 underline hover:text-gray-800">
-                Sign out on this device
-              </button>
-            )}
-            {catalogFailed && (
-              <p className="rounded-lg bg-red-100 text-red-800 px-3 py-2 text-sm">
-                Couldn&apos;t load problem details. Reload the page to try again.
-              </p>
-            )}
-          </div>
-        </section>
+            {auth === "in" && <p className="text-sm"><Link onClick={signOut}>Sign out on this device</Link></p>}
+          </section>
 
-        {auth === "out" && (
-          <Section title="Sign in">
-            <LoginForm onSignedIn={signedIn} />
-          </Section>
-        )}
-
-        {auth === "checking" && !loadError && (
-          <p role="status" className="border-t border-gray-200 py-6 text-gray-500">Loading your queue…</p>
-        )}
-
-        {auth === "in" && (
-        <>
-        <InboxWindow
-          inbox={inbox}
-          catalog={catalog}
-          problems={problems}
-          onRate={rateInbox}
-          onDismiss={dismissEntry}
-          onAddPast={addPastProblems}
-          onSync={() => loadInbox(true)}
-          syncNote={syncNote}
-        />
-
-        <Section title="Due today" note={onBreak || !due.length ? "" : `${due.length} to review`}>
-          {onBreak ? (
-            <p className="text-gray-500">Paused for your break. Tap &quot;I&apos;m back&quot; at the top when you return.</p>
-          ) : due.length === 0 ? (
-            <p className="text-gray-500">
-              {all.length
-                ? "No reviews due today. Do a new drill, or a new problem and log it below."
-                : "Nothing here yet. Log your first attempt below, especially a failed one. Those are what this queue is for."}
-            </p>
-          ) : (
-            <ul className="grid gap-3">
-              {due.map((p) => {
-                const late = p.next < today;
-                const last = (p.attempts || []).at(-1);
-                return (
-                  <li
-                    key={p.id}
-                    className={`rounded-lg border p-3 grid gap-2 ${late ? "border-red-300 border-l-4 border-l-red-500" : "border-gray-200"}`}
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <ProblemLink p={p} />
-                      {p.diff && <Pill className={DIFF_CLASS[p.diff]}>{DIFF[p.diff]}</Pill>}
-                      <Pill>{p.pattern}</Pill>
-                    </div>
-                    <div className={`text-xs ${late ? "text-red-600 font-bold" : "text-gray-500"}`}>
-                      {late ? relative(p.next, today) : "due today"} · last: {last ? RESULT_LABEL[last.result] : "–"} · level {p.stage}/5
-                    </div>
-                    {p.note && (
-                      <details className="text-sm">
-                        <summary className="cursor-pointer text-gray-500">Show my key insight (try first)</summary>
-                        <p className="mt-1 whitespace-pre-wrap rounded bg-gray-100 px-3 py-2">{p.note}</p>
-                      </details>
-                    )}
-                    <div className="flex flex-wrap gap-2">
-                      {p.site === "drill" ? (
-                        <a href={p.url} className="bg-gray-800 hover:bg-gray-700 text-white text-sm px-3 py-1 rounded">
-                          Open drill
-                        </a>
-                      ) : RESULT_BUTTONS.map((b) => (
-                        <button
-                          key={b.result}
-                          onClick={() => record(p, b.result)}
-                          className={`${b.cls} text-white text-sm px-3 py-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
-                        >
-                          {b.label}
-                        </button>
-                      ))}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+          {auth === "out" && (
+            <Section title="Sign in">
+              <LoginForm onSignedIn={signedIn} />
+            </Section>
           )}
-        </Section>
 
-        <DrillsWindow problems={problems} today={today} paused={onBreak} />
+          {auth === "checking" && !loadError && (
+            <p role="status" className="border-t border-gray-200 py-6">Loading…</p>
+          )}
 
-        <Section id="log-attempt" title="Log an attempt">
-          <div className="grid gap-3">
-            <div className="grid sm:grid-cols-2 gap-3 items-start">
-              <ProblemSearch catalog={catalog} onPick={setPicked} label="NeetCode problem" inputRef={searchRef} />
-              <div className={`min-h-[4rem] rounded border px-3 py-2 grid gap-1 content-center ${found ? "border-gray-300" : "border-dashed border-gray-300"}`}>
-                {!found ? (
-                  <span className="text-sm text-gray-500">Search by name and pick the problem.</span>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <ProblemLink p={found} />
-                      {found.diff && <Pill className={DIFF_CLASS[found.diff]}>{DIFF[found.diff]}</Pill>}
-                      <Pill>{found.pattern}</Pill>
-                    </div>
-                    {tracked && (
-                      <span className="text-xs text-gray-500">
-                        Already tracked{tracked.mastered ? " (mastered)" : `, next review ${niceDate(tracked.next)}`}. Logging now counts as a review.
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-            <label className="grid gap-1 text-sm text-gray-500">
-              Key insight (optional, hidden at review time until you choose to show it)
-              <textarea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                rows={2}
-                placeholder="What you'd tell yourself next time"
-                className="text-gray-900 border border-gray-300 rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          {auth === "in" && (
+            <>
+              <InboxWindow
+                inbox={inbox}
+                catalog={catalog}
+                problems={problems}
+                onRate={rateInbox}
+                onDismiss={dismissEntry}
+                onAddPast={addPastProblems}
+                onSync={() => loadInbox(true)}
+                syncNote={syncNote}
               />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {RESULT_BUTTONS.map((b) => (
-                <button
-                  key={b.result}
-                  onClick={() => logNew(b.result)}
-                  disabled={!found}
-                  className={`${b.cls} text-white text-sm px-3 py-1.5 rounded disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
-                >
-                  {b.long}
-                </button>
-              ))}
-            </div>
-          </div>
-        </Section>
 
-        <PatternWindow
-          catalog={catalog}
-          problems={leetcodeOnly}
-          custom={customPatterns}
-          today={today}
-          onLog={logFromPatterns}
-          onSetPattern={setProblemPattern}
-          onResetPattern={resetProblemPattern}
-        />
+              <Section title="Due today" note={onBreak || !due.length ? "" : `${due.length} to review`}>
+                {onBreak ? (
+                  <p className="font-sans text-gray-700">Paused for your break. Press &quot;I&apos;m back&quot; at the top when you return.</p>
+                ) : due.length === 0 ? (
+                  <p className="font-sans text-gray-700">
+                    {all.length
+                      ? "No reviews due today. Do a new drill, or a new problem and log it below."
+                      : "Nothing here yet. Log your first attempt below, especially a failed one. Those are what this queue is for."}
+                  </p>
+                ) : (
+                  <ul className="grid gap-3">
+                    {due.map((p) => {
+                      const late = p.next < today;
+                      return (
+                        <li key={p.id} className="grid gap-2 rounded border border-gray-200 p-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <ProblemLink p={p} />
+                            <Difficulty level={p.diff} />
+                            <Tag>{p.pattern}</Tag>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-gray-600">
+                            <span className={late ? "text-red-700" : ""}>{late ? relative(p.next, today) : "due today"}</span>
+                            <span>level {p.stage} of 5</span>
+                            <History attempts={p.attempts} />
+                          </div>
+                          {p.note && (
+                            <details className="text-sm">
+                              <summary className="cursor-pointer">Show my key insight (try first)</summary>
+                              <p className="mt-1 whitespace-pre-wrap rounded bg-gray-100 px-3 py-2 font-sans">{p.note}</p>
+                            </details>
+                          )}
+                          {p.site === "drill" ? (
+                            <Button href={p.url} className="justify-self-start">Open drill</Button>
+                          ) : (
+                            <RatingButtons onRate={(result) => record(p, result)} />
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </Section>
 
-        <Section title="Schedule" note="next 30 days">
-          {scheduleDays.length === 0 ? (
-            <p className="text-gray-500">
-              {upcoming.length
-                ? `Nothing in the next 30 days. ${upcoming.length} scheduled later.`
-                : "Nothing scheduled yet. Everything you do gets a review date here."}
-            </p>
-          ) : (
-            <div className="grid divide-y divide-gray-200">
-              {scheduleDays.map((d) => (
-                <div key={d.date} className="grid sm:grid-cols-[8.5rem_1fr] gap-1 sm:gap-3 py-2">
-                  <div>
-                    <div className="font-bold text-sm">{niceDate(d.date)}</div>
-                    <div className="text-xs text-gray-500">
-                      {relative(d.date, today)} · {d.items.length} review{d.items.length > 1 ? "s" : ""}
+              <DrillsWindow problems={problems} today={today} paused={onBreak} />
+
+              <Section id="log-attempt" title="Log an attempt">
+                <div className="grid gap-4">
+                  <div className="grid items-start gap-3 sm:grid-cols-2">
+                    <ProblemSearch catalog={catalog} onPick={setPicked} label="NeetCode problem" inputRef={searchRef} />
+                    <div className={`grid min-h-[4rem] content-center gap-1 rounded border px-3 py-2 ${found ? "border-gray-300" : "border-dashed border-gray-400"}`}>
+                      {!found ? (
+                        <span className="font-sans text-gray-700">Search by name and pick the problem.</span>
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <ProblemLink p={found} />
+                            <Difficulty level={found.diff} />
+                            <Tag>{found.pattern}</Tag>
+                          </div>
+                          {tracked && (
+                            <span className="font-sans text-sm text-gray-700">
+                              Already tracked{tracked.mastered ? " (mastered)" : `, next review ${niceDate(tracked.next)}`}. Logging now counts as a review.
+                            </span>
+                          )}
+                        </>
+                      )}
                     </div>
                   </div>
-                  <ul className="grid gap-1 min-w-0">
-                    {d.items.map((p) => (
-                      <li key={p.id} className="flex flex-wrap items-baseline gap-2 text-sm">
-                        <ProblemLink p={p} />
-                        {p.diff && <Pill className={DIFF_CLASS[p.diff]}>{DIFF[p.diff]}</Pill>}
-                        {p.site === "drill" && <Pill>{p.pattern}</Pill>}
-                        <span className="text-xs text-gray-500">level {p.stage}/5</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <Field label="Key insight (optional, hidden at review time until you choose to show it)">
+                    <TextArea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="What you'd tell yourself next time" />
+                  </Field>
+                  <RatingButtons onRate={logNew} disabled={!found} />
                 </div>
-              ))}
-              {upcoming.length > next30.length && (
-                <p className="pt-2 text-xs text-gray-500">{upcoming.length - next30.length} more scheduled after 30 days.</p>
-              )}
-            </div>
-          )}
-        </Section>
+              </Section>
 
-        <Section title="All items" note={`${all.length} tracked`}>
-          <div className="grid gap-3">
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search title or pattern"
-              aria-label="Search problems and drills"
-              className="text-sm border border-gray-300 rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide text-gray-500">
-                    <th className="py-2 pr-3">Title</th>
-                    <th className="py-2 pr-3">History</th>
-                    <th className="py-2 pr-3">Level</th>
-                    <th className="py-2 pr-3">Next</th>
-                    <th className="py-2"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {tableRows.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="py-3 text-gray-500">
-                        {all.length ? "Nothing matches." : "Problems and drills you've done show up here."}
-                      </td>
-                    </tr>
-                  )}
-                  {tableRows.map((p) => (
-                    <Fragment key={p.id}>
-                    <tr className="whitespace-nowrap">
-                      <td className="py-2 pr-3">
-                        <ProblemLink p={p} /> <span className="text-xs text-gray-500">{p.pattern}</span>
-                      </td>
-                      <td className="py-2 pr-3">
-                        <span className="inline-flex gap-1">
-                          {(p.attempts || []).slice(-8).map((a, i) => (
-                            <span
-                              key={i}
-                              title={`${a.date}: ${RESULT_LABEL[a.result]}`}
-                              className={`inline-block w-2.5 h-2.5 rounded-full ${DOT[a.result]}`}
-                            />
+              <PatternWindow
+                catalog={catalog}
+                problems={leetcodeOnly}
+                custom={customPatterns}
+                today={today}
+                onLog={logFromPatterns}
+                onSetPattern={setProblemPattern}
+                onResetPattern={resetProblemPattern}
+              />
+
+              <Section title="Schedule" note="next 30 days">
+                {scheduleDays.length === 0 ? (
+                  <p className="font-sans text-gray-700">
+                    {upcoming.length
+                      ? `Nothing in the next 30 days. ${upcoming.length} scheduled later.`
+                      : "Nothing scheduled yet. Everything you do gets a review date here."}
+                  </p>
+                ) : (
+                  <div className="grid divide-y divide-gray-200">
+                    {scheduleDays.map((d) => (
+                      <div key={d.date} className="grid gap-1 py-2.5 sm:grid-cols-[8.5rem_1fr] sm:gap-3">
+                        <div>
+                          <div className="text-sm font-bold">{niceDate(d.date)}</div>
+                          <div className="text-small text-gray-600">
+                            {relative(d.date, today)}, {d.items.length} review{d.items.length > 1 ? "s" : ""}
+                          </div>
+                        </div>
+                        <ul className="grid min-w-0 gap-1.5">
+                          {d.items.map((p) => (
+                            <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm">
+                              <ProblemLink p={p} />
+                              <Difficulty level={p.diff} />
+                              {p.site === "drill" && <Tag>{p.pattern}</Tag>}
+                              <span className="text-small text-gray-600">level {p.stage} of 5</span>
+                            </li>
                           ))}
-                        </span>
-                      </td>
-                      <td className="py-2 pr-3 tabular-nums">{p.mastered ? "done" : `${p.stage}/5`}</td>
-                      <td className="py-2 pr-3">{p.mastered ? "mastered" : niceDate(p.next)}</td>
-                      <td className="py-2 space-x-3">
-                        <button
-                          onClick={() => setEditing(editing === p.id ? null : p.id)}
-                          className="text-xs text-gray-500 underline hover:text-blue-600"
-                        >
-                          {editing === p.id ? "Close" : "Edit"}
-                        </button>
-                        <button onClick={() => remove(p.id)} className="text-xs text-gray-500 underline hover:text-red-600">
-                          {confirmDelete === p.id ? "Confirm delete" : "Delete"}
-                        </button>
-                      </td>
-                    </tr>
-                    {editing === p.id && (
-                      <tr>
-                        <td colSpan={5} className="pb-3">
-                          <EditPanel record={problems[p.id]} onSave={saveEdit} onCancel={() => setEditing(null)} />
-                        </td>
-                      </tr>
+                        </ul>
+                      </div>
+                    ))}
+                    {upcoming.length > next30.length && (
+                      <p className="pt-2 text-small text-gray-600">{upcoming.length - next30.length} more scheduled after 30 days.</p>
                     )}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </Section>
+                  </div>
+                )}
+              </Section>
 
-        <Section title="Backup">
-          <div className="grid gap-3 text-sm">
-            <p className="text-gray-700">
-              Your problems and drills are saved in your database and sync to any device you sign in on. You can also
-              download a copy. Restoring a backup merges it in: for a problem in both, the more recent copy wins.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button onClick={download} className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded">
-                Download backup
-              </button>
-              <button onClick={() => fileRef.current?.click()} className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-3 py-1.5 rounded">
-                Restore from backup
-              </button>
-              <input ref={fileRef} type="file" accept="application/json,.json" onChange={restore} className="hidden" />
-            </div>
-            {catalog && (
-              <p className="text-xs text-gray-500">
-                Problem list covers {catalog.count.toLocaleString()} NeetCode problems. For a newer one, paste its neetcode.io link.
-              </p>
-            )}
-          </div>
-        </Section>
-        </>
-        )}
-      </div>
+              <Section title="All items" note={`${all.length} tracked`}>
+                <div className="grid gap-3">
+                  <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search names and patterns" aria-label="Search problems and drills" />
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-left text-small text-gray-600">
+                          {["Name", "History", "Level", "Next review"].map((h) => <th key={h} className="py-2 pr-4 font-normal">{h}</th>)}
+                          <th className="py-2"><span className="sr-only">Change</span></th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-200 border-t border-gray-200">
+                        {tableRows.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="py-3 font-sans text-gray-700">
+                              {all.length ? "Nothing matches." : "Problems and drills you've done show up here."}
+                            </td>
+                          </tr>
+                        )}
+                        {tableRows.map((p) => (
+                          <Fragment key={p.id}>
+                            <tr className="whitespace-nowrap">
+                              <td className="py-2 pr-4">
+                                <ProblemLink p={p} /> <span className="ml-1 text-small text-gray-600">{p.pattern}</span>
+                              </td>
+                              <td className="py-2 pr-4"><History attempts={p.attempts} last={8} /></td>
+                              <td className="py-2 pr-4 tabular-nums">{p.mastered ? "done" : `${p.stage} of 5`}</td>
+                              <td className="py-2 pr-4">{p.mastered ? "mastered" : niceDate(p.next)}</td>
+                              <td className="space-x-3 py-2 text-right">
+                                <Link onClick={() => setEditing(editing === p.id ? null : p.id)}>{editing === p.id ? "Close" : "Edit"}</Link>
+                                <Link onClick={() => remove(p.id)} className={confirmDelete === p.id ? "text-red-700" : ""}>
+                                  {confirmDelete === p.id ? "Remove it for good?" : "Remove"}
+                                </Link>
+                              </td>
+                            </tr>
+                            {editing === p.id && (
+                              <tr>
+                                <td colSpan={5} className="pb-3">
+                                  <EditPanel record={problems[p.id]} onSave={saveEdit} onCancel={() => setEditing(null)} />
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </Section>
+
+              <Section title="Backup">
+                <div className="grid gap-3">
+                  <p className="max-w-prose font-sans leading-relaxed text-gray-700">
+                    Your problems and drills are saved in your database and sync to any device you sign in on. You can also
+                    download a copy. Restoring a backup merges it in: for a problem in both, the more recent copy wins.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button onClick={download}>Download backup</Button>
+                    <Button look="second" onClick={() => fileRef.current?.click()}>Restore from backup</Button>
+                    <input ref={fileRef} type="file" accept="application/json,.json" onChange={restore} className="hidden" />
+                  </div>
+                  {catalog && (
+                    <p className="font-sans text-sm text-gray-700">
+                      The problem list covers {catalog.count.toLocaleString()} NeetCode problems. For a newer one, paste its neetcode.io link.
+                    </p>
+                  )}
+                </div>
+              </Section>
+            </>
+          )}
+        </div>
       </div>
 
       <div
         role="status"
         aria-live="polite"
-        className={`fixed left-1/2 -translate-x-1/2 bottom-5 max-w-[calc(100%-2rem)] bg-gray-800 text-white text-sm px-4 py-2 rounded-lg shadow-lg transition-opacity ${toast ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+        className={`fixed bottom-5 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-gray-800 px-4 py-2 text-sm text-white shadow-lg transition-opacity ${toast ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >
         {toast}
       </div>

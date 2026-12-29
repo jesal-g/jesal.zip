@@ -4,8 +4,12 @@ import { parseCaption } from "./parse";
 import RecipeEditor from "./RecipeEditor";
 import { readDraft } from "./drafts";
 import { toGrams } from "./grams";
-import { tint } from "./colors";
-import { Chip } from "./Tags";
+import Button from "../ui/Button";
+import Link from "../ui/Link";
+import { Chip } from "../ui/Tag";
+import { BigTitle, Heading } from "../ui/Title";
+import { tint } from "../ui/colors";
+import { Check, Field, Input, Select } from "../ui/fields";
 import { tagLabel } from "./filters";
 import { MAX_TAG } from "./templates";
 import { useIsFront } from "../desktop/windows";
@@ -15,7 +19,7 @@ const URL_RE = /(https?:\/\/[^\s)]+)/g;
 const linked = (text) =>
   text.split(URL_RE).map((part, i) =>
     i % 2 ? (
-      <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="break-all text-blue-700 underline">{part}</a>
+      <Link key={i} href={part} className="break-all">{part}</Link>
     ) : (
       part
     )
@@ -26,7 +30,7 @@ const Ingredient = ({ line, grams }) => {
   const converted = grams ? toGrams(line) : null;
   return (
     <li>
-      <label className={`flex cursor-pointer gap-3 py-1.5 ${done ? "text-gray-400 line-through" : ""}`}>
+      <label className={`flex cursor-pointer gap-3 py-1.5 ${done ? "text-gray-600 line-through" : ""}`}>
         <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-gray-800" />
         <span className="min-w-0 [overflow-wrap:anywhere]">
           {converted ? converted.text : line}
@@ -101,9 +105,7 @@ const Player = ({ item, getVideo }) => {
       ) : (
         <div className="h-[600px] w-full rounded-lg bg-gray-100" /> // Instagram's player can't be paused from here, only taken away
       )}
-      <a href={item.link} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block py-1.5 text-sm text-gray-700 underline hover:text-gray-900">
-        Open on Instagram
-      </a>
+      <Link href={item.link} className="mt-1 inline-block py-1.5 text-sm">Open on Instagram</Link>
     </div>
   );
 };
@@ -140,16 +142,14 @@ const EditForm = ({ item, dashboard, groups, onSave, onRemove, onClose }) => {
   };
   return (
     <form onSubmit={run(async () => { await onSave({ title, kind, tags: addOwn() }); onClose(); })} className="mt-4 grid max-w-xl gap-3 rounded bg-white p-4 text-sm">
-      <label className="grid gap-1">
-        Name
-        <input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="rounded border border-gray-400 px-2 py-1.5 text-base" />
-      </label>
-      <label className="grid gap-1">
-        Category
-        <select id="edit-kind" value={kind} onChange={(e) => setKind(e.target.value)} className="rounded border border-gray-400 bg-white px-2 py-1.5 text-base">
+      <Field label="Name">
+        <Input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
+      </Field>
+      <Field label="Category">
+        <Select id="edit-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
           {dashboard.kinds.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
-        </select>
-      </label>
+        </Select>
+      </Field>
       <fieldset>
         <legend className="mb-1.5">Tags</legend>
         <div className="flex flex-wrap gap-1.5">
@@ -157,19 +157,19 @@ const EditForm = ({ item, dashboard, groups, onSave, onRemove, onClose }) => {
           {extra.map((t) => <Chip key={t} on onClick={() => toggle(t)}>{t}</Chip>)}
         </div>
         <div className="mt-2.5 flex gap-2">
-          <input id="own-tag" value={own} onChange={(e) => setOwn(e.target.value)} maxLength={MAX_TAG} placeholder="Your own tag, like date night" aria-label="Your own tag"
+          <Input id="own-tag" value={own} onChange={(e) => setOwn(e.target.value)} maxLength={MAX_TAG} placeholder="Your own tag, like date night" aria-label="Your own tag"
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOwn(); } }}
-            className="w-full rounded border border-gray-400 px-2 py-1.5 text-base placeholder:text-gray-600" />
-          <button type="button" onClick={addOwn} disabled={!own.trim()} className="shrink-0 rounded border border-gray-400 px-3 py-1.5 hover:bg-gray-100 disabled:opacity-40">Add tag</button>
+            className="w-full" />
+          <Button look="second" onClick={addOwn} disabled={!own.trim()} className="shrink-0">Add tag</Button>
         </div>
       </fieldset>
-      {error && <p className="text-red-700">{error}</p>}
+      {error && <p role="alert" className="font-sans text-red-700">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={!title.trim()} className="rounded bg-gray-800 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-40">Save</button>
-        <button type="button" onClick={onClose} className="rounded border border-gray-400 px-3 py-1.5 hover:bg-gray-100">Cancel</button>
-        <button type="button" onClick={sure ? run(onRemove) : () => setSure(true)} className="ml-auto rounded px-3 py-1.5 text-red-700 hover:bg-gray-100">
+        <Button type="submit" disabled={!title.trim()}>Save</Button>
+        <Button look="second" onClick={onClose}>Cancel</Button>
+        <Button look="danger" onClick={sure ? run(onRemove) : () => setSure(true)} className="ml-auto">
           {sure ? "Remove it for good?" : "Remove from dashboard"}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -201,10 +201,10 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
           <span className="hidden lg:block">{kind.label}{item.recipe ? ", your version" : ""}</span>
           <button type="button" onClick={() => setEditing(!editing)} aria-expanded={editing} className="-mr-2 rounded px-2 py-2 hover:bg-white/60">Edit</button>
         </div>
-        <h2 className="mt-1 font-title uppercase leading-[1.05] [overflow-wrap:break-word] [text-wrap:balance]">{item.title}</h2>
+        <BigTitle className="mt-1">{item.title}</BigTitle>
         <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
           {item.account && (
-            <a href={`https://www.instagram.com/${item.account}/`} target="_blank" rel="noopener noreferrer" className="underline">@{item.account}</a>
+            <Link href={`https://www.instagram.com/${item.account}/`}>@{item.account}</Link>
           )}
           {facts.map((f) => <span key={f}>{f}</span>)}
         </p>
@@ -212,11 +212,11 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
           <div className="mt-4 flex flex-wrap items-center gap-1.5">
             {item.tags.map((t) => (
               <button key={t} type="button" onClick={() => onTag(t)} title={`Show everything tagged ${tagLabel(dashboard, t)}`}
-                className="rounded-full bg-white/70 px-2.5 py-1 text-[13px] leading-5 hover:bg-white">
+                className="rounded-full bg-white/70 px-2.5 py-1 text-small hover:bg-white">
                 {tagLabel(dashboard, t)}
               </button>
             ))}
-            <button type="button" onClick={() => setEditing(true)} className="rounded-full border border-dashed border-gray-700 px-2.5 py-1 text-[13px] leading-5 hover:bg-white/60">
+            <button type="button" onClick={() => setEditing(true)} className="rounded-full border border-dashed border-gray-700 px-2.5 py-1 text-small hover:bg-white/60">
               {item.tags.length ? "Change tags" : "Add tags"}
             </button>
           </div>
@@ -244,12 +244,9 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
               {recipe.ingredients.length > 0 && (
                 <section>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-lg font-bold">Ingredients</h3>
+                    <Heading>Ingredients</Heading>
                     {convertible && (
-                      <label className="flex cursor-pointer items-center gap-2 py-1 text-sm">
-                        <input id="grams" type="checkbox" checked={grams} onChange={(e) => setGrams(e.target.checked)} className="h-4 w-4 accent-gray-800" />
-                        Cups and pounds in grams
-                      </label>
+                      <Check id="grams" checked={grams} onChange={(e) => setGrams(e.target.checked)}>Cups and pounds in grams</Check>
                     )}
                   </div>
                   <div className="mt-1 font-sans">
@@ -265,7 +262,7 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
               )}
               {recipe.steps.length > 0 && (
                 <section className="mt-7">
-                  <h3 className="text-lg font-bold">Steps</h3>
+                  <Heading>Steps</Heading>
                   <ol className="mt-2 grid max-w-prose gap-3 font-sans leading-relaxed">
                     {recipe.steps.map((s, i) => (
                       <li key={i} className="flex gap-3">
@@ -277,11 +274,11 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
                 </section>
               )}
               {written && !recipe.steps.length && <p className="mt-6 font-sans text-gray-700">No steps yet. The caption doesn&apos;t list any, so they&apos;re in the video.</p>}
-              {written && <button type="button" onClick={() => setWriting(true)} className="mt-7 rounded border border-gray-400 px-3 py-1.5 text-sm hover:bg-gray-100">Edit ingredients and steps</button>}
+              {written && <Button look="second" onClick={() => setWriting(true)} className="mt-7">Edit ingredients and steps</Button>}
               {canWrite && !written && (
                 <div className="grid justify-items-start gap-3 rounded bg-gray-100 p-4 font-sans">
                   <p>This one isn&apos;t written out yet: the caption has no ingredient list.</p>
-                  <button type="button" onClick={() => setWriting(true)} className="rounded bg-gray-800 px-4 py-2 font-mono text-sm text-white hover:bg-gray-700">Write the recipe</button>
+                  <Button onClick={() => setWriting(true)} className="font-mono">Write the recipe</Button>
                 </div>
               )}
             </>

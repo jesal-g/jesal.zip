@@ -2,11 +2,15 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import Window from "../desktop/Window";
 import { navigate } from "../desktop/router";
 import Item from "./Item";
-import { dot } from "./colors";
+import Button from "../ui/Button";
+import Link from "../ui/Link";
+import { Dot } from "../ui/Tag";
+import { BigTitle } from "../ui/Title";
+import { Check, Input, Select } from "../ui/fields";
 import { parseMacros, parseMuseExport } from "./parse";
 import { hasRecipe, ingredientsToText, recipeOf } from "./recipe";
 import { autoTags } from "./templates";
-import { TagFilters } from "./Tags";
+import TagFilters from "./TagFilters";
 import { fits, tagCounts, tagGroups, tagLabel } from "./filters";
 
 const SORTS = {
@@ -37,7 +41,7 @@ async function readImport(file) {
 const SideButton = ({ active, onClick, color, label, count }) => (
   <button type="button" onClick={onClick} aria-pressed={active}
     className={`flex shrink-0 items-center gap-2 rounded px-2.5 py-2 text-left text-sm lg:w-full lg:py-1 ${active ? "bg-blue-600 text-white" : "hover:bg-gray-200"}`}>
-    {color && <span className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/70" style={{ background: dot(color) }} />}
+    {color && <Dot color={color} />}
     <span className="flex-1 whitespace-nowrap lg:whitespace-normal">{label}</span>
     <span className={`tabular-nums ${active ? "text-white" : "text-gray-600"}`}>{count}</span>
   </button>
@@ -210,25 +214,21 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
 
         <section className={`${current ? "hidden" : "flex"} min-h-0 flex-col border-gray-200 lg:flex lg:border-r`} aria-label={`List of ${many}`}>
           <div className="grid shrink-0 gap-2 border-b border-gray-200 p-3">
-            <input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+            <Input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder={dashboard.recipe ? "Search names and ingredients" : `Search ${many}`} aria-label={`Search ${many}`}
-              className="w-full rounded border border-gray-300 px-3 py-2 text-base placeholder:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 lg:text-sm" />
+              className="w-full" />
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               {dashboard.recipe && (
-                <label className="flex cursor-pointer items-center gap-2 py-1">
-                  <input id="written" type="checkbox" checked={onlyWritten} onChange={(e) => setOnlyWritten(e.target.checked)} className="h-4 w-4 accent-gray-800" />
-                  Written out
-                </label>
+                <Check id="written" checked={onlyWritten} onChange={(e) => setOnlyWritten(e.target.checked)}>Written out</Check>
               )}
-              <select id="sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort" className="rounded border border-gray-300 bg-white px-2 py-1.5">
+              <Select id="sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
                 {Object.entries(SORTS).filter(([id]) => dashboard.recipe || id === "new" || id === "name").map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}
-              </select>
+              </Select>
             </div>
             {groups.length > 0 && (
-              <button type="button" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}
-                className="rounded border border-gray-300 px-3 py-2 text-left text-sm hover:border-gray-800 lg:hidden">
+              <Button look="second" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters} className="text-left lg:hidden">
                 {showFilters ? "Hide tags" : "Filter by tag"}
-              </button>
+              </Button>
             )}
             {showFilters && (
               <div className="max-h-[45vh] overflow-y-auto lg:hidden">
@@ -236,7 +236,7 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
               </div>
             )}
             {picked.size > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+              <div className="flex flex-wrap items-center gap-1.5 text-small">
                 <span className="mr-1">{shown.length} {shown.length === 1 ? one : many}</span>
                 {[...picked].map((id) => (
                   <button key={id} type="button" onClick={() => toggleTag(id)} aria-label={`Remove filter ${tagLabel(dashboard, id)}`}
@@ -244,7 +244,7 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
                     {tagLabel(dashboard, id)} ×
                   </button>
                 ))}
-                <button type="button" onClick={() => setPicked(new Set())} className="px-1.5 py-1 underline">Clear</button>
+                <Link onClick={() => setPicked(new Set())} className="px-1.5 py-1">Clear</Link>
               </div>
             )}
             {message && <p role="status" className="text-sm">{message}</p>}
@@ -257,10 +257,10 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
                 <li key={r.id} className="[contain-intrinsic-size:auto_60px] [content-visibility:auto]">
                   <button type="button" data-id={r.id} onClick={() => select(r.id)} aria-current={active || undefined}
                     className={`flex w-full items-start gap-3 border-b border-gray-100 px-3 py-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${active ? "bg-blue-600 text-white" : "hover:bg-gray-100"}`}>
-                    <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/70" style={{ background: dot(dashboard.kinds.find((k) => k.id === r.kind)?.color) }} />
+                    <Dot color={dashboard.kinds.find((k) => k.id === r.kind)?.color} className="mt-1.5" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] leading-snug">{r.title}</span>
-                      <span className={`mt-0.5 flex justify-between gap-3 text-[13px] ${active ? "text-white" : "text-gray-600"}`}>
+                      <span className={`mt-0.5 flex justify-between gap-3 text-small ${active ? "text-white" : "text-gray-600"}`}>
                         <span className="truncate">@{r.account}</span>
                         {fact && <span className="shrink-0 tabular-nums">{fact}</span>}
                       </span>
@@ -276,7 +276,7 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
                 ) : (
                   <>
                     <p>No {many} match all of that.</p>
-                    <button type="button" onClick={clearAll} className="rounded bg-gray-800 px-3 py-1.5 font-mono text-sm text-white hover:bg-gray-700">Clear search and filters</button>
+                    <Button onClick={clearAll} className="font-mono">Clear search and filters</Button>
                   </>
                 )}
               </li>
@@ -289,7 +289,7 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
             <Item key={current.id} item={current} dashboard={dashboard} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} />
           ) : (
             <div className="grid h-full place-content-center p-8 text-center">
-              <p className="font-title text-[clamp(2rem,4vw,3.5rem)] uppercase leading-none">{dashboard.title}</p>
+              <BigTitle className="text-[clamp(2rem,4vw,3.5rem)]">{dashboard.title}</BigTitle>
               <p className="mt-4 font-sans text-gray-700">Pick a {one} from the list.</p>
             </div>
           )}

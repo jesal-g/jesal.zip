@@ -3,31 +3,18 @@ export default {
   content: ["./index.html", "./tracker/**/*.html", "./insta-dashboards/**/*.html", "./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
-      backgroundImage: {
-        "gradient-to-r": "linear-gradient(90deg, #38b2ac, #68d391)",
-        "gradient-hover": "linear-gradient(90deg, #68d391, #38b2ac)",
-      },
-      backgroundClip: {
-        text: "text",
-      },
-      textFillColor: {
-        transparent: "transparent",
-      },
+      // Grays and blues are Tailwind's own: gray-800 title bars, gray-600 or darker for text on white,
+      // blue-600 for what's selected. Category and rating colors are in src/ui/colors.js.
       colors: {
-        "teal-500": "#38b2ac",
-        "green-500": "#68d391",
-        "gray-500": "#a0aec0",
-        "pg-background": "#E9F8EA",
-        "pg-green": "#739786",
-        "pg-green-dark": "#384442",
+        desktop: "#ffef9b", // behind the moving pixels until they load
+        light: { red: "#ef4444", yellow: "#eab308", green: "#68d391" }, // a window's three dots
       },
-    },
-  },
-  variants: {
-    extend: {
-      backgroundImage: ["hover"],
-      transform: ["hover"],
-      scale: ["hover"],
+      fontSize: {
+        small: ["13px", "20px"], // the smallest text there is
+      },
+      fontFamily: {
+        title: ['"Mona Sans"', "sans-serif"],
+      },
     },
   },
   plugins: [],

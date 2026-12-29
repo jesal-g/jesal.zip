@@ -3,14 +3,17 @@ import Section from "./Section";
 import ProblemSearch from "./ProblemSearch";
 import { describe } from "./catalog";
 import { niceDate } from "./srs";
+import Difficulty from "./Difficulty";
+import Button from "../ui/Button";
+import Link from "../ui/Link";
+import { History } from "../ui/Rating";
+import { dot } from "../ui/colors";
+import { Input, Select } from "../ui/fields";
 
 // Problems grouped by pattern: the NeetCode 150 roadmap plus Sean Prashad's LeetCode
 // Patterns list (public/pattern-list.json), your own additions and moves (/api/patterns),
 // and anything else you've logged. Shows difficulty and whether you've attempted each one.
 
-const DIFF = { E: "Easy", M: "Medium", H: "Hard" };
-const DIFF_CLASS = { E: "bg-green-100 text-green-800", M: "bg-yellow-100 text-yellow-800", H: "bg-red-100 text-red-800" };
-const DOT = { fail: "bg-red-500", hint: "bg-yellow-500", ok: "bg-green-500" };
 const NC150 = 1;
 const SEAN = 2;
 const NEW = "__new__";
@@ -34,41 +37,25 @@ function PatternPicker({ patterns, initial, onDone, onCancel, doneLabel = "Save"
   const value = choice === NEW ? name.trim() : choice;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <select
-        value={choice}
-        onChange={(e) => setChoice(e.target.value)}
-        aria-label="Pattern"
-        className="text-sm border border-gray-300 rounded px-2 py-1"
-      >
+      <Select value={choice} onChange={(e) => setChoice(e.target.value)} aria-label="Pattern">
         {patterns.map((p) => (
           <option key={p} value={p}>
             {p}
           </option>
         ))}
         <option value={NEW}>New pattern…</option>
-      </select>
+      </Select>
       {choice === NEW && (
-        <input
+        <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={60}
           placeholder="Pattern name"
           aria-label="New pattern name"
-          className="text-sm border border-gray-300 rounded px-2 py-1"
         />
       )}
-      <button
-        onClick={() => value && onDone(value)}
-        disabled={!value}
-        className="bg-gray-800 hover:bg-gray-700 text-white text-sm px-3 py-1 rounded disabled:opacity-40"
-      >
-        {doneLabel}
-      </button>
-      {onCancel && (
-        <button onClick={onCancel} className="text-xs text-gray-500 underline">
-          Cancel
-        </button>
-      )}
+      <Button onClick={() => value && onDone(value)} disabled={!value}>{doneLabel}</Button>
+      {onCancel && <Button look="second" onClick={onCancel}>Cancel</Button>}
     </div>
   );
 }
@@ -84,32 +71,22 @@ function Row({ p, patterns, onLog, onMove, onReset, moving, setMoving }) {
   return (
     <li className="py-2 grid gap-1">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <a href={p.url} target="_blank" rel="noopener noreferrer" className="font-bold text-blue-500 hover:underline">
-          {p.title}
-        </a>
-        {p.diff && <span className={`text-xs px-2 py-0.5 rounded-full ${DIFF_CLASS[p.diff]}`}>{DIFF[p.diff]}</span>}
-        {p.flags & NC150 ? <span className="text-xs text-gray-500">NC150</span> : null}
-        {p.flags & SEAN ? <span className="text-xs text-gray-500">Sean</span> : null}
-        {p.premium && <span className="text-xs text-gray-500">Premium</span>}
-        {p.mine && <span className="text-xs text-gray-500">{p.listed ? "moved by you" : "added by you"}</span>}
+        <Link href={p.url}>{p.title}</Link>
+        <Difficulty level={p.diff} />
+        {p.flags & NC150 ? <span className="text-small text-gray-600">NC150</span> : null}
+        {p.flags & SEAN ? <span className="text-small text-gray-600">Sean</span> : null}
+        {p.premium && <span className="text-small text-gray-600">Premium</span>}
+        {p.mine && <span className="text-small text-gray-600">{p.listed ? "moved by you" : "added by you"}</span>}
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-        <span className={`inline-flex items-center gap-1 ${p.status.key === "due" ? "text-red-600 font-bold" : ""}`}>
-          {(p.rec?.attempts || []).slice(-5).map((a, i) => (
-            <span key={i} title={`${a.date}`} className={`inline-block w-2 h-2 rounded-full ${DOT[a.result]}`} />
-          ))}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-gray-600">
+        <span className={`inline-flex items-center gap-2 ${p.status.key === "due" ? "text-red-700" : ""}`}>
+          <History attempts={p.rec?.attempts} />
           {p.status.text}
         </span>
-        <button onClick={() => onLog(p)} className="underline hover:text-blue-600">
-          Log
-        </button>
-        <button onClick={() => setMoving(moving ? null : p.id)} className="underline hover:text-blue-600">
-          {moving ? "Close" : "Move"}
-        </button>
+        <Link onClick={() => onLog(p)}>Log</Link>
+        <Link onClick={() => setMoving(moving ? null : p.id)}>{moving ? "Close" : "Move"}</Link>
         {p.mine && (
-          <button onClick={() => onReset(p)} className="underline hover:text-red-600">
-            {p.listed ? "Undo move" : "Remove from list"}
-          </button>
+          <Link onClick={() => onReset(p)}>{p.listed ? "Undo move" : "Remove from list"}</Link>
         )}
       </div>
       {moving && (
@@ -209,49 +186,48 @@ const PatternWindow = ({ catalog, problems, custom, today, onLog, onSetPattern, 
       return n;
     });
 
-  const select = "text-sm border border-gray-300 rounded px-2 py-1";
   return (
     <Section title="Patterns" note={`${attempted} of ${entries.length} attempted`}>
-      <div className="grid gap-3">
-        <p className="text-sm text-gray-700">
+      <div className="grid grid-cols-1 gap-3">
+        <p className="font-sans text-gray-700">
           The NeetCode 150 roadmap and Sean Prashad&apos;s LeetCode Patterns list, under NeetCode&apos;s patterns. Problems
           NeetCode doesn&apos;t have link to LeetCode.
         </p>
-        {failed && <p className="text-sm text-red-600">Couldn&apos;t load the pattern list. Reload to try again.</p>}
+        {failed && <p className="font-sans text-red-700">Couldn&apos;t load the pattern list. Reload to try again.</p>}
         <div className="flex flex-wrap gap-2">
-          <select value={source} onChange={(e) => setSource(e.target.value)} aria-label="List" className={select}>
+          <Select value={source} onChange={(e) => setSource(e.target.value)} aria-label="List">
             <option value="all">All lists</option>
             <option value="nc150">NeetCode 150</option>
             <option value="sean">Sean&apos;s list</option>
             <option value="mine">Added or logged by you</option>
-          </select>
-          <select value={diff} onChange={(e) => setDiff(e.target.value)} aria-label="Difficulty" className={select}>
+          </Select>
+          <Select value={diff} onChange={(e) => setDiff(e.target.value)} aria-label="Difficulty">
             <option value="all">Any difficulty</option>
             <option value="E">Easy</option>
             <option value="M">Medium</option>
             <option value="H">Hard</option>
-          </select>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status" className={select}>
+          </Select>
+          <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
             <option value="all">Any status</option>
             <option value="new">Not attempted</option>
             <option value="attempted">Attempted</option>
             <option value="due">Review due</option>
             <option value="mastered">Mastered</option>
-          </select>
-          <select value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Topic tag" className={select}>
+          </Select>
+          <Select value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Topic tag">
             <option value="">Any topic tag</option>
             {tagCounts.map(([t, n]) => (
               <option key={t} value={t}>
                 {t} ({n})
               </option>
             ))}
-          </select>
-          <input
+          </Select>
+          <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search"
             aria-label="Search patterns"
-            className={`${select} flex-1 min-w-[8rem]`}
+            className="min-w-[8rem] flex-1"
           />
         </div>
 
@@ -265,14 +241,14 @@ const PatternWindow = ({ catalog, problems, custom, today, onLog, onSetPattern, 
             return (
               <div key={name} className="py-1">
                 <button onClick={() => toggle(name)} className="w-full text-left py-1 flex items-center gap-3">
-                  <span className="text-gray-500 w-3">{isOpen ? "▾" : "▸"}</span>
+                  <span className="text-gray-600 w-3">{isOpen ? "▾" : "▸"}</span>
                   <span className="font-bold text-sm flex-1">{name}</span>
-                  <span className="text-xs text-gray-500 tabular-nums">
+                  <span className="text-small text-gray-600 tabular-nums">
                     {filtering ? `${rows.length} shown · ` : ""}
                     {done}/{all.length}
                   </span>
                   <span className="w-16 h-1.5 rounded-full bg-gray-200 overflow-hidden">
-                    <span className="block h-full bg-green-500" style={{ width: `${all.length ? (100 * done) / all.length : 0}%` }} />
+                    <span className="block h-full" style={{ background: dot("green"), width: `${all.length ? (100 * done) / all.length : 0}%` }} />
                   </span>
                 </button>
                 {isOpen && (
@@ -294,11 +270,11 @@ const PatternWindow = ({ catalog, problems, custom, today, onLog, onSetPattern, 
               </div>
             );
           })}
-          {list && filtering && shown.length === 0 && <p className="py-2 text-sm text-gray-500">No problems match.</p>}
+          {list && filtering && shown.length === 0 && <p className="py-2 text-sm text-gray-600">No problems match.</p>}
         </div>
 
         <details className="text-sm">
-          <summary className="cursor-pointer text-gray-500">Add a problem to a pattern</summary>
+          <summary className="cursor-pointer text-gray-600">Add a problem to a pattern</summary>
           <div className="mt-2 grid gap-2">
             <ProblemSearch catalog={catalog} onPick={setAdding} label="NeetCode problem" />
             {adding && (
@@ -306,7 +282,7 @@ const PatternWindow = ({ catalog, problems, custom, today, onLog, onSetPattern, 
                 <span>
                   <b>{adding.title}</b>
                   {entries.find((p) => p.id === adding.id)?.listed && (
-                    <span className="text-xs text-gray-500"> · already listed, this moves it</span>
+                    <span className="text-small text-gray-600"> · already listed, this moves it</span>
                   )}
                 </span>
                 <PatternPicker

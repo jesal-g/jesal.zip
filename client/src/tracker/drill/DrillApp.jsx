@@ -8,19 +8,16 @@ import Window from "../../desktop/Window";
 import { sessionChanged } from "../../desktop/session";
 import { useIsFront } from "../../desktop/windows";
 import { clearDraft, loadDraft, saveDraft } from "./draft";
+import Button from "../../ui/Button";
+import Link from "../../ui/Link";
+import { RatingButtons } from "../../ui/Rating";
+import { Tag } from "../../ui/Tag";
+import { BigTitle, Heading } from "../../ui/Title";
+import { Input } from "../../ui/fields";
 
 const Editor = lazy(() => import("./Editor.jsx"));
 
-const RATINGS = [
-  { result: "ok", label: "Clean", help: "in time, no hints", cls: "bg-green-700 hover:bg-green-800" },
-  { result: "hint", label: "Struggled", help: "used a hint, or over time", cls: "bg-yellow-600 hover:bg-yellow-700" },
-  { result: "fail", label: "Failed", help: "needed the answer", cls: "bg-red-600 hover:bg-red-700" },
-];
-const TEST_STYLE = {
-  PASS: "bg-green-100 text-green-800",
-  FAIL: "bg-red-100 text-red-800",
-  TODO: "bg-yellow-100 text-yellow-800",
-};
+const TEST = { PASS: ["Pass", "green"], FAIL: ["Fail", "red"], TODO: ["To do", "yellow"] };
 const STATUS_STYLE = {
   passed: "text-green-700",
   failed: "text-red-700",
@@ -30,10 +27,11 @@ const STATUS_STYLE = {
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
-const Panel = ({ title, right, className = "", children }) => (
-  <section className={`flex flex-col min-h-0 bg-white rounded-lg shadow-lg overflow-hidden ${className}`}>
-    <div className="flex items-center justify-between gap-3 bg-gray-800 text-white px-3 py-1.5 text-sm">
-      <h2 className="truncate">{title}</h2>
+// One pane of the drill's window: a strip saying what it is, then its content
+const Pane = ({ title, right, className = "", children }) => (
+  <section className={`flex min-h-0 flex-col ${className}`}>
+    <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-gray-200 bg-gray-100 px-4 text-sm">
+      <h3 className="truncate">{title}</h3>
       {right}
     </div>
     {children}
@@ -41,7 +39,7 @@ const Panel = ({ title, right, className = "", children }) => (
 );
 
 const Code = ({ children }) => (
-  <pre className="overflow-x-auto rounded bg-gray-100 px-3 py-2 text-[13px] leading-5 text-gray-900">{children}</pre>
+  <pre className="overflow-x-auto rounded bg-gray-100 px-3 py-2 text-small">{children}</pre>
 );
 
 const TRAIL = [{ label: "jesal.zip", href: "/" }, { label: "tracker", href: "/tracker" }];
@@ -49,8 +47,8 @@ const TRAIL = [{ label: "jesal.zip", href: "/" }, { label: "tracker", href: "/tr
 const NotFound = () => (
   <Window id="drill" title="tracker/drills" tab="drill · jesal.zip" path={[...TRAIL, { label: "not found" }]}>
     <div className="grid justify-items-start gap-3 p-8">
-      <h2 className="text-xl font-bold">No drill with that name</h2>
-      <a href="/tracker" className="text-blue-600 hover:underline">← Back to the tracker</a>
+      <BigTitle>No drill with that name</BigTitle>
+      <Button href="/tracker">Back to the tracker</Button>
     </div>
   </Window>
 );
@@ -58,9 +56,9 @@ const NotFound = () => (
 // Left side: what to write, then hints, tests and the answer, each closed until you open it.
 function Question({ drill, note, hintsOpen, onHint, answerReady }) {
   return (
-    <Panel title={`${drill.num} · ${drill.langLabel}`} className="lg:overflow-hidden">
+    <Pane title={`${drill.num}, ${drill.langLabel}`} className="border-gray-200 lg:border-r">
       <div className="grid gap-4 content-start p-4 overflow-y-auto text-sm leading-6">
-        <h1 className="text-lg font-bold leading-7">{drill.title}</h1>
+        <Heading>{drill.title}</Heading>
         <ul className="grid gap-2">
           {drill.question.map((line, i) => (
             <li key={i} className="whitespace-pre-wrap break-words">{line}</li>
@@ -68,11 +66,11 @@ function Question({ drill, note, hintsOpen, onHint, answerReady }) {
         </ul>
         {drill.given && (
           <div className="grid gap-1">
-            <h3 className="font-bold">Given (already there, don&apos;t write it)</h3>
+            <h4 className="font-bold">Given (already there, don&apos;t write it)</h4>
             <Code>{drill.given}</Code>
           </div>
         )}
-        <p className="text-xs leading-5 text-gray-600">
+        <p className="font-sans text-gray-700">
           Write your own {drill.lang === "cpp" ? "#includes" : "imports"}. Your code goes above the tests
           {drill.lang === "cpp" ? ", so it won't compile until the names they use exist" : ""}.
         </p>
@@ -84,18 +82,16 @@ function Question({ drill, note, hintsOpen, onHint, answerReady }) {
           {note && (
             <details>
               <summary className="cursor-pointer">My note from last time</summary>
-              <p className="mt-2 whitespace-pre-wrap rounded bg-gray-100 px-3 py-2">{note}</p>
+              <p className="mt-2 whitespace-pre-wrap rounded bg-gray-100 px-3 py-2 font-sans">{note}</p>
             </details>
           )}
           {drill.hints.map((hint, i) =>
             i < hintsOpen ? (
-              <div key={i} className="rounded bg-yellow-50 px-3 py-2 break-words">
+              <p key={i} className="break-words rounded bg-gray-100 px-3 py-2 font-sans">
                 <b>Hint {i + 1}.</b> {hint}
-              </div>
+              </p>
             ) : i === hintsOpen ? (
-              <button key={i} onClick={onHint} className="justify-self-start text-blue-600 hover:underline">
-                Show hint {i + 1} of {drill.hints.length}
-              </button>
+              <Button key={i} look="second" onClick={onHint} className="justify-self-start">Show hint {i + 1} of {drill.hints.length}</Button>
             ) : null
           )}
           {answerReady ? (
@@ -104,18 +100,18 @@ function Question({ drill, note, hintsOpen, onHint, answerReady }) {
               <div className="mt-2"><Code>{drill.answer}</Code></div>
             </details>
           ) : (
-            <p className="text-gray-600">The answer opens when your tests pass, the time is up, or you rate it Failed.</p>
+            <p className="font-sans text-gray-700">The answer opens when your tests pass, the time is up, or you rate it Failed.</p>
           )}
         </div>
       </div>
-    </Panel>
+    </Pane>
   );
 }
 
 function Results({ result, running, error }) {
-  if (running) return <p className="text-gray-600">{running === "cpp" ? "Compiling and running…" : "Running…"} This takes a few seconds.</p>;
-  if (error) return <p className="text-red-700">{error}</p>;
-  if (!result) return <p className="text-gray-600">Run the tests to see results here.</p>;
+  if (running) return <p className="font-sans text-gray-700">{running === "cpp" ? "Compiling and running…" : "Running…"} This takes a few seconds.</p>;
+  if (error) return <p className="font-sans text-red-700">{error}</p>;
+  if (!result) return <p className="font-sans text-gray-700">Run the tests to see results here.</p>;
   return (
     <div className="grid gap-3">
       <p className={`font-bold ${STATUS_STYLE[result.status]}`}>{result.message}</p>
@@ -123,7 +119,7 @@ function Results({ result, running, error }) {
         <ul className="grid gap-1">
           {result.tests.map((t, i) => (
             <li key={i} className="flex items-baseline gap-2">
-              <span className={`text-xs px-1.5 rounded ${TEST_STYLE[t.result]}`}>{t.result}</span>
+              <Tag color={TEST[t.result][1]}>{TEST[t.result][0]}</Tag>
               <span className="min-w-0 break-words">{t.name}</span>
             </li>
           ))}
@@ -291,21 +287,19 @@ const Drill = ({ drill }) => {
   const failed = saved?.record.attempts.at(-1).result === "fail";
 
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto bg-gray-100 p-3 lg:overflow-hidden">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-sm">
-        <a href="/tracker" className="text-blue-700 hover:underline">← tracker</a>
+    <div className="flex h-full flex-col overflow-y-auto lg:overflow-hidden">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-gray-200 px-4 py-2 text-sm">
+        <Link href="/tracker" className="sm:hidden">tracker</Link>
         <span className="truncate font-bold">{drill.num} {drill.title}</span>
-        <span className={`ml-auto tabular-nums ${late ? "text-red-700 font-bold" : ""}`}>
-          {clock(seconds)} / {drill.minutes} min{late ? " · over time" : ""}
+        <span className={`ml-auto tabular-nums ${late ? "text-red-700" : ""}`}>
+          {clock(seconds)} of {drill.minutes} min{late ? ", over time" : ""}
         </span>
         {auth === "in" && (
-          <button onClick={startOver} className="underline hover:text-red-700">
-            {confirmReset ? "Delete my code?" : "Start over"}
-          </button>
+          <Button look="second" onClick={startOver}>{confirmReset ? "Delete my code?" : "Start over"}</Button>
         )}
       </header>
 
-      <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(20rem,2fr)_3fr]">
+      <div className="grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(20rem,2fr)_3fr]">
         <Question
           drill={drill}
           note={saved ? "" : record?.note}
@@ -315,31 +309,27 @@ const Drill = ({ drill }) => {
         />
 
         {auth !== "in" ? (
-          <Panel title="login.sh">
+          <Pane title="Sign in">
             <div className="p-4 text-sm">
               {loadError ? (
-                <p className="text-red-700">{loadError}</p>
+                <p role="alert" className="font-sans text-red-700">{loadError}</p>
               ) : auth === "checking" ? (
-                <p className="text-gray-600">Loading…</p>
+                <p role="status">Loading…</p>
               ) : auth === "unconfigured" ? (
-                <p>Sign-in isn&apos;t set up here. Add TOTP_SECRET and SESSION_SECRET for this environment in Vercel, then redeploy.</p>
+                <p className="font-sans">Sign-in isn&apos;t set up here. Add TOTP_SECRET and SESSION_SECRET for this environment in Vercel, then redeploy.</p>
               ) : (
                 <LoginForm onSignedIn={signedIn} />
               )}
             </div>
-          </Panel>
+          </Pane>
         ) : (
-          <div className="grid gap-3 lg:min-h-0 lg:grid-rows-[3fr_2fr]">
-            <Panel
+          <div className="grid lg:min-h-0 lg:grid-rows-[3fr_2fr]">
+            <Pane
               title={drill.file}
               right={
-                <button
-                  onClick={run}
-                  disabled={Boolean(running)}
-                  className="shrink-0 bg-blue-600 hover:bg-blue-500 rounded px-3 py-0.5 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                >
-                  {running ? "Running…" : "Run tests"} <span className="hidden sm:inline text-blue-200">{isMac ? "⌘" : "Ctrl"} ↵</span>
-                </button>
+                <Button onClick={run} disabled={Boolean(running)} className="shrink-0">
+                  {running ? "Running…" : "Run tests"} <span className="ml-1 hidden text-gray-300 sm:inline">{isMac ? "⌘" : "Ctrl"} ↵</span>
+                </Button>
               }
             >
               <div className="relative flex-1 min-h-[50vh] lg:min-h-0 bg-[#1e1e1e]">
@@ -347,9 +337,9 @@ const Drill = ({ drill }) => {
                   <Editor lang={drill.lang} initial={initial} version={version} onChange={onChange} onRun={run} />
                 </Suspense>
               </div>
-            </Panel>
+            </Pane>
 
-            <Panel title="results">
+            <Pane title="Results" className="border-t border-gray-200">
               <div className="flex-1 min-h-0 overflow-y-auto p-4 text-sm" aria-live="polite">
                 <Results result={result} running={running} error={runError} />
               </div>
@@ -362,46 +352,34 @@ const Drill = ({ drill }) => {
                         ? "Mastered, out of rotation."
                         : `Next review ${niceDate(saved.record.next)} (${relative(saved.record.next, today)}).`}
                     </span>
-                    <button onClick={undo} className="underline hover:text-red-700">Undo</button>
+                    <Link onClick={undo}>Undo</Link>
                     {nextDrill && (
-                      <a href={drillUrl(nextDrill.id)} className="ml-auto bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded">
-                        Next: {nextDrill.num} {nextDrill.title}
-                      </a>
+                      <Button href={drillUrl(nextDrill.id)} className="ml-auto">Next: {nextDrill.num} {nextDrill.title}</Button>
                     )}
                   </div>
                 ) : (
                   <div className="grid gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      {RATINGS.map((b) => (
-                        <button
-                          key={b.result}
-                          onClick={() => rate(b.result)}
-                          disabled={saving || (b.result !== "fail" && !passedOnce)}
-                          title={b.help}
-                          className={`${b.cls} text-white font-bold px-3 py-1 rounded disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
-                        >
-                          {b.label}
-                        </button>
-                      ))}
-                      <input
+                      <RatingButtons onRate={rate} disabled={(result) => saving || (result !== "fail" && !passedOnce)} />
+                      <Input
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         maxLength={2000}
                         placeholder="Note for next time (optional)"
                         aria-label="Note for next time"
-                        className="flex-1 min-w-[12rem] border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="min-w-[12rem] flex-1"
                       />
                     </div>
-                    <p className="text-xs text-gray-600">
+                    <p className="font-sans text-gray-700">
                       {passedOnce
                         ? "Clean: in time, no hints. Struggled: used a hint, or over time. Failed: needed the answer."
                         : "Clean and Struggled unlock when all tests pass."}
                     </p>
                   </div>
                 )}
-                {saveError && <p className="mt-2 text-red-700">{saveError}</p>}
+                {saveError && <p role="alert" className="mt-2 font-sans text-red-700">{saveError}</p>}
               </div>
-            </Panel>
+            </Pane>
           </div>
         )}
       </div>

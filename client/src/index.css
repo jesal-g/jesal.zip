@@ -4,5 +4,5 @@
 
 /* The desktop's own color, there before the moving background is */
 body {
-  background: #ffef9b;
+  @apply bg-desktop;
 }

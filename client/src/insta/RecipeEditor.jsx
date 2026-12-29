@@ -1,4 +1,7 @@
 import { useState } from "react";
+import Button from "../ui/Button";
+import Link from "../ui/Link";
+import { TextArea } from "../ui/fields";
 import { keepDraft, readDraft } from "./drafts";
 import { ingredientsToText, stepsToText, textToRecipe } from "./recipe";
 
@@ -6,8 +9,7 @@ const Box = ({ id, label, hint, value, onChange, rows, placeholder }) => (
   <label className="grid gap-1">
     <span className="text-lg font-bold">{label}</span>
     <span className="font-sans text-sm text-gray-700">{hint}</span>
-    <textarea id={id} value={value} onChange={(e) => onChange(e.target.value)} rows={rows} placeholder={placeholder}
-      className="w-full resize-y rounded border border-gray-400 px-3 py-2 font-sans text-base leading-relaxed placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+    <TextArea id={id} value={value} onChange={(e) => onChange(e.target.value)} rows={rows} placeholder={placeholder} className="resize-y sm:text-base" />
   </label>
 );
 
@@ -49,12 +51,10 @@ const RecipeEditor = ({ slug, id, recipe, canReset, onSave, onClose }) => {
         value={draft.steps} onChange={change("steps")} rows={size(draft.steps, 5)} placeholder={"Season the chicken.\nSear 5 minutes a side."} />
       {error && <p role="alert" className="font-sans text-red-700">{error}</p>}
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <button type="submit" disabled={busy || !(draft.ingredients.trim() || draft.steps.trim())} className="rounded bg-gray-800 px-4 py-2 text-white hover:bg-gray-700 disabled:opacity-40">
-          {busy ? "Saving…" : "Save recipe"}
-        </button>
-        <button type="button" onClick={close} disabled={busy} className="rounded border border-gray-400 px-4 py-2 hover:bg-gray-100">Cancel</button>
+        <Button type="submit" disabled={busy || !(draft.ingredients.trim() || draft.steps.trim())}>{busy ? "Saving…" : "Save"}</Button>
+        <Button look="second" onClick={close} disabled={busy}>Cancel</Button>
         {canReset && (
-          <button type="button" onClick={() => save(null)} disabled={busy} className="rounded px-3 py-2 underline hover:bg-gray-100 sm:ml-auto">Use the caption&apos;s version</button>
+          <Link onClick={() => save(null)} disabled={busy} className="px-1 py-2 sm:ml-auto">Use the caption&apos;s version</Link>
         )}
       </div>
     </form>

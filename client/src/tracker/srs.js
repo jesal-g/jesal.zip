@@ -7,8 +7,6 @@
 export const GAPS = [1, 3, 7, 14, 30, 60];
 export const MAX_LEVEL = GAPS.length - 1;
 
-export const RESULT_LABEL = { fail: "Failed", hint: "Struggled", ok: "Clean" };
-
 export function schedule(level, result, date) {
   if (result === "fail") return { stage: 0, next: addDays(date, 1), mastered: false };
   if (result === "hint") {
