@@ -1,0 +1,7 @@
+/* What's open lays itself out by the width of its own pane, not the browser window's */
+.open-item {
+  container-type: inline-size;
+}
+.open-item > header h2 {
+  font-size: clamp(1.6rem, 6cqw, 2.75rem);
+}

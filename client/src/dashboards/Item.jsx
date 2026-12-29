@@ -8,8 +8,8 @@ import Button from "../ui/Button";
 import Link from "../ui/Link";
 import Message from "../ui/Message";
 import { Chip } from "../ui/Tag";
-import { BigTitle, Heading } from "../ui/Title";
-import { tint } from "../ui/colors";
+import { Heading } from "../ui/Title";
+import { HeaderButton, Open, OpenHeader } from "../ui/Open";
 import { Check, Field, Input, Select } from "../ui/fields";
 import { tagLabel } from "./filters";
 import { isWide, isYouTube, sourceOf } from "./source";
@@ -218,7 +218,7 @@ const CopyLink = ({ slug, id }) => {
       window.prompt("Copy this link:", link); // the browser didn't allow it
     }
   };
-  return <button type="button" onClick={copy} aria-live="polite" className="rounded px-2 py-2 hover:bg-white/60">{copied ? "Copied" : "Copy link"}</button>;
+  return <HeaderButton onClick={copy} aria-live="polite">{copied ? "Copied" : "Copy link"}</HeaderButton>;
 };
 
 // One saved post, opened: name, video, and the recipe when the caption has one
@@ -242,23 +242,17 @@ const Item = ({ item, dashboard, canEdit, ai, onAskAi, onName, groups, getVideo,
   const facts = [item.cal && `${item.cal} calories`, item.protein && `${item.protein} g protein`].filter(Boolean);
 
   return (
-    <article className="post-item h-full overflow-y-auto" aria-label={item.title}>
-      <header className="px-4 pb-5 pt-3 @sm/window:px-6" style={{ background: tint(kind.color) }}>
-        <div className="flex items-center justify-between gap-2 text-sm">
-          <button type="button" onClick={onBack} className={`-ml-2 rounded px-2 py-2 hover:bg-white/60 ${from === "list" ? "@lg/window:hidden" : ""}`}>‹ Back to {from}</button>
-          <span className="hidden @lg/window:block">{kind.label}{canEdit && item.recipe && !item.ai ? ", your version" : ""}</span>
-          <span className="-mr-2 flex gap-1">
-            <CopyLink slug={dashboard.slug} id={item.id} />
-            {canEdit && <button type="button" onClick={() => setEditing(!editing)} aria-expanded={editing} className="rounded px-2 py-2 hover:bg-white/60">Edit</button>}
-          </span>
-        </div>
-        <BigTitle className="mt-1">{item.title}</BigTitle>
-        <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm empty:hidden">
-          {item.account && (
-            <Link href={sourceOf(item).creator(item)}>@{item.account}</Link>
-          )}
+    <Open className="post-item" aria-label={item.title}>
+      <OpenHeader color={kind.color} label={`${kind.label}${canEdit && item.recipe && !item.ai ? ", your version" : ""}`} title={item.title}
+        back={from} onBack={onBack} backAlways={from !== "list"}
+        actions={<>
+          <CopyLink slug={dashboard.slug} id={item.id} />
+          {canEdit && <HeaderButton onClick={() => setEditing(!editing)} aria-expanded={editing}>Edit</HeaderButton>}
+        </>}
+        facts={<>
+          {item.account && <Link href={sourceOf(item).creator(item)}>@{item.account}</Link>}
           {facts.map((f) => <span key={f}>{f}</span>)}
-        </p>
+        </>}>
         {!editing && (item.tags.length > 0 || (canEdit && dashboard.tags?.length > 0)) && (
           <div className="mt-4 flex flex-wrap items-center gap-1.5">
             {item.tags.map((t) => (
@@ -275,7 +269,7 @@ const Item = ({ item, dashboard, canEdit, ai, onAskAi, onName, groups, getVideo,
           </div>
         )}
         {editing && <EditForm key={item.id} item={item} dashboard={dashboard} groups={groups} onSave={onSave} onName={onName} onRemove={onRemove} onClose={() => setEditing(false)} />}
-      </header>
+      </OpenHeader>
 
       <div className="post-tabs sticky top-0 z-10 flex border-b border-gray-200 bg-white text-sm" role="tablist">
         {[["recipe", written || writing || !canEdit || !item.caption || ai ? "Recipe" : isYouTube(item) ? "Description" : "Caption"], ["video", "Video"]].map(([id, label]) => (
@@ -364,7 +358,7 @@ const Item = ({ item, dashboard, canEdit, ai, onAskAi, onName, groups, getVideo,
           <Player item={item} getVideo={getVideo} />
         </div>
       </div>
-    </article>
+    </Open>
   );
 };
 

@@ -1,10 +1,4 @@
-/* The open post lays itself out by the width of its own pane, not the browser window's */
-.post-item {
-  container-type: inline-size;
-}
-.post-item h2 {
-  font-size: clamp(1.6rem, 6cqw, 2.75rem);
-}
+/* These go by the width of the pane the post is in (ui/open.css) */
 .post-side[data-off] {
   display: none;
 }

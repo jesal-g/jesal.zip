@@ -42,13 +42,13 @@ const Code = ({ children }) => (
   <pre className="overflow-x-auto rounded bg-gray-100 px-3 py-2 text-small">{children}</pre>
 );
 
-const TRAIL = [{ label: "jesal.zip", href: "/" }, { label: "tracker", href: "/tracker" }];
+const TRAIL = [{ label: "jesal.zip", href: "/" }, { label: "tracker", href: "/tracker" }, { label: "drills", href: "/tracker/drills" }];
 
 const NotFound = () => (
   <Window id="drill" title="tracker/drills" tab="drill · jesal.zip" path={[...TRAIL, { label: "not found" }]}>
     <div className="grid justify-items-start gap-3 p-8">
       <BigTitle>No drill with that name</BigTitle>
-      <Button href="/tracker">Back to the tracker</Button>
+      <Button href="/tracker/drills">Back to the drills</Button>
     </div>
   </Window>
 );

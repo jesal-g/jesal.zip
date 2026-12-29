@@ -56,6 +56,7 @@ const Path = ({ parts, className = "", linkClass = "" }) => (
 // and lg:, because a window can be narrow on a wide screen.
 const Window = ({ id, title, tab, path, status, children }) => {
   const win = useWindow(id);
+  const tracker = useWindow("tracker");
   const size = useDesktopSize();
   const front = useIsFront(id);
   const box = useRef(null);
@@ -77,7 +78,7 @@ const Window = ({ id, title, tab, path, status, children }) => {
 
   // The three buttons. Leaving an app always goes home, or from a drill to the tracker.
   const leave = () => {
-    if (app) navigate(id === "drill" ? "/tracker" : "/");
+    if (app) navigate(id === "drill" ? tracker.url || "/tracker" : "/"); // the section you came from
     if (!app || id !== "drill") dockIcon(id)?.focus({ preventScroll: true });
   };
   const close = () => {

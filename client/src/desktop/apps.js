@@ -13,7 +13,7 @@ export const NAMES = { tracker: "Tracker", drill: "Tracker", dashboards: "Dashbo
 export function appFor(pathname) {
   if (pathname === "/") return onLeetHost() ? "tracker" : "home";
   if (/^\/tracker\/drill\/?$/.test(pathname)) return "drill";
-  if (/^\/tracker\/?$/.test(pathname)) return "tracker";
+  if (/^\/tracker(?:\/(?:drills|patterns|schedule|items|settings))?\/?$/.test(pathname)) return "tracker"; // src/tracker/sections.js
   if (/^\/dashboards(?:\/[a-z0-9-]+(?:\/[\w-]+)?)?\/?$/.test(pathname)) return "dashboards";
   return null;
 }
