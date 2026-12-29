@@ -4,6 +4,8 @@ import { APP_WINDOWS } from "./apps";
 // Where windows go when you haven't moved them, and how moved ones are kept on screen.
 export const GAP = 16;
 export const TITLE_BAR = 28;
+export const MENU = 28; // the bar across the top
+export const PHONE_MENU = 44;
 const PHONE = 640; // narrower than this, windows are full screen and stack
 
 const read = () => ({ w: window.innerWidth, h: window.innerHeight, phone: window.innerWidth < PHONE });
@@ -31,7 +33,7 @@ export const smallest = (id) => SMALLEST[id] || [360, 320];
 // The usual place of each window. Apps use everything. The files on home share it: README over a small photo
 // on the left and the resume on the right, or on a narrow screen the resume below both.
 export function usualBox(id, { w, h }) {
-  const all = { x: GAP, y: GAP, w: w - 2 * GAP, h: h - 2 * GAP };
+  const all = { x: GAP, y: MENU + GAP, w: w - 2 * GAP, h: h - MENU - 2 * GAP };
   if (APP_WINDOWS.includes(id)) return all;
   if (w < 900) {
     const top = Math.round(between(all.h * 0.4, 300, 420));
@@ -51,13 +53,13 @@ export function usualBox(id, { w, h }) {
 // browser bigger again puts the window back.
 export function fitBox(box, { w, h }) {
   const width = Math.min(box.w, w - 2 * GAP);
-  const height = Math.min(box.h, h - 2 * GAP);
+  const height = Math.min(box.h, h - MENU - 2 * GAP);
   const reach = 160; // this much of the title bar always stays where you can grab it
   return {
     w: width,
     h: height,
     x: between(box.x, reach - width, w - reach),
-    y: between(box.y, 0, h - TITLE_BAR - GAP),
+    y: between(box.y, MENU, h - TITLE_BAR - GAP),
   };
 }
 
@@ -74,7 +76,7 @@ export function resizeBox(box, edge, dx, dy, [minW, minH], { w, h }) {
     next.w = right - next.x;
   }
   if (edge.includes("n")) {
-    next.y = between(box.y + dy, 0, bottom - minH);
+    next.y = between(box.y + dy, MENU, bottom - minH);
     next.h = bottom - next.y;
   }
   return next;

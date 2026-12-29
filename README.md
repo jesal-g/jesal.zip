@@ -27,6 +27,10 @@ description.
   storage. The address decides which app is in front, so the back button and shared links work.
 - **`router.js`** handles addresses. Ordinary `<a href="/tracker">` links are enough.
 - **`layout.js`** has the usual place of each window, and keeps moved ones on screen.
+- **`MenuBar.jsx`** is the bar across the top. `menu.js` lists what it offers for each app, and an app says how to do one
+  with `useCommand("tracker", "log", fn)`.
+- **`session.js`** knows whether you're signed in, for the whole desktop.
+- **`motion.js`** says who asked their device for less motion. They get no animations.
 
 A window can be narrow on a wide screen, so what's in it goes by the window's width: `@sm/window:` and `@lg/window:`
 instead of Tailwind's `sm:` and `lg:`, and `cqw`/`cqh` instead of `vw`/`vh`.

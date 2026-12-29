@@ -288,6 +288,27 @@ async def clicks():
         await pg.go_back()
         await pg.wait_for_timeout(300)
         ok("back goes to the tracker, without loading the page again", pg.url.endswith("/tracker") and await pg.evaluate("window.__same") == 1, pg.url)
+
+        # The menu bar
+        bar = pg.locator("header").first
+        await pg.evaluate("window.__same = 1")
+        await s.follow("/dashboards/recipes")
+        async with pg.expect_file_chooser(timeout=3000):
+            await bar.get_by_role("button", name="Import a file").click()
+        ok("the menu can import a file", True)
+        await s.follow("/tracker/drill?id=cpp-log-line")
+        await bar.get_by_role("button", name="Log an attempt").click()
+        await pg.wait_for_timeout(700)
+        ok("Log an attempt works from a drill", pg.url.endswith("/tracker") and await pg.evaluate("document.activeElement.placeholder || ''") == "Search NeetCode, e.g. duplicate integer")
+        await bar.get_by_role("link", name="jesal.zip").click()
+        await s.unzip()
+        ok("jesal.zip goes home", pg.url == BASE + "/" and await s.window("README.md").is_visible())
+        await bar.get_by_role("button", name="Open resume").click()
+        ok("Open resume brings it to the front", await pg.title() == "jesal.zip" and await s.window("resume.pdf").evaluate("e => +e.style.zIndex > Math.max(...[...document.querySelectorAll('section')].filter(x => x !== e).map(x => +x.style.zIndex))"))
+        await s.follow("/tracker")
+        await bar.get_by_role("button", name="Sign out").click()
+        await pg.wait_for_timeout(700)
+        ok("signing out reaches every page", await T.get_by_label("Google Authenticator code").count() == 1 and await bar.get_by_role("button", name="Sign in").count() == 1 and await pg.evaluate("window.__same") == 1)
         ok("no errors on any page", not s.errors, s.errors)
 
 

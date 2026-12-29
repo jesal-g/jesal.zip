@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "../ui/Link";
 import TitleBar from "./TitleBar";
-import { fitBox, resizeBox, smallest, useDesktopSize, usualBox } from "./layout";
+import { MENU, PHONE_MENU, fitBox, resizeBox, smallest, useDesktopSize, usualBox } from "./layout";
 import { navigate } from "./router";
 import { placeWindow, raiseWindow, useIsFront, useWindow } from "./windows";
 import "./window.css";
@@ -48,7 +48,7 @@ const Window = ({ id, title, tab, path, status, children }) => {
   const use = () => (app && !front ? navigate(win.url) : raiseWindow(id));
 
   const flows = size.phone && !app; // the files on a phone's home screen: one after another, as tall as they need
-  const place = win.max ? { x: 0, y: 0, w: size.w, h: size.h } : fitBox(moving || win.box || usualBox(id, size), size);
+  const place = win.max ? { x: 0, y: MENU, w: size.w, h: size.h - MENU } : fitBox(moving || win.box || usualBox(id, size), size);
   const full = size.phone || win.max;
 
   // Dragging the title bar moves the window; dragging an edge or corner resizes it
@@ -82,9 +82,9 @@ const Window = ({ id, title, tab, path, status, children }) => {
       hidden={!win.open || win.min}
       onPointerDownCapture={use}
       className={`site-window flex flex-col overflow-hidden bg-white font-mono text-gray-900 shadow-lg outline-none ${
-        flows ? "relative rounded-lg" : size.phone ? "fixed inset-0" : `absolute ${win.max ? "" : "rounded-lg"}`
+        flows ? "relative rounded-lg" : size.phone ? "fixed inset-x-0 bottom-0" : `absolute ${win.max ? "" : "rounded-lg"}`
       }`}
-      style={size.phone ? { zIndex: win.z } : { zIndex: win.z, left: place.x, top: place.y, width: place.w, height: place.h }}
+      style={size.phone ? { zIndex: win.z, ...(flows ? {} : { top: PHONE_MENU }) } : { zIndex: win.z, left: place.x, top: place.y, width: place.w, height: place.h }}
     >
       <TitleBar
         title={title}

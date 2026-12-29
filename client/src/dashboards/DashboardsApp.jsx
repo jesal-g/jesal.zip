@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Window from "../desktop/Window";
-import { sessionChanged } from "../desktop/session";
+import { signedIn as desktopSignedIn } from "../desktop/session";
 import Dashboard from "./Dashboard";
 import LoginForm from "../tracker/LoginForm";
 import * as api from "./api";
@@ -51,7 +51,7 @@ const DashboardsApp = ({ url }) => {
   }, [load]);
 
   const signedIn = () => {
-    sessionChanged("dashboards");
+    desktopSignedIn("dashboards");
     return load();
   };
 

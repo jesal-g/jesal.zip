@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Window from "../desktop/Window";
-import { sessionChanged } from "../desktop/session";
+import { useCommand } from "../desktop/menu";
+import { signOut, signedIn as desktopSignedIn } from "../desktop/session";
+import { calm } from "../desktop/motion";
 import { useIsFront } from "../desktop/windows";
 import Section from "./Section";
 import InboxWindow from "./InboxWindow";
@@ -116,15 +118,15 @@ const TrackerApp = () => {
   }, [front]);
 
   const signedIn = () => {
-    sessionChanged("tracker");
+    desktopSignedIn("tracker");
     return loadProblems();
   };
-  const signOut = async () => {
-    await api.logout().catch(() => {});
-    sessionChanged("tracker");
-    setProblems({});
-    setAuth("out");
+  const toLog = () => {
+    document.getElementById("log-attempt")?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" });
+    searchRef.current?.focus({ preventScroll: true });
   };
+  useCommand("tracker", "log", auth === "in" ? toLog : null);
+  useCommand("tracker", "neetcode", auth === "in" ? () => loadInbox(true) : null);
 
   // Save records to the database, updating the page first and undoing on failure.
   const saveAll = async (records, successMsg) => {
@@ -242,7 +244,7 @@ const TrackerApp = () => {
   // Pattern list: log a problem, or put one under a pattern
   const logFromPatterns = (p) => {
     setPicked({ id: p.id, site: p.site });
-    document.getElementById("log-attempt")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    toLog();
   };
   const setProblemPattern = async (p, pattern) => {
     const before = customPatterns;

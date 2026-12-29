@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useDesktopSize } from "../desktop/layout";
 import { useCalm } from "../desktop/motion";
-import { useWindows } from "../desktop/windows";
+import { useCommand } from "../desktop/menu";
+import { openWindow, useWindows } from "../desktop/windows";
 import BouncingZip from "./BouncingZip";
 import ImageWindow from "./ImageWindow";
 import ReadMeWindow from "./ReadMeWindow";
@@ -46,6 +47,10 @@ const Home = ({ here }) => {
     []
   );
 
+  useCommand("home", "resume", state === "open" ? () => {
+    openWindow("resume");
+    document.querySelector('section[aria-label="resume.pdf"]')?.scrollIntoView({ behavior: still ? "auto" : "smooth" }); // phones
+  } : null);
   if (here) visited = true;
   // Nothing to draw behind an app that covers it, until you've been home or moved a window
   if (!visited && !Object.values(windows).some((w) => w.box)) return null;
@@ -62,7 +67,7 @@ const Home = ({ here }) => {
       initial={wasOpen || still ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: FADE }}
-      className={`absolute inset-0 ${phone ? "space-y-3 overflow-y-auto p-3" : ""}`}
+      className={`absolute inset-0 ${phone ? "space-y-3 overflow-y-auto p-3 !top-11" : ""}`}
     >
       <ReadMeWindow />
       <ImageWindow />

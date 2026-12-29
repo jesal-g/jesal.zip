@@ -4,6 +4,8 @@ import { onLeetHost } from "../tracker/host";
 // an address of their own.
 export const HOME_WINDOWS = ["readme", "photo", "resume"];
 export const APP_WINDOWS = ["tracker", "drill", "dashboards"];
+// What the menu bar calls the app you're in. A drill is part of the tracker.
+export const NAMES = { tracker: "Tracker", drill: "Tracker", dashboards: "Dashboards" };
 
 // Which app an address belongs to: "home", one of APP_WINDOWS, or null when it isn't a page of this site
 export function appFor(pathname) {

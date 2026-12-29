@@ -1,9 +1,10 @@
 import { lazy, Suspense } from "react";
 import Home from "../home/Home";
 import { APP_WINDOWS, appFor } from "./apps";
+import MenuBar from "./MenuBar";
 import { useDesktopSize } from "./layout";
 import { useUrl } from "./router";
-import { useSessionCounts } from "./session";
+import { useSession } from "./session";
 import { useWindows } from "./windows";
 
 // p5 is most of the bundle; load it separately so windows show right away
@@ -14,12 +15,12 @@ const APPS = {
   dashboards: lazy(() => import("../dashboards/DashboardsApp")),
 };
 
-// The whole site: one background, the files on home, and a window for each app you've opened.
+// The whole site: one background, the menu bar, the files on home, and a window for each app you've opened.
 // An app starts the first time you go to it and stays as you left it until its window is closed.
 const Desktop = () => {
   const windows = useWindows();
   const { phone } = useDesktopSize();
-  const signIns = useSessionCounts();
+  const { counts } = useSession();
   const here = appFor(new URL(useUrl(), window.location.href).pathname) === "home";
 
   return (
@@ -29,15 +30,18 @@ const Desktop = () => {
           <ReactiveBackground />
         </Suspense>
       </div>
-      {(here || !phone) && <Home here={here} />}
-      {APP_WINDOWS.filter((id) => windows[id].live).map((id) => {
-        const App = APPS[id];
-        return (
-          <Suspense key={`${id}-${signIns[id]}`} fallback={null}>
-            <App url={windows[id].url} />
-          </Suspense>
-        );
-      })}
+      <MenuBar />
+      <main className="absolute inset-0 isolate z-0">
+        {(here || !phone) && <Home here={here} />}
+        {APP_WINDOWS.filter((id) => windows[id].live).map((id) => {
+          const App = APPS[id];
+          return (
+            <Suspense key={`${id}-${counts[id]}`} fallback={null}>
+              <App url={windows[id].url} />
+            </Suspense>
+          );
+        })}
+      </main>
     </div>
   );
 };
