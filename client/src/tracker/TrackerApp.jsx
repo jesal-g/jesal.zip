@@ -11,6 +11,7 @@ import EditPanel from "./EditPanel";
 import {
   addDays,
   applyAttempt,
+  comesBack,
   daysBetween,
   localDate,
   niceDate,
@@ -455,7 +456,7 @@ const TrackerApp = () => {
                               {p.site === "drill" ? (
                                 <Button href={p.url} className="justify-self-start">Open drill</Button>
                               ) : (
-                                <RatingButtons onRate={(result) => record(p, result)} />
+                                <RatingButtons onRate={(result) => record(p, result)} when={(result) => comesBack(p, result, today)} />
                               )}
                             </li>
                           );
@@ -490,7 +491,7 @@ const TrackerApp = () => {
                       <Field label="Key insight (optional, hidden at review time until you choose to show it)">
                         <TextArea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="What you'd tell yourself next time" />
                       </Field>
-                      <RatingButtons onRate={logNew} disabled={!found} />
+                      <RatingButtons onRate={logNew} when={found ? (result) => comesBack(tracked, result, today) : undefined} disabled={!found} />
                     </div>
                   </Section>
                 </div>

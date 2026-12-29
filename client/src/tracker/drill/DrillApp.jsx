@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import * as api from "../api";
 import { DRILLS, drillUrl, getDrill } from "../drills";
 import { buildSource, summarize } from "../drills/parse";
-import { applyAttempt, localDate, niceDate, relative } from "../srs";
+import { applyAttempt, comesBack, localDate, niceDate, relative } from "../srs";
 import Window from "../../desktop/Window";
 import { useKept } from "../../desktop/kept";
 import { useSession } from "../../desktop/session";
@@ -350,15 +350,15 @@ const Drill = ({ drill }) => {
                   </div>
                 ) : (
                   <div className="grid gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <RatingButtons onRate={rate} disabled={(result) => saving || (result !== "fail" && !passedOnce)} />
+                    <div className="grid gap-2">
+                      <RatingButtons onRate={rate} when={(result) => comesBack(record, result, today)} disabled={(result) => saving || (result !== "fail" && !passedOnce)} />
                       <Input
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         maxLength={2000}
                         placeholder="Note for next time (optional)"
                         aria-label="Note for next time"
-                        className="min-w-[12rem] flex-1"
+                        className="w-full"
                       />
                     </div>
                     <p className="font-sans text-gray-700">

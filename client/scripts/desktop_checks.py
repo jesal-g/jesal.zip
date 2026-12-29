@@ -118,7 +118,11 @@ async def clicks():
 
         # The tracker
         await s.go("/tracker", 2000)
-        await T.locator("li", has_text="Binary Search").first.get_by_role("button", name="Clean").click()
+        rate = T.locator("li", has_text="Binary Search").first.get_by_role("button", name="Clean")
+        says = (await rate.inner_text()).split("back ")[1]  # "in 30 days"
+        await rate.click()
+        await pg.wait_for_timeout(300)
+        ok("a rating button says when it comes back, and it does", f"({says})" in await T.inner_text(), says)
         await pg.wait_for_timeout(500)
         r = (await problems())["problems"]["binary-search"]
         ok("rating a due problem saves", r["stage"] == 4 and r["attempts"][-1]["result"] == "ok", r)

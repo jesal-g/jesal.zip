@@ -59,6 +59,15 @@ export function relative(iso, today) {
   return `in ${n} days`;
 }
 
+const levelOf = (record) => (!record ? 0 : record.mastered ? MAX_LEVEL : record.stage || 0);
+
+// What a rating button says: when this would come back. date: the day it counts for, if that isn't today
+export function comesBack(record, result, today, date = today) {
+  const s = schedule(levelOf(record), result, date);
+  if (s.mastered) return "mastered";
+  return `back ${s.next <= today ? "today" : relative(s.next, today)}`;
+}
+
 // Apply one attempt to a stored record (or create one for problem {id, site}) and
 // return the new record.
 export function applyAttempt(record, problem, result, note, today) {
@@ -75,8 +84,7 @@ export function applyAttempt(record, problem, result, note, today) {
       added: today,
     };
   }
-  const level = record.mastered ? MAX_LEVEL : record.stage || 0;
-  const s = schedule(level, result, today);
+  const s = schedule(levelOf(record), result, today);
   return {
     ...record,
     note: note || record.note || "",
