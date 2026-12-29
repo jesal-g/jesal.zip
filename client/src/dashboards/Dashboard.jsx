@@ -3,6 +3,7 @@ import Window from "../desktop/Window";
 import { useCommand } from "../desktop/menu";
 import { navigate } from "../desktop/router";
 import { inWideWindow } from "../desktop/wide";
+import AddLink from "./AddLink";
 import Item from "./Item";
 import Button from "../ui/Button";
 import Link from "../ui/Link";
@@ -66,6 +67,13 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
   const [message, setMessage] = useState("");
   const list = useRef(null);
   const picker = useRef(null);
+  const [adding, setAdding] = useState(false); // the box for pasting a link is open
+  const [aiAt, setAiAt] = useState({}); // post id -> "busy" while AI watches its video, or what went wrong
+  const startAdding = () => {
+    setAdding(true);
+    if (!inWideWindow(list.current)) select(""); // the box sits above the list
+  };
+  useCommand("dashboards", "add", canEdit ? startAdding : null);
   useCommand("dashboards", "import", canEdit ? () => picker.current.click() : null);
   const [one, many] = dashboard.item;
 
@@ -178,6 +186,25 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
     }
   };
 
+  const put = (item) => setItems((all) => (all.some((it) => it.id === item.id) ? all.map((it) => (it.id === item.id ? item : it)) : [item, ...all]));
+  const askAi = async (id) => {
+    setAiAt((now) => ({ ...now, [id]: "busy" }));
+    try {
+      put(await api.writeRecipe(dashboard.slug, id));
+      setAiAt((now) => ({ ...now, [id]: "" }));
+    } catch (e) {
+      setAiAt((now) => ({ ...now, [id]: e.message }));
+    }
+  };
+  const addLink = async (link) => {
+    const { item, already, needsAi } = await api.addLink(dashboard.slug, link);
+    put(item);
+    clearAll();
+    setMessage(already ? "That one was already here." : "");
+    select(item.id);
+    if (needsAi && !already) askAi(item.id);
+  };
+
   const save = async (change) => {
     const item = await api.editItem(dashboard.slug, current.id, change);
     setItems((all) => all.map((it) => (it.id === item.id ? item : it)));
@@ -211,13 +238,17 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
               <TagFilters groups={groups} picked={picked} counts={perTag} onToggle={toggleTag} />
             </div>
           )}
-          {canEdit && <label className="flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded px-2.5 py-2 text-sm text-gray-700 hover:bg-gray-200 focus-within:ring-2 focus-within:ring-blue-500 @lg/window:mt-auto">
+          {canEdit && (
+            <button type="button" onClick={startAdding} className="flex shrink-0 items-center whitespace-nowrap rounded px-2.5 py-2 text-left text-sm text-gray-700 hover:bg-gray-200 @lg/window:mt-auto @lg/window:py-1">Add a link</button>
+          )}
+          {canEdit && <label className="flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded px-2.5 py-2 text-sm text-gray-700 hover:bg-gray-200 focus-within:ring-2 focus-within:ring-blue-500 @lg/window:py-1">
             Import a file
             <input ref={picker} id="import" type="file" accept=".md,.txt,.json" onChange={importFile} className="sr-only" />
           </label>}
         </aside>
 
         <section className={`${current ? "hidden" : "flex"} min-h-0 flex-col border-gray-200 @lg/window:flex @lg/window:border-r`} aria-label={`List of ${many}`}>
+          {adding && <AddLink one={one} onAdd={addLink} onClose={() => setAdding(false)} />}
           <div className="grid shrink-0 gap-2 border-b border-gray-200 p-3">
             <Input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder={dashboard.recipe ? "Search names and ingredients" : `Search ${many}`} aria-label={`Search ${many}`}
@@ -266,7 +297,7 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] leading-snug">{r.title}</span>
                       <span className={`mt-0.5 flex justify-between gap-3 text-small ${active ? "text-white" : "text-gray-600"}`}>
-                        <span className="truncate">@{r.account}</span>
+                        <span className="truncate">{r.account ? `@${r.account}` : ""}</span>
                         {fact && <span className="shrink-0 tabular-nums">{fact}</span>}
                       </span>
                     </span>
@@ -277,7 +308,7 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
             {!shown.length && (
               <li className="grid justify-items-start gap-3 p-6 font-sans text-gray-700">
                 {items.length === 0 ? (
-                  canEdit ? `Nothing here yet. Import the file Muse made from your ${dashboard.folder} folder to fill this in.` : "Nothing here yet."
+                  canEdit ? `Nothing here yet. Import the file Muse made from your ${dashboard.folder} folder, or add a link.` : "Nothing here yet."
                 ) : (
                   <>
                     <p>No {many} match all of that.</p>
@@ -291,7 +322,7 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
 
         <section className={`${current ? "block" : "hidden"} row-span-2 min-h-0 @lg/window:row-span-1 @lg/window:block`}>
           {current ? (
-            <Item key={current.id} item={current} dashboard={dashboard} canEdit={canEdit} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} />
+            <Item key={current.id} item={current} dashboard={dashboard} canEdit={canEdit} ai={aiAt[current.id]} onAskAi={() => askAi(current.id)} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} />
           ) : (
             <div className="grid h-full place-content-center p-8 text-center">
               <BigTitle className="text-[clamp(2rem,4vw,3.5rem)]">{dashboard.title}</BigTitle>

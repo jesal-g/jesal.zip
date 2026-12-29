@@ -237,6 +237,32 @@ async def clicks():
         await pg.wait_for_timeout(500)
         ok("removing a post works", len((await s.api("/api/dashboards?d=recipes"))["items"]) == len(items) - 1)
 
+        # Adding by link
+        async def paste(link):
+            await pg.locator("header").first.get_by_role("button", name="Add a link").click()
+            await R.get_by_label("Add a recipe from YouTube or Instagram").fill(link)
+            await pg.keyboard.press("Enter")
+            await pg.wait_for_timeout(500)
+        await paste("https://example.com/soup")
+        ok("a link from somewhere else says so", "isn't a link to a YouTube video" in await R.get_by_role("alert").inner_text())
+        await R.get_by_role("button", name="Cancel").click()
+        await paste("https://youtu.be/madeupvid01")
+        words = await R.inner_text()
+        ok("a YouTube link becomes a recipe", "2 salmon fillets" in words and "@madeup-kitchen" in words and "Open on YouTube" in words and "AI wrote" not in words)
+        ok("and plays in YouTube's player", await R.locator('iframe[src="https://www.youtube-nocookie.com/embed/madeupvid01"]').count() == 1)
+        await paste("https://www.youtube.com/shorts/madeupvid02")
+        ok("you can see AI at work", "watching the video" in await R.inner_text())
+        await R.get_by_role("heading", name="Grandma's Tomato Pasta").wait_for(timeout=8000)
+        ok("and what it wrote is marked", "AI wrote this" in await R.inner_text() and "300 g spaghetti" in await R.inner_text())
+        await paste("https://youtu.be/madeupvid05")
+        await R.get_by_role("alert").wait_for(timeout=8000)
+        ok("a used up free limit says so, and you can still write it", "free limit" in await R.get_by_role("alert").inner_text() and await R.get_by_role("button", name="Write the recipe").count() == 1)
+        await paste("https://www.instagram.com/reel/NewSave1/")
+        ok("an Instagram link is saved with what's known", "only the link is saved" in await R.inner_text())
+        await paste("https://youtu.be/madeupvid01")
+        ok("pasting one that's here opens it", "already here" in await R.inner_text() and pg.url.endswith("#yt-madeupvid01"))
+        await R.get_by_role("link", name="recipes", exact=True).click()
+
         # Windows
         a = await s.box(name)
         await s.drag(a[0] + a[2] - 2, a[1] + 400, -500, 0)

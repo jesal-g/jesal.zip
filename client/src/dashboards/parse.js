@@ -18,7 +18,7 @@ const NOTE_HEAD = /^(?:notes?|tips?|storage|macros?|nutrition|calories|announcem
 const COOKING_VERB =
   /^(?:then\s+|next,?\s+|now,?\s+|once\s+|while\s+|after\s+|in an?\s+|on an?\s+|to an?\s+|using\s+|when\s+|start by\s+|first,?\s+|finally,?\s+|let\s+|make\s+|add\s+|mix\s+|stir\s+|cook\s+|bake\s+|heat\s+|preheat\s+|pre-heat\s+|combine\s+|whisk\s+|blend\s+|place\s+|put\s+|pour\s+|slice\s+|cut\s+|chop\s+|marinate\s+|serve\s+|season\s+|toss\s+|fry\s+|air ?fry\s+|boil\s+|simmer\s+|remove\s+|take\s+|cover\s+|spread\s+|top\s+|roll\s+|fold\s+|drizzle\s+|garnish\s+|wash\s+|rinse\s+|drain\s+|sear\s+|saute\s+|sauté\s+|roast\s+|grill\s+|flip\s+|transfer\s+|refrigerate\s+|freeze\s+|chill\s+|rest\s+|set\s+|bring\s+|reduce\s+|turn\s+|return\s+|dip\s+|coat\s+|dredge\s+|assemble\s+|layer\s+|knead\s+|form\s+|shape\s+|divide\s+|press\s+|melt\s+|soak\s+|grate\s+|mash\s+|peel\s+|sprinkle\s+|brush\s+|wrap\s+|stuff\s+|fill\s+|microwave\s+|warm\s+|toast\s+|prepare\s+|prep\s+|allow\s+|keep\s+|throw\s+|crack\s+|beat\s+|strain\s+|spray\s+|line\s+|store\s+|repeat\s+|finish\s+|switch\s+|oil\s+|use\s+|dice\s+|pat\s+|lay\s+|scoop\s+|adjust\s+|leave\s+|poke\s+|squeeze\s+|continue\s+|deglaze\s+|enjoy\b)/i;
 const PROMO =
-  /(link in (?:my )?bio|𝐁𝐢𝐨|cookbooks?\b|follow (?:me|for|@)|comment\s+["“”'‘’]|dm me|\bebook\b|discount code|recipes in (?:my )?bio|% off|save (?:this|for later)|tag me|let me know|substack|newsletter|patreon|subscribe)/i;
+  /(link in (?:my )?bio|𝐁𝐢𝐨|cookbooks?\b|follow (?:me|for|@)|comment\s+["“”'‘’]|dm me|\bebook\b|discount code|recipes in (?:my )?bio|% off|save (?:this|for later)|tag me|let me know|substack|newsletter|patreon|subscribe|link(?:ed)? in (?:the )?(?:bio|description)|linked in|i.?ll (?:send|dm) (?:it|you)|drop (?:me )?a (?:comment|dm)|send me a (?:dm|message)|\bhmu\b|follow along|are you following|full recipe.{0,60}(?:https?:|website)|to find the full recipe)/i;
 
 // "10g Carbs", "Protein: 49g", "Serves 4": facts about the dish, not part of it
 const NUTRITION =
@@ -209,5 +209,3 @@ export function parseMuseExport(text) {
     })
     .filter((x) => x.link || x.caption);
 }
-
-export const reelId = (link) => (String(link || "").match(/instagram\.com\/(?:[\w.]+\/)?(?:reels?|p|tv)\/([\w-]+)/) || [])[1] || null;

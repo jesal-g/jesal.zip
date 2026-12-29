@@ -6,12 +6,13 @@ import { readDraft } from "./drafts";
 import { toGrams } from "./grams";
 import Button from "../ui/Button";
 import Link from "../ui/Link";
+import Message from "../ui/Message";
 import { Chip } from "../ui/Tag";
 import { BigTitle, Heading } from "../ui/Title";
 import { tint } from "../ui/colors";
 import { Check, Field, Input, Select } from "../ui/fields";
 import { tagLabel } from "./filters";
-import { sourceOf } from "./source";
+import { isWide, isYouTube, sourceOf } from "./source";
 import { MAX_TAG } from "./templates";
 import { useIsFront } from "../desktop/windows";
 import "./post.css";
@@ -89,7 +90,9 @@ const SavedVideo = ({ item, getVideo }) => {
 
 const Player = ({ item, getVideo }) => {
   const front = useIsFront("dashboards");
-  const { name } = sourceOf(item);
+  const { name, embed } = sourceOf(item);
+  // YouTube videos are the shape of the video. Instagram's player has a post around it
+  const shape = isWide(item) ? "aspect-video" : isYouTube(item) ? "post-frame" : "h-[600px]";
   if (!item.link) return <p className="font-sans text-sm text-gray-700">{name} gave no link for this one, so there&apos;s no video.</p>;
   return (
     <div>
@@ -98,14 +101,15 @@ const Player = ({ item, getVideo }) => {
       ) : front ? (
         <iframe
           key={item.id}
-          src={`${item.link}embed/`}
+          src={embed(item)}
           title={`${name} video: ${item.title}`}
           allow="encrypted-media; fullscreen; picture-in-picture"
+          referrerPolicy="strict-origin-when-cross-origin"
           loading="lazy"
-          className="h-[600px] w-full rounded-lg border border-gray-200 bg-gray-100"
+          className={`${shape} w-full rounded-lg border border-gray-200 bg-gray-100`}
         />
       ) : (
-        <div className="h-[600px] w-full rounded-lg bg-gray-100" /> // Their player can't be paused from here, only taken away
+        <div className={`${shape} w-full rounded-lg bg-gray-100`} /> // Their player can't be paused from here, only taken away
       )}
       <Link href={item.link} className="mt-1 inline-block py-1.5 text-sm">Open on {name}</Link>
     </div>
@@ -177,6 +181,11 @@ const EditForm = ({ item, dashboard, groups, onSave, onRemove, onClose }) => {
   );
 };
 
+const notWritten = (item) => {
+  if (item.waiting) return "Instagram doesn't let the site read this post, so only the link is saved. Watch the video and write the recipe, or give it a name with Edit.";
+  return `This one isn't written out yet: the ${isYouTube(item) ? "description" : "caption"} has no ingredient list.`;
+};
+
 // Copies the address of this post. Whoever opens it sees it right away, and its name shows when you send it
 const CopyLink = ({ slug, id }) => {
   const [copied, setCopied] = useState(false);
@@ -198,7 +207,8 @@ const CopyLink = ({ slug, id }) => {
 };
 
 // One saved post, opened: name, video, and the recipe when the caption has one
-const Item = ({ item, dashboard, canEdit, groups, getVideo, grams, setGrams, onTag, onSave, onRemove, onBack }) => {
+// ai: "busy" while AI watches the video, or what went wrong
+const Item = ({ item, dashboard, canEdit, ai, onAskAi, groups, getVideo, grams, setGrams, onTag, onSave, onRemove, onBack }) => {
   const [tab, setTab] = useState("recipe"); // narrow windows show one side at a time
   const [editing, setEditing] = useState(false);
   const [writing, setWriting] = useState(() => canEdit && Boolean(readDraft(dashboard.slug, item.id))); // editing the recipe itself
@@ -221,16 +231,16 @@ const Item = ({ item, dashboard, canEdit, groups, getVideo, grams, setGrams, onT
       <header className="px-4 pb-5 pt-3 @sm/window:px-6" style={{ background: tint(kind.color) }}>
         <div className="flex items-center justify-between gap-2 text-sm">
           <button type="button" onClick={onBack} className="-ml-2 rounded px-2 py-2 hover:bg-white/60 @lg/window:hidden">‹ Back to list</button>
-          <span className="hidden @lg/window:block">{kind.label}{canEdit && item.recipe ? ", your version" : ""}</span>
+          <span className="hidden @lg/window:block">{kind.label}{canEdit && item.recipe && !item.ai ? ", your version" : ""}</span>
           <span className="-mr-2 flex gap-1">
             <CopyLink slug={dashboard.slug} id={item.id} />
             {canEdit && <button type="button" onClick={() => setEditing(!editing)} aria-expanded={editing} className="rounded px-2 py-2 hover:bg-white/60">Edit</button>}
           </span>
         </div>
         <BigTitle className="mt-1">{item.title}</BigTitle>
-        <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm empty:hidden">
           {item.account && (
-            <Link href={sourceOf(item).creator(item.account)}>@{item.account}</Link>
+            <Link href={sourceOf(item).creator(item)}>@{item.account}</Link>
           )}
           {facts.map((f) => <span key={f}>{f}</span>)}
         </p>
@@ -253,7 +263,7 @@ const Item = ({ item, dashboard, canEdit, groups, getVideo, grams, setGrams, onT
       </header>
 
       <div className="post-tabs sticky top-0 z-10 flex border-b border-gray-200 bg-white text-sm" role="tablist">
-        {[["recipe", written || writing || !canEdit ? "Recipe" : "Caption"], ["video", "Video"]].map(([id, label]) => (
+        {[["recipe", written || writing || !canEdit || !item.caption || ai ? "Recipe" : isYouTube(item) ? "Description" : "Caption"], ["video", "Video"]].map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={(e) => openTab(id, e.currentTarget)}
             className={`flex-1 py-3 ${tab === id ? "border-b-2 border-gray-800 font-bold" : "text-gray-700"}`}>
             {label}
@@ -261,7 +271,7 @@ const Item = ({ item, dashboard, canEdit, groups, getVideo, grams, setGrams, onT
         ))}
       </div>
 
-      <div className="post-cols grid gap-8 p-4 @sm/window:p-6">
+      <div className={`post-cols grid gap-8 p-4 @sm/window:p-6 ${isWide(item) ? "post-wide" : ""}`}>
         <div className="post-side min-w-0" data-off={tab === "recipe" ? undefined : ""}>
           {writing && canWrite && (
             <RecipeEditor slug={dashboard.slug} id={item.id} recipe={recipe} onSave={onSave} onClose={() => setWriting(false)}
@@ -269,6 +279,9 @@ const Item = ({ item, dashboard, canEdit, groups, getVideo, grams, setGrams, onT
           )}
           {!(writing && canWrite) && (
             <>
+              {item.ai && (
+                <div className="mb-5"><Message>AI wrote this from the video. Check it before you cook, amounts and times above all.</Message></div>
+              )}
               {recipe.ingredients.length > 0 && (
                 <section>
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -301,12 +314,22 @@ const Item = ({ item, dashboard, canEdit, groups, getVideo, grams, setGrams, onT
                   </ol>
                 </section>
               )}
-              {written && !recipe.steps.length && <p className="mt-6 font-sans text-gray-700">No steps yet. The caption doesn&apos;t list any, so they&apos;re in the video.</p>}
+              {written && !recipe.steps.length && <p className="mt-6 font-sans text-gray-700">No steps yet. They&apos;re in the video.</p>}
               {written && canEdit && <Button look="second" onClick={() => setWriting(true)} className="mt-7">Edit ingredients and steps</Button>}
               {canWrite && !written && (
                 <div className="grid justify-items-start gap-3 rounded bg-gray-100 p-4 font-sans">
-                  <p>This one isn&apos;t written out yet: the caption has no ingredient list.</p>
-                  <Button onClick={() => setWriting(true)} className="font-mono">Write the recipe</Button>
+                  {ai === "busy" ? (
+                    <p role="status">Google&apos;s AI is watching the video to write this down. It can take a minute, and you can keep browsing.</p>
+                  ) : (
+                    <>
+                      <p>{notWritten(item)}</p>
+                      {ai && <p role="alert" className="text-red-700">{ai}</p>}
+                      <div className="flex flex-wrap gap-2 font-mono">
+                        <Button onClick={() => setWriting(true)}>Write the recipe</Button>
+                        {isYouTube(item) && <Button look="second" onClick={onAskAi}>Have AI write it</Button>}
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </>
@@ -315,11 +338,11 @@ const Item = ({ item, dashboard, canEdit, groups, getVideo, grams, setGrams, onT
             !written && <p className="font-sans text-gray-700">{hasOne ? "This one isn't written out. The recipe is in the video." : "There's no recipe for this one. It's all in the video."}</p>
           ) : written ? (
             <details className="mt-7 border-t border-gray-200 pt-3 font-sans">
-              <summary className="cursor-pointer py-1 font-mono text-sm">Original caption</summary>
+              <summary className="cursor-pointer py-1 font-mono text-sm">Original {isYouTube(item) ? "description" : "caption"}</summary>
               <p className="mt-2 max-w-prose whitespace-pre-wrap text-gray-800 [overflow-wrap:anywhere]">{linked(item.caption)}</p>
             </details>
           ) : (
-            <p className="mt-4 max-w-prose whitespace-pre-wrap font-sans leading-relaxed [overflow-wrap:anywhere]">{item.caption ? linked(item.caption) : "This post has no caption."}</p>
+            !item.waiting && <p className="mt-4 max-w-prose whitespace-pre-wrap font-sans leading-relaxed [overflow-wrap:anywhere]">{item.caption ? linked(item.caption) : `This one has no ${isYouTube(item) ? "description" : "caption"}.`}</p>
           )}
         </div>
         <div className="post-side post-video" data-off={tab === "video" ? undefined : ""}>

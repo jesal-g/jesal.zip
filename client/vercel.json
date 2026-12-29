@@ -12,6 +12,7 @@
   ],
   "functions": {
     "api/run.js": { "maxDuration": 60 },
+    "api/dashboards.js": { "maxDuration": 60 },
     "api/dashboard-video.js": { "maxDuration": 60 }
   }
 }
