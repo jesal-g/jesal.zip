@@ -33,11 +33,24 @@ function slide(box, id, away) {
   return box.animate(away ? frames : frames.reverse(), { duration: 220, easing: away ? "ease-in" : "ease-out" }).finished.catch(() => {});
 }
 
+// The parts before the last are links back
+const Path = ({ parts, className = "", linkClass = "" }) => (
+  <nav aria-label="Path" className={`flex min-w-0 gap-1.5 overflow-hidden whitespace-nowrap ${className}`}>
+    {parts.map((p, i) => (
+      <span key={i} className={`flex items-center gap-1.5 ${i === parts.length - 1 ? "min-w-0" : "shrink-0"}`}>
+        {i > 0 && <span aria-hidden="true">›</span>}
+        {p.href ? <Link href={p.href} target="_self" className={linkClass}>{p.label}</Link> : <span className="truncate" aria-current="page">{p.label}</span>}
+      </span>
+    ))}
+  </nav>
+);
+
 // The one window everything on the site is in.
 //   id      its name in apps.js
 //   title   what the title bar says: a file name, or the path of the page it shows
 //   tab     what the browser tab says while this window is in front
-//   path    apps only: the trail along the bottom, [{label, href?}]
+//   path    apps only: where you are, [{label, href?, long?}]. It's along the bottom, and on a phone in the title bar,
+//           without jesal.zip (the zip in the menu bar) and without a part marked long
 //   status  apps only: a short fact at the bottom right
 // Its content fills it and does its own scrolling. Lay it out with @sm/window: and @lg/window: rather than sm:
 // and lg:, because a window can be narrow on a wide screen.
@@ -127,7 +140,8 @@ const Window = ({ id, title, tab, path, status, children }) => {
       style={size.phone ? { zIndex: win.z, ...(flows ? {} : { top: PHONE_MENU, bottom: PHONE_DOCK }) } : { zIndex: win.z, left: place.x, top: place.y, width: place.w, height: place.h }}
     >
       <TitleBar
-        title={title}
+        title={size.phone && path ? <Path parts={path.slice(1).filter((p) => !p.long)} className="justify-center" linkClass="py-2.5" /> : title}
+        name={title}
         close={close}
         minimize={minimize}
         expand={expand}
@@ -139,18 +153,7 @@ const Window = ({ id, title, tab, path, status, children }) => {
       <div className={`window-body relative min-h-0 flex-1 ${flows ? "window-body-flows" : ""}`}>{children}</div>
       {path && (
         <div className="hidden shrink-0 items-center gap-4 border-t border-gray-200 bg-gray-100 px-3 py-1 text-small text-gray-700 sm:flex">
-          <nav aria-label="Path" className="flex min-w-0 flex-1 gap-1.5 overflow-hidden whitespace-nowrap">
-            {path.map((p, i) => (
-              <span key={i} className={`flex gap-1.5 ${i === path.length - 1 ? "min-w-0" : "shrink-0"}`}>
-                {i > 0 && <span className="text-gray-600">›</span>}
-                {p.href ? (
-                  <Link href={p.href} target="_self">{p.label}</Link>
-                ) : (
-                  <span className="truncate">{p.label}</span>
-                )}
-              </span>
-            ))}
-          </nav>
+          <Path parts={path} className="flex-1" />
           {status && <span className="shrink-0">{status}</span>}
         </div>
       )}

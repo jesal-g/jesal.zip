@@ -292,7 +292,6 @@ const Drill = ({ drill }) => {
   return (
     <div className="flex h-full flex-col overflow-y-auto @lg/window:overflow-hidden">
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-gray-200 px-4 py-2 text-sm">
-        <Link href="/tracker" className="@sm/window:hidden">tracker</Link>
         <span className="truncate font-bold">{drill.num} {drill.title}</span>
         <span className={`ml-auto tabular-nums ${late ? "text-red-700" : ""}`}>
           {clock(seconds)} of {drill.minutes} min{late ? ", over time" : ""}
