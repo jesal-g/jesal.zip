@@ -241,6 +241,17 @@ async def clicks():
         await pg.wait_for_timeout(500)
         ok("removing a post works", len((await s.api("/api/dashboards?d=recipes"))["items"]) == len(items) - 1)
 
+        # Names from AI
+        await R.locator("button[data-id=Fake0000002]").click()
+        await R.get_by_role("button", name="Edit", exact=True).click()
+        await R.get_by_role("button", name="Have AI name it").click()
+        await pg.wait_for_function("document.querySelector('#edit-title')?.value === 'Corn and Chicken Bowl'", timeout=15000)
+        ok("AI can name a post again, and pick its category", await R.locator("#edit-kind").input_value() == "mains" and await R.get_by_role("heading", name="Corn and Chicken Bowl").count() == 1)
+        await R.locator("#edit-title").fill("Smashed Turkey Tacos")
+        await R.locator("#edit-kind").select_option("wraps")
+        await R.get_by_role("button", name="Save", exact=True).click()
+        await pg.wait_for_timeout(400)
+
         # Browsing by picture
         await R.get_by_role("button", name="Pictures", exact=True).click()
         wall = R.get_by_label("Pictures of recipes")

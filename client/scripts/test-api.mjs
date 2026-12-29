@@ -279,6 +279,25 @@ r = await call(video, { query: v }); assert(r.status === 401, "and the saved vid
 r = await call(dashboards, { query: d }); assert(!JSON.stringify(r.data.items).includes('"video"') && r.data.items.find((it) => it.id === "AAA").still === true, "visitors only hear that there's a still");
 cdn = { ...cdn, bytes: await sampleVideo(0.3) }; r = await call(video, { method: "POST", query: { ...d, id: "BBB" }, key: process.env.SYNC_KEY, body: { from } }); assert(r.data.saved && bucket.has("/videos/recipes/BBB.jpg"), "a new video gets its pictures right away, even a very short one");
 await call(dashboards, { method: "DELETE", query: { ...d, id: "BBB" }, cookie });
+// Names and categories from AI
+process.env.GEMINI_API_KEY = "ai-key";
+const send = (id, caption) => call(sync, { method: "POST", query: d, key: process.env.SYNC_KEY, body: { items: [{ link: reel(id), account: "cook", caption }] } });
+const saved = async (id) => (await call(dashboards, { query: d, cookie })).data.items.find((it) => it.id === id);
+const nameIt = (id, who = cookie) => call(dashboards, { method: "POST", query: d, cookie: who, body: { name: id } });
+await send("Hook1", "you need to try this one tonight"); r = await saved("Hook1");
+assert(r.kind === "mains" && r.guessed === true, "a save that matches no words isn't filed under Not recipes", r);
+cdn = { ...cdn, bytes: await sampleVideo(2) }; await call(video, { method: "POST", query: { ...d, id: "Hook1" }, key: process.env.SYNC_KEY, body: { from } }); r = await saved("Hook1");
+assert(r.title === "Corn and Chicken Bowl" && !r.guessed && r.video.pictures, "when its video arrives, AI names it from the caption and the video", r);
+assert((asked.at(-1).body.match(/inline_data/g) || []).length === 6 && asked.at(-1).url.includes("flash-lite"), "with six moments of the video, on the model with the bigger free limit");
+await send("Hook2", "comment “PIE” and I’ll DM you every last detail about this made-up mushroom pie that I tested over and over this month!\nWhy is it so good?"); r = await saved("Hook2");
+assert(!/comment/i.test(r.title), "asking for a comment is never the name", r.title);
+r = await nameIt("Hook2", null); assert(r.status === 401, "naming needs sign-in");
+r = await nameIt("Hook2"); assert(r.data.item.title === "Mushroom Pie" && r.data.item.kind === "wraps", "without a video the caption has to do");
+await send("Hook3", "nameless dinner"); r = await nameIt("Hook3"); assert(r.data.item.title === "nameless dinner" && r.data.item.kind === "mains" && !r.data.item.guessed, "when AI can't tell, nothing changes");
+await send("Hook4", "yum yum yum"); await call(dashboards, { method: "PATCH", query: { ...d, id: "Hook4" }, cookie, body: { title: "My stew" } }); assert(!("guessed" in (await saved("Hook4"))), "a name you give is yours");
+r = await call(dashboards, { query: d }); assert(!JSON.stringify(r.data.items).includes("guessed"), "visitors don't see any of that");
+for (const id of ["Hook1", "Hook2", "Hook3", "Hook4"]) await call(dashboards, { method: "DELETE", query: { ...d, id }, cookie });
+delete process.env.GEMINI_API_KEY; asked.length = 0;
 await call(dashboards, { method: "DELETE", query: v, cookie }); assert(bucket.size === 0, "removing a post deletes its video too");
 await call(dashboards, { method: "POST", query: d, cookie, body: { items: [soup] } });
 const batch = (from) => Array.from({ length: 100 }, (_, i) => ({ link: reel(`P${from + i}`), account: "a", caption: "x" }));

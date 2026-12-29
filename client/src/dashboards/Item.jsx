@@ -116,7 +116,7 @@ const Player = ({ item, getVideo }) => {
   );
 };
 
-const EditForm = ({ item, dashboard, groups, onSave, onRemove, onClose }) => {
+const EditForm = ({ item, dashboard, groups, onSave, onName, onRemove, onClose }) => {
   const [title, setTitle] = useState(item.title);
   const [kind, setKind] = useState(item.kind);
   const [tags, setTags] = useState(item.tags);
@@ -137,6 +137,17 @@ const EditForm = ({ item, dashboard, groups, onSave, onRemove, onClose }) => {
   };
   const listed = new Set(groups.flatMap((g) => g.tags).map((t) => t.id));
   const extra = tags.filter((t) => !listed.has(t));
+  const [naming, setNaming] = useState(false);
+  const nameIt = async () => {
+    setNaming(true);
+    try {
+      const named = await onName();
+      setTitle(named.title);
+      setKind(named.kind);
+    } finally {
+      setNaming(false);
+    }
+  };
   const run = (fn) => async (e) => {
     e.preventDefault();
     setError("");
@@ -151,6 +162,10 @@ const EditForm = ({ item, dashboard, groups, onSave, onRemove, onClose }) => {
       <Field label="Name">
         <Input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
       </Field>
+      <div className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button look="second" onClick={run(nameIt)} disabled={naming}>{naming ? "Looking at it…" : "Have AI name it"}</Button>
+        <span className="font-sans text-gray-700">Picks a name and category from the {isYouTube(item) ? "description" : "caption and video"}.</span>
+      </div>
       <Field label="Category">
         <Select id="edit-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
           {dashboard.kinds.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
@@ -208,7 +223,7 @@ const CopyLink = ({ slug, id }) => {
 
 // One saved post, opened: name, video, and the recipe when the caption has one
 // ai: "busy" while AI watches the video, or what went wrong
-const Item = ({ item, dashboard, canEdit, ai, onAskAi, groups, getVideo, grams, setGrams, onTag, onSave, onRemove, onBack, from = "list" }) => {
+const Item = ({ item, dashboard, canEdit, ai, onAskAi, onName, groups, getVideo, grams, setGrams, onTag, onSave, onRemove, onBack, from = "list" }) => {
   const [tab, setTab] = useState("recipe"); // narrow windows show one side at a time
   const [editing, setEditing] = useState(false);
   const [writing, setWriting] = useState(() => canEdit && Boolean(readDraft(dashboard.slug, item.id))); // editing the recipe itself
@@ -259,7 +274,7 @@ const Item = ({ item, dashboard, canEdit, ai, onAskAi, groups, getVideo, grams, 
             )}
           </div>
         )}
-        {editing && <EditForm key={item.id} item={item} dashboard={dashboard} groups={groups} onSave={onSave} onRemove={onRemove} onClose={() => setEditing(false)} />}
+        {editing && <EditForm key={item.id} item={item} dashboard={dashboard} groups={groups} onSave={onSave} onName={onName} onRemove={onRemove} onClose={() => setEditing(false)} />}
       </header>
 
       <div className="post-tabs sticky top-0 z-10 flex border-b border-gray-200 bg-white text-sm" role="tablist">

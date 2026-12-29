@@ -52,6 +52,7 @@ export function cleanItem(raw, template) {
     caption,
     title,
     kind: known ? raw.kind : guessKind(template, title, caption),
+    ...(known || text(raw.title, 120) ? {} : { guessed: true }), // naming.js does better
     // Only stored when given. Without it, the template's rules tag the post each time it's shown
     ...(Array.isArray(raw.tags) ? { tags: cleanTags(raw.tags) } : {}),
   };
@@ -77,6 +78,7 @@ export async function addItems(slug, template, list, now = Date.now()) {
       const filled = { ...item, ...here, caption: item.caption, account: item.account, title: named ? here.title : item.title };
       if (here.kind === template.kinds[0].id) filled.kind = item.kind;
       delete filled.waiting;
+      if (named) delete filled.guessed;
       fresh.set(item.id, filled);
       continue;
     }
@@ -93,6 +95,7 @@ export async function editItem(slug, template, id, change) {
   if (!item) return null;
   const title = text(change?.title, 120);
   if (title) item.title = title;
+  if (title || change?.kind) delete item.guessed; // yours now
   if (template.kinds.some((k) => k.id === change?.kind)) item.kind = change.kind;
   if (Array.isArray(change?.tags)) item.tags = cleanTags(change.tags);
   if (change && "recipe" in change) {

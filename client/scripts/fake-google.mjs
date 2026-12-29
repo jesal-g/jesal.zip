@@ -25,6 +25,13 @@ export async function fakeGoogle(address, options = {}) {
   }
   if (url.hostname === "generativelanguage.googleapis.com") {
     asked.push({ url: String(address), body, key: options.headers["x-goog-api-key"] });
+    // Naming a post (api/_lib/naming.js): it sees the caption and, when there's a saved video, pictures
+    if (body.includes("Name now:")) {
+      if (body.includes("nameless")) return answer(200, { candidates: [{ content: { parts: [{ text: '{"title":"","kind":"nonsense"}' }] } }] });
+      const pictures = (body.match(/inline_data/g) || []).length;
+      const name = pictures ? { title: "Corn and Chicken Bowl 🌽", kind: "mains" } : { title: "Mushroom Pie", kind: "wraps" };
+      return answer(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(name) }] } }] });
+    }
     if (body.includes("madeupvid05")) return answer(429, { error: { message: "quota" } });
     const recipe = body.includes("madeupvid04")
       ? { title: "", ingredients: [], steps: [] }
