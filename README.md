@@ -12,6 +12,7 @@ description.
 | URL | HTML | Window |
 | --- | --- | --- |
 | `jesal.zip` | `client/index.html` | `src/home/`: click the zip and it "unzips" into README, photo and resume. |
+| `jesal.zip/resume.pdf` | none | `api/resume.js`: the resume in Google Docs as a PDF, always the latest version. |
 | `jesal.zip/tracker` | `client/tracker/index.html` | `src/tracker/`: spaced-repetition tracker for NeetCode problems and coding drills, saved to a database behind a Google Authenticator login. |
 | `jesal.zip/tracker/drill?id=cpp-log-line` | `client/tracker/drill/index.html` | `src/tracker/drill/`: one drill, with the question on the left and a blank editor and tests on the right. |
 | `jesal.zip/insta-dashboards/recipes` | `client/insta-dashboards/index.html` | `src/insta/`: saved Instagram posts as a searchable dashboard, behind the tracker's login. |
@@ -59,6 +60,17 @@ It only stays open if that browser still holds problems from before the database
 storage can't be read from another address. The subdomain is a CNAME at Porkbun pointing to Vercel,
 plus an entry under the Vercel project's Domains settings. Keep both.
 
+## Resume
+
+The resume window and `jesal.zip/resume.pdf` both come from one Google Doc, so changing the doc is the only step. A change shows
+up within a few minutes, with no deploy.
+
+- `api/resume.js` asks Google for the doc as a PDF. Vercel keeps the answer for two minutes. The last good version is also saved in
+  the Redis hash `site:resume` and sent when Google doesn't answer.
+- **Setup:** share the doc as "Anyone with the link" and "Viewer", and put its id (the long part of its address) in `RESUME_DOC_ID` in
+  Vercel. The id isn't in this repo and isn't sent to visitors.
+- `src/home/PdfPages.jsx` draws the PDF with pdf.js.
+
 ## Instagram dashboards
 
 Each dashboard mirrors one Instagram saved folder. The page draws whatever its template says
@@ -95,7 +107,7 @@ file.** [client/drills/README.md](client/drills/README.md) has the steps and the
 
 ## Backend
 
-`client/api/` holds Vercel serverless functions (login, session, problems, inbox, settings, patterns, run) backed by Upstash
+`client/api/` holds Vercel serverless functions (12, the most the free plan allows, so add to one rather than making a new one) backed by Upstash
 Redis. The Redis keys start with `lc:` from when this tracked only LeetCode; renaming them would lose the data. Only one person can sign in: whoever has the authenticator secret.
 
 Setup, once:

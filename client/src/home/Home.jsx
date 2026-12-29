@@ -5,8 +5,8 @@ import { useDesktopSize } from "../desktop/layout";
 import { useWindows } from "../desktop/windows";
 import BouncingZip from "./BouncingZip";
 import ImageWindow from "./ImageWindow";
-import ProjectsWindow from "./ProjectsWindow";
 import ReadMeWindow from "./ReadMeWindow";
+import ResumeWindow from "./ResumeWindow";
 import UncompressWindow from "./UncompressWindow";
 
 // "zipped" -> "opening" -> "open". Kept outside the component so it's still open when you come back,
@@ -49,7 +49,7 @@ const Home = ({ here }) => {
     >
       <ReadMeWindow />
       <ImageWindow />
-      <ProjectsWindow />
+      <ResumeWindow />
     </motion.div>
   );
 };
