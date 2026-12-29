@@ -1,3 +1,5 @@
+import containerQueries from "@tailwindcss/container-queries";
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ["./index.html", "./tracker/**/*.html", "./insta-dashboards/**/*.html", "./src/**/*.{js,jsx,ts,tsx}"],
@@ -12,10 +14,12 @@ export default {
       fontSize: {
         small: ["13px", "20px"], // the smallest text there is
       },
+      // What's in a window lays itself out by the window's width, not the browser's: @sm/window:, @lg/window:
+      containers: { sm: "600px", lg: "960px", xl: "1400px" },
       fontFamily: {
         title: ['"Mona Sans"', "sans-serif"],
       },
     },
   },
-  plugins: [],
+  plugins: [containerQueries],
 };

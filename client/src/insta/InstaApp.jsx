@@ -62,7 +62,7 @@ const InstaApp = ({ url }) => {
   const path = [{ label: "jesal.zip", href: "/" }, { label: "insta-dashboards", href: current ? HOME : undefined }, ...(current ? [{ label: current }] : [])];
   return (
     <Window id="insta" title={`insta-dashboards${current ? `/${current}` : ""}`} tab={`${current || "insta dashboards"} · jesal.zip`} path={path}>
-      <div className="h-full overflow-y-auto p-5 sm:p-8">
+      <div className="h-full overflow-y-auto p-5 @sm/window:p-8">
         {(state.view === "loading" || state.view === "dashboard") && <p role="status">Loading…</p>}
         {state.view === "error" && (
           <div className="grid justify-items-start gap-3">

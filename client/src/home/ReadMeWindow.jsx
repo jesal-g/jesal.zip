@@ -96,7 +96,7 @@ const ReadMeWindow = () => {
     <Window id="readme" title="README.md" tab="jesal.zip">
       <div className="flex h-full flex-col items-center overflow-y-auto p-4 text-center [justify-content:safe_center] text-xl">
         <p>Hi, my name is</p>
-        <BigTitle className="text-4xl">Jesal Gandhi</BigTitle>
+        <BigTitle className="my-2 text-[clamp(2rem,min(16cqw,30cqh),7.5rem)] !leading-[0.95]">Jesal Gandhi</BigTitle>
         <p>software engineer</p>
         <Typewriter
           options={{

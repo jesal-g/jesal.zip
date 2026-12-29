@@ -41,9 +41,10 @@ const ProjectsWindow = () => {
 
   return (
     <Window id="resume" title="resume.pdf" tab="jesal.zip">
-      <div className="h-full overflow-y-auto p-4">
+      <div className="h-full overflow-y-auto p-5 @sm/window:p-7">
+      <div className="gap-10 @sm/window:columns-2">
         {projects.map((project) => (
-          <div key={project.title} className="mb-4">
+          <div key={project.title} className="mb-6 break-inside-avoid">
             <Heading>{project.title}</Heading>
             <p className="font-sans text-gray-700">{project.description}</p>
             <p className="text-small text-gray-600">{project.more_info}</p>
@@ -51,6 +52,7 @@ const ProjectsWindow = () => {
           </div>
         ))}
         <Button href="/resume.pdf" download="Jesal_Gandhi_Resume.pdf">Download resume</Button>
+      </div>
       </div>
     </Window>
   );

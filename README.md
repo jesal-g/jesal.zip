@@ -27,6 +27,9 @@ description.
 - **`router.js`** handles addresses. Ordinary `<a href="/tracker">` links are enough.
 - **`layout.js`** has the usual place of each window, and keeps moved ones on screen.
 
+A window can be narrow on a wide screen, so what's in it goes by the window's width: `@sm/window:` and `@lg/window:`
+instead of Tailwind's `sm:` and `lg:`, and `cqw`/`cqh` instead of `vw`/`vh`.
+
 An app keeps running while another one is in front of it. Use `useIsFront(id)` for anything that should stop
 (a timer, a video) or be read again when you come back.
 
