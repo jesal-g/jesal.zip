@@ -1,31 +1,49 @@
 import { isAuthed } from "./_lib/auth.js";
 import { MAX_ITEMS, addItems, editItem, getDashboards, getItems, removeItem } from "./_lib/dashboards.js";
+import { postPage } from "./_lib/page.js";
+import { forVisitors } from "../src/dashboards/visitor.js";
 
-// The dashboards, behind the same sign-in as the tracker.
+// The dashboards. Anyone can read a public one (src/dashboards/visitor.js says what they get). Everything else
+// needs the same sign-in as the tracker. A private dashboard and one that doesn't exist answer visitors the same way.
 // GET    /api/dashboards                    -> { dashboards: [{ ...template, count }] }
-// GET    /api/dashboards?d=recipes          -> { dashboard, items }
+// GET    /api/dashboards?d=recipes          -> { dashboard, items, canEdit }
+// GET    /api/dashboards?d=recipes&page=…   -> the web page of one post, for a link you share (vercel.json)
 // POST   /api/dashboards?d=recipes          {items: [{link, account, caption, title?, kind?, tags?}]} adds new posts
 // PATCH  /api/dashboards?d=recipes&id=…     {title?, kind?, tags?, recipe?}  recipe: null goes back to the caption
 // DELETE /api/dashboards?d=recipes&id=…     takes a post off the dashboard (Instagram isn't touched)
+const isPublic = (dashboard) => dashboard?.access === "public";
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  if (!isAuthed(req)) return res.status(401).json({ error: "Sign in first." });
+  const canEdit = isAuthed(req);
+  const refuse = () => res.status(401).json({ error: "Sign in first." });
+  if (req.method !== "GET" && !canEdit) return refuse();
   try {
     const dashboards = await getDashboards();
-    const { d, id } = req.query;
+    const { d, id, page } = req.query;
     if (!d) {
       if (req.method !== "GET") return res.status(405).json({ error: "GET only" });
       const list = await Promise.all(
-        Object.values(dashboards).map(async (t) => ({ ...t, count: Object.keys(await getItems(t.slug)).length }))
+        Object.values(dashboards)
+          .filter((t) => canEdit || isPublic(t))
+          .map(async (t) => ({ ...t, count: Object.keys(await getItems(t.slug)).length }))
       );
       return res.status(200).json({ dashboards: list });
     }
     const dashboard = Object.hasOwn(dashboards, d) ? dashboards[d] : null;
+
+    if (req.method === "GET" && page) {
+      const posts = isPublic(dashboard) ? await getItems(d) : {};
+      const post = Object.hasOwn(posts, page) ? posts[page] : null;
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      return res.status(200).send(await postPage(dashboard, d, page, post));
+    }
+    if (!canEdit && !isPublic(dashboard)) return refuse();
     if (!dashboard) return res.status(404).json({ error: "There's no dashboard at this address." });
 
     if (req.method === "GET") {
       const items = Object.values(await getItems(d)).sort((a, b) => b.at - a.at);
-      return res.status(200).json({ dashboard, items });
+      return res.status(200).json({ dashboard, items: canEdit ? items : items.map((it) => forVisitors(dashboard, it)), canEdit });
     }
     if (req.method === "POST") {
       const items = req.body?.items;

@@ -54,8 +54,8 @@ const SideButton = ({ active, onClick, color, label, count }) => (
 const HOME = "/dashboards";
 
 // One dashboard: categories, list, open post. Everything specific to it comes from `dashboard`.
-// open: the id of the open post, or ""
-const Dashboard = ({ dashboard, items, setItems, api, open }) => {
+// open: the id of the open post, or "". canEdit: you're signed in; visitors can only look
+const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
   const [kind, setKind] = useState("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("new");
@@ -66,7 +66,7 @@ const Dashboard = ({ dashboard, items, setItems, api, open }) => {
   const [message, setMessage] = useState("");
   const list = useRef(null);
   const picker = useRef(null);
-  useCommand("dashboards", "import", () => picker.current.click());
+  useCommand("dashboards", "import", canEdit ? () => picker.current.click() : null);
   const [one, many] = dashboard.item;
 
   const setGrams = (on) => {
@@ -81,7 +81,7 @@ const Dashboard = ({ dashboard, items, setItems, api, open }) => {
   const rows = useMemo(() => {
     const aside = new Set(dashboard.kinds.filter((k) => k.aside).map((k) => k.id));
     return items.map((it) => {
-      const numbers = dashboard.recipe ? parseMacros(it.caption) : {};
+      const numbers = dashboard.recipe && canEdit ? parseMacros(it.caption) : {}; // visitors get them with the post
       const own = it.recipe ? `${ingredientsToText(it.recipe.ingredients)} ${it.recipe.steps.join(" ")}` : "";
       return {
         ...it,
@@ -89,10 +89,10 @@ const Dashboard = ({ dashboard, items, setItems, api, open }) => {
         aside: aside.has(it.kind),
         tags: it.tags || autoTags(dashboard, it, numbers),
         written: dashboard.recipe && !aside.has(it.kind) && hasRecipe(recipeOf(it)),
-        haystack: `${it.title} @${it.account} ${own} ${it.caption}`.toLowerCase(),
+        haystack: `${it.title} @${it.account} ${own} ${it.caption || ""}`.toLowerCase(),
       };
     });
-  }, [items, dashboard]);
+  }, [items, dashboard, canEdit]);
 
   const counts = useMemo(() => {
     const c = { all: 0, written: 0 };
@@ -211,10 +211,10 @@ const Dashboard = ({ dashboard, items, setItems, api, open }) => {
               <TagFilters groups={groups} picked={picked} counts={perTag} onToggle={toggleTag} />
             </div>
           )}
-          <label className="flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded px-2.5 py-2 text-sm text-gray-700 hover:bg-gray-200 focus-within:ring-2 focus-within:ring-blue-500 @lg/window:mt-auto">
+          {canEdit && <label className="flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded px-2.5 py-2 text-sm text-gray-700 hover:bg-gray-200 focus-within:ring-2 focus-within:ring-blue-500 @lg/window:mt-auto">
             Import a file
             <input ref={picker} id="import" type="file" accept=".md,.txt,.json" onChange={importFile} className="sr-only" />
-          </label>
+          </label>}
         </aside>
 
         <section className={`${current ? "hidden" : "flex"} min-h-0 flex-col border-gray-200 @lg/window:flex @lg/window:border-r`} aria-label={`List of ${many}`}>
@@ -277,7 +277,7 @@ const Dashboard = ({ dashboard, items, setItems, api, open }) => {
             {!shown.length && (
               <li className="grid justify-items-start gap-3 p-6 font-sans text-gray-700">
                 {items.length === 0 ? (
-                  `Nothing here yet. Import the file Muse made from your ${dashboard.folder} folder to fill this in.`
+                  canEdit ? `Nothing here yet. Import the file Muse made from your ${dashboard.folder} folder to fill this in.` : "Nothing here yet."
                 ) : (
                   <>
                     <p>No {many} match all of that.</p>
@@ -291,7 +291,7 @@ const Dashboard = ({ dashboard, items, setItems, api, open }) => {
 
         <section className={`${current ? "block" : "hidden"} row-span-2 min-h-0 @lg/window:row-span-1 @lg/window:block`}>
           {current ? (
-            <Item key={current.id} item={current} dashboard={dashboard} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} />
+            <Item key={current.id} item={current} dashboard={dashboard} canEdit={canEdit} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} />
           ) : (
             <div className="grid h-full place-content-center p-8 text-center">
               <BigTitle className="text-[clamp(2rem,4vw,3.5rem)]">{dashboard.title}</BigTitle>

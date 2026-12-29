@@ -43,6 +43,7 @@ globalThis.fetch = async (url, opts) => {
   if (new URL(url).hostname.endsWith(".cdninstagram.com")) {
     return { ok: cdn.ok, headers: new Headers({ "content-type": cdn.type }), arrayBuffer: async () => cdn.bytes };
   }
+  if (String(url).startsWith("https://site.test/")) return new Response('<html><head><title>old</title></head><body><div id="root"></div></body></html>');
   if (String(url).startsWith("https://docs.google.com/")) {
     docUrl = String(url);
     if (doc === "down") throw new TypeError("fetch failed");
@@ -175,7 +176,7 @@ r = await call(run, { method: "POST", body: code, cookie }); assert(r.status ===
 const d = { d: "recipes" };
 const reel = (id) => `https://www.instagram.com/reel/${id}/`;
 const soup = { link: reel("AAA"), account: "@cook", caption: "Tomato Soup\n\nIngredients:\n2 cups tomatoes\n1 onion\n1 tbsp olive oil\n\nMethod\nCook the onion.\nAdd the tomatoes." };
-r = await call(dashboards); assert(r.status === 401, "dashboards need sign-in");
+r = await call(dashboards); assert(r.status === 200 && r.data.dashboards.map((t) => t.slug).join() === "recipes", "visitors see the public dashboards");
 r = await call(dashboards, { method: "POST", query: d, body: { items: [soup] } }); assert(r.status === 401, "adding posts needs sign-in");
 r = await call(dashboards, { cookie }); assert(r.data.dashboards[0].slug === "recipes" && r.data.dashboards[0].count === 0, "the recipes dashboard exists before anything is saved");
 r = await call(dashboards, { method: "POST", query: d, cookie, body: { items: [{ ...soup, title: "Soup", kind: "soups" }, { link: "javascript:alert(1)", account: "x", caption: "no reel" }, { link: null }, soup] } });
@@ -239,6 +240,31 @@ const batch = (from) => Array.from({ length: 100 }, (_, i) => ({ link: reel(`P${
 await call(dashboards, { method: "POST", query: d, cookie, body: { items: batch(100) } }); await call(dashboards, { method: "POST", query: d, cookie, body: { items: batch(0) } });
 r = await call(dashboards, { query: d, cookie }); assert(r.data.items.slice(0, 200).every((it, i) => it.id === `P${i}`), "a long import keeps Instagram's order across batches");
 r = await call(dashboards, { method: "DELETE", query: { ...d, id: "BBB" }, cookie }); r = await call(dashboards, { query: d, cookie }); assert(r.data.items.length === 202, "remove takes a post off the dashboard");
+
+// Public and private dashboards
+const long = "Secret caption words. Follow me!\n\nIngredients:\n1 lb chicken\n2 tbsp honey\n1 cup rice\n\nMethod\nCook the chicken until done.\n510 calories, 44g protein";
+await call(dashboards, { method: "POST", query: d, cookie, body: { items: [{ link: reel("PUB"), account: "@cook", caption: long, title: "Bowl <b>&\"", kind: "mains" }] } });
+hashes.get("ig:items:recipes").set("PUB", JSON.stringify({ ...JSON.parse(hashes.get("ig:items:recipes").get("PUB")), video: { bytes: 11 } }));
+hashes.set("ig:dashboards", new Map([["hidden", JSON.stringify(cleanTemplate({ slug: "hidden", title: "Hidden", kinds: [{ id: "a", label: "A" }] }))]]));
+assert(cleanTemplate({ slug: "x", title: "X", access: "Public", kinds: [{ id: "a", label: "A" }] }).access === "private" && RECIPES.access === "public", "a dashboard is private unless it says public");
+r = await call(dashboards, { query: d }); const seen = r.data.items.find((it) => it.id === "PUB");
+assert(r.status === 200 && r.data.canEdit === false && r.data.items.length === 203, "visitors can read a public dashboard");
+assert(seen.recipe.ingredients[0].items.length === 3 && seen.protein === 44 && seen.cal === 510 && seen.tags.includes("chicken") && seen.account === "cook", "with the recipe, numbers, tags and credit");
+assert(!/caption|video|Secret/.test(JSON.stringify(r.data.items)), "but no captions and no saved videos");
+r = await call(video, { query: { ...d, id: "PUB" } }); assert(r.status === 401, "and no link to a saved video");
+for (const method of ["POST", "PATCH", "DELETE"]) { r = await call(dashboards, { method, query: { ...d, id: "PUB" }, body: { title: "Hacked", items: [soup] } }); assert(r.status === 401, `visitors can't ${method}`); }
+r = await call(dashboards); assert(r.data.dashboards.map((t) => t.slug).join() === "recipes", "a private dashboard isn't in the visitors' list");
+const [hidden, missing] = [await call(dashboards, { query: { d: "hidden" } }), await call(dashboards, { query: { d: "nothing-here" } })];
+assert(hidden.status === 401 && JSON.stringify(hidden.data) === JSON.stringify(missing.data) && missing.status === 401, "and answers like one that doesn't exist");
+r = await call(dashboards, { cookie }); assert(r.data.dashboards.length === 2, "signed in, it's there");
+const link = async (q) => String((await call(dashboards, { query: q })).data);
+let html = await link({ ...d, page: "PUB" });
+assert(html.includes('og:title" content="Bowl &#60;b&#62;&#38;&#34;"') && !html.includes("<b>") && html.includes("/dashboards/recipes#PUB"), "a shared link shows the recipe's name, safely");
+process.env.DASHBOARDS_PAGE = "https://site.test/dashboards";
+html = await link({ ...d, page: "PUB" }); assert(html.includes('id="root"') && html.includes("by @cook") && !html.includes("<title>old"), "on the site's own page");
+const nothing = await link({ ...d, page: "constructor" });
+hashes.set("ig:items:hidden", new Map([["Z", JSON.stringify({ id: "Z", title: "Private thing", caption: "", account: "", kind: "a", at: 1 })]]));
+assert(!nothing.includes("og:title") && (await link({ d: "hidden", page: "Z" })) === nothing, "a private post's link says nothing about it");
 const errors = console.error;
 console.error = () => {}; // the checks below fail on purpose
 r = await call(resume); assert(r.status === 503, "resume: says so when the doc isn't set up");

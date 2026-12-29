@@ -62,6 +62,8 @@ for (let i = 0; i < 40; i++) {
   items.set(id, JSON.stringify({ id, link, account, caption, title: i < posts.length ? title : `${title} ${Math.floor(i / posts.length) + 1}`, kind, at: Date.now() - i * 36e5 }));
 }
 hashes.set("ig:items:recipes", items);
+// A second dashboard, without `access`, so it's private
+hashes.set("ig:dashboards", new Map([["workouts", JSON.stringify({ slug: "workouts", title: "Workouts", folder: "Workouts", item: ["workout", "workouts"], kinds: [{ id: "legs", label: "Legs", color: "blue", words: "squat" }], tags: [] })]]));
 
 // A one-page PDF standing in for the resume. RESUME_FILE=path/to/a.pdf uses a real one instead.
 const line = "BT /F1 28 Tf 72 700 Td (A sample resume) Tj ET";
@@ -75,6 +77,7 @@ endstream endobj
 5 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica>> endobj
 trailer <</Root 1 0 R>>`;
 process.env.RESUME_DOC_ID = "a-made-up-google-doc-id";
+process.env.DASHBOARDS_PAGE = `http://localhost:${port}/dashboards`;
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, opts) => {
@@ -110,7 +113,11 @@ http.createServer(async (req, res) => {
     res.writeHead(302, { "Set-Cookie": `lc_session=${makeSession()}; Path=/; HttpOnly; SameSite=Strict`, Location: "/" });
     return res.end();
   }
-  const m = /^\/api\/([a-z-]+)$/.exec(url.pathname === "/resume.pdf" ? "/api/resume" : url.pathname);
+  // What vercel.json sends to a function
+  const post = /^\/dashboards\/([a-z0-9-]+)\/([\w-]+)$/.exec(url.pathname);
+  if (post) url.search = new URLSearchParams({ d: post[1], page: post[2] });
+  const path = url.pathname === "/resume.pdf" ? "/api/resume" : post ? "/api/dashboards" : url.pathname;
+  const m = /^\/api\/([a-z-]+)$/.exec(path);
   if (!m) {
     if (/^\/tracker\/drill\/?$/.test(url.pathname)) req.url = `/tracker/drill/index.html${url.search}`;
     else if (/^\/tracker\/?$/.test(url.pathname)) req.url = `/tracker/index.html${url.search}`;

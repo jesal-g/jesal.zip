@@ -15,7 +15,7 @@ description.
 | `jesal.zip/resume.pdf` | none | `api/resume.js`: the resume in Google Docs as a PDF, always the latest version. |
 | `jesal.zip/tracker` | `client/tracker/index.html` | `src/tracker/`: spaced-repetition tracker for NeetCode problems and coding drills, saved to a database behind a Google Authenticator login. |
 | `jesal.zip/tracker/drill?id=cpp-log-line` | `client/tracker/drill/index.html` | `src/tracker/drill/`: one drill, with the question on the left and a blank editor and tests on the right. |
-| `jesal.zip/dashboards/recipes` | `client/dashboards/index.html` | `src/dashboards/`: saved posts as a searchable dashboard, behind the tracker's login. |
+| `jesal.zip/dashboards/recipes` | `client/dashboards/index.html` | `src/dashboards/`: saved posts as a searchable dashboard. Anyone can look at a public one, and signing in is what lets you change it. |
 
 ### The desktop
 
@@ -88,6 +88,11 @@ A dashboard is a list of saved posts. The page draws whatever its template says
 
 - **Recipes:** ingredients and steps are read out of the caption in the browser (`src/dashboards/parse.js`), and
   cups become grams (`src/dashboards/grams.js`). Improving either one improves every saved post.
+- **Public or private:** `access: "public"` in the template lets anyone look. Without it a dashboard is private: it's in no list,
+  and its address answers like one that doesn't exist. Recipes is public. Visitors get the recipe, credit and Instagram's
+  player, never the caption or your copy of the video (`src/dashboards/visitor.js`).
+- **Links to share:** `/dashboards/recipes/<post>` opens one post and has its name in the page (`api/_lib/page.js`), so it shows
+  when you send it. **Copy link** gives you that address.
 - **Your own recipes:** write or fix ingredients and steps on any post. Your version is stored on the post as `recipe` and
   wins over the caption until you go back to it. Unsaved typing is kept in the browser.
 - **Tags:** each template has groups of tags with rules (words, or numbers such as 30 g protein). A post is tagged by the

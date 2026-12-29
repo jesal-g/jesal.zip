@@ -177,11 +177,31 @@ const EditForm = ({ item, dashboard, groups, onSave, onRemove, onClose }) => {
   );
 };
 
+// Copies the address of this post. Whoever opens it sees it right away, and its name shows when you send it
+const CopyLink = ({ slug, id }) => {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const copy = async () => {
+    const link = `${window.location.origin}/dashboards/${slug}/${id}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      window.prompt("Copy this link:", link); // the browser didn't allow it
+    }
+  };
+  return <button type="button" onClick={copy} aria-live="polite" className="rounded px-2 py-2 hover:bg-white/60">{copied ? "Copied" : "Copy link"}</button>;
+};
+
 // One saved post, opened: name, video, and the recipe when the caption has one
-const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSave, onRemove, onBack }) => {
+const Item = ({ item, dashboard, canEdit, groups, getVideo, grams, setGrams, onTag, onSave, onRemove, onBack }) => {
   const [tab, setTab] = useState("recipe"); // narrow windows show one side at a time
   const [editing, setEditing] = useState(false);
-  const [writing, setWriting] = useState(() => Boolean(readDraft(dashboard.slug, item.id))); // editing the recipe itself
+  const [writing, setWriting] = useState(() => canEdit && Boolean(readDraft(dashboard.slug, item.id))); // editing the recipe itself
   const kind = dashboard.kinds.find((k) => k.id === item.kind) || dashboard.kinds[0];
   // On a phone, move the title out of the way so the whole player fits on screen
   const openTab = (id, button) => {
@@ -189,8 +209,9 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
     setTab(id);
     if (id === "video") requestAnimationFrame(() => pane.scrollTo({ top: pane.querySelector("header").offsetHeight }));
   };
-  const canWrite = dashboard.recipe && (!kind.aside || Boolean(item.recipe));
-  const recipe = useMemo(() => (canWrite ? recipeOf(item) : { ingredients: [], steps: [] }), [item, canWrite]);
+  const hasOne = dashboard.recipe && (!kind.aside || Boolean(item.recipe));
+  const canWrite = hasOne && canEdit;
+  const recipe = useMemo(() => (hasOne ? recipeOf(item) : { ingredients: [], steps: [] }), [item, hasOne]);
   const written = hasRecipe(recipe);
   const convertible = recipe.ingredients.some((g) => g.items.some((line) => toGrams(line)));
   const facts = [item.cal && `${item.cal} calories`, item.protein && `${item.protein} g protein`].filter(Boolean);
@@ -200,8 +221,11 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
       <header className="px-4 pb-5 pt-3 @sm/window:px-6" style={{ background: tint(kind.color) }}>
         <div className="flex items-center justify-between gap-2 text-sm">
           <button type="button" onClick={onBack} className="-ml-2 rounded px-2 py-2 hover:bg-white/60 @lg/window:hidden">‹ Back to list</button>
-          <span className="hidden @lg/window:block">{kind.label}{item.recipe ? ", your version" : ""}</span>
-          <button type="button" onClick={() => setEditing(!editing)} aria-expanded={editing} className="-mr-2 rounded px-2 py-2 hover:bg-white/60">Edit</button>
+          <span className="hidden @lg/window:block">{kind.label}{canEdit && item.recipe ? ", your version" : ""}</span>
+          <span className="-mr-2 flex gap-1">
+            <CopyLink slug={dashboard.slug} id={item.id} />
+            {canEdit && <button type="button" onClick={() => setEditing(!editing)} aria-expanded={editing} className="rounded px-2 py-2 hover:bg-white/60">Edit</button>}
+          </span>
         </div>
         <BigTitle className="mt-1">{item.title}</BigTitle>
         <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -210,7 +234,7 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
           )}
           {facts.map((f) => <span key={f}>{f}</span>)}
         </p>
-        {!editing && (dashboard.tags?.length > 0 || item.tags.length > 0) && (
+        {!editing && (item.tags.length > 0 || (canEdit && dashboard.tags?.length > 0)) && (
           <div className="mt-4 flex flex-wrap items-center gap-1.5">
             {item.tags.map((t) => (
               <button key={t} type="button" onClick={() => onTag(t)} title={`Show everything tagged ${tagLabel(dashboard, t)}`}
@@ -218,16 +242,18 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
                 {tagLabel(dashboard, t)}
               </button>
             ))}
-            <button type="button" onClick={() => setEditing(true)} className="rounded-full border border-dashed border-gray-700 px-2.5 py-1 text-small hover:bg-white/60">
-              {item.tags.length ? "Change tags" : "Add tags"}
-            </button>
+            {canEdit && (
+              <button type="button" onClick={() => setEditing(true)} className="rounded-full border border-dashed border-gray-700 px-2.5 py-1 text-small hover:bg-white/60">
+                {item.tags.length ? "Change tags" : "Add tags"}
+              </button>
+            )}
           </div>
         )}
         {editing && <EditForm key={item.id} item={item} dashboard={dashboard} groups={groups} onSave={onSave} onRemove={onRemove} onClose={() => setEditing(false)} />}
       </header>
 
       <div className="post-tabs sticky top-0 z-10 flex border-b border-gray-200 bg-white text-sm" role="tablist">
-        {[["recipe", written || writing ? "Recipe" : "Caption"], ["video", "Video"]].map(([id, label]) => (
+        {[["recipe", written || writing || !canEdit ? "Recipe" : "Caption"], ["video", "Video"]].map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={(e) => openTab(id, e.currentTarget)}
             className={`flex-1 py-3 ${tab === id ? "border-b-2 border-gray-800 font-bold" : "text-gray-700"}`}>
             {label}
@@ -276,7 +302,7 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
                 </section>
               )}
               {written && !recipe.steps.length && <p className="mt-6 font-sans text-gray-700">No steps yet. The caption doesn&apos;t list any, so they&apos;re in the video.</p>}
-              {written && <Button look="second" onClick={() => setWriting(true)} className="mt-7">Edit ingredients and steps</Button>}
+              {written && canEdit && <Button look="second" onClick={() => setWriting(true)} className="mt-7">Edit ingredients and steps</Button>}
               {canWrite && !written && (
                 <div className="grid justify-items-start gap-3 rounded bg-gray-100 p-4 font-sans">
                   <p>This one isn&apos;t written out yet: the caption has no ingredient list.</p>
@@ -285,7 +311,9 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
               )}
             </>
           )}
-          {written ? (
+          {!canEdit ? (
+            !written && <p className="font-sans text-gray-700">{hasOne ? "This one isn't written out. The recipe is in the video." : "There's no recipe for this one. It's all in the video."}</p>
+          ) : written ? (
             <details className="mt-7 border-t border-gray-200 pt-3 font-sans">
               <summary className="cursor-pointer py-1 font-mono text-sm">Original caption</summary>
               <p className="mt-2 max-w-prose whitespace-pre-wrap text-gray-800 [overflow-wrap:anywhere]">{linked(item.caption)}</p>

@@ -9,7 +9,7 @@ const dashboards = {
     server.middlewares.use((req, res, next) => {
       const old = /^\/insta-dashboards(?=[/?]|$)/;
       if (old.test(req.url)) return res.writeHead(307, { Location: req.url.replace(old, "/dashboards") }).end();
-      if (/^\/dashboards(?:\/[a-z0-9-]+)?\/?(?:\?.*)?$/.test(req.url)) req.url = "/dashboards/index.html";
+      if (/^\/dashboards(?:\/[a-z0-9-]+(?:\/[\w-]+)?)?\/?(?:\?.*)?$/.test(req.url)) req.url = "/dashboards/index.html";
       return next();
     });
   },
