@@ -5,7 +5,7 @@ import { buildSource, summarize } from "../drills/parse";
 import { applyAttempt, localDate, niceDate, relative } from "../srs";
 import LoginForm from "../LoginForm";
 import Window from "../../desktop/Window";
-import { sessionChanged } from "../../desktop/session";
+import { signedIn as desktopSignedIn } from "../../desktop/session";
 import { useIsFront } from "../../desktop/windows";
 import { clearDraft, loadDraft, saveDraft } from "./draft";
 import Button from "../../ui/Button";
@@ -173,7 +173,7 @@ const Drill = ({ drill }) => {
     if (front) load();
   }, [front, load]);
   const signedIn = () => {
-    sessionChanged("drill");
+    desktopSignedIn("drill");
     return load();
   };
 

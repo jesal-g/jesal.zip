@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import Window from "../desktop/Window";
+import { useCommand } from "../desktop/menu";
 import { navigate } from "../desktop/router";
 import { inWideWindow } from "../desktop/wide";
 import Item from "./Item";
@@ -65,6 +66,8 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
   const [grams, setGramsState] = useState(readGrams);
   const [message, setMessage] = useState("");
   const list = useRef(null);
+  const picker = useRef(null);
+  useCommand("dashboards", "import", () => picker.current.click());
   const [one, many] = dashboard.item;
 
   const setGrams = (on) => {
@@ -211,7 +214,7 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
           )}
           <label className="flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded px-2.5 py-2 text-sm text-gray-700 hover:bg-gray-200 focus-within:ring-2 focus-within:ring-blue-500 @lg/window:mt-auto">
             Import a file
-            <input id="import" type="file" accept=".md,.txt,.json" onChange={importFile} className="sr-only" />
+            <input ref={picker} id="import" type="file" accept=".md,.txt,.json" onChange={importFile} className="sr-only" />
           </label>
         </aside>
 
