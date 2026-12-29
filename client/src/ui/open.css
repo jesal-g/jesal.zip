@@ -5,3 +5,7 @@
 .open-item > header h2 {
   font-size: clamp(1.6rem, 6cqw, 2.75rem);
 }
+/* A drill's question is a narrow pane, with room for a bigger name than that */
+.drill-question > header h2 {
+  font-size: clamp(1.6rem, 7.6cqw, 2.35rem);
+}

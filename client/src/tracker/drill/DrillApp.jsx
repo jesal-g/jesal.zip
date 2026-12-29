@@ -2,7 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import * as api from "../api";
 import { DRILLS, drillUrl, getDrill } from "../drills";
 import { buildSource, summarize } from "../drills/parse";
-import { applyAttempt, comesBack, localDate, niceDate, relative } from "../srs";
+import { splitLine, splitPrinted } from "../drills/words";
+import { applyAttempt, comesBack, levelText, localDate, niceDate, relative } from "../srs";
 import Window from "../../desktop/Window";
 import { useKept } from "../../desktop/kept";
 import { useSession } from "../../desktop/session";
@@ -11,8 +12,9 @@ import { clearDraft, loadDraft, saveDraft } from "./draft";
 import Button from "../../ui/Button";
 import Link from "../../ui/Link";
 import { RatingButtons } from "../../ui/Rating";
+import { NothingOpen, Open, OpenHeader } from "../../ui/Open";
+import { Tabs } from "../../ui/Tabs";
 import { Tag } from "../../ui/Tag";
-import { BigTitle, Heading } from "../../ui/Title";
 import { Input } from "../../ui/fields";
 
 const Editor = lazy(() => import("./Editor.jsx"));
@@ -27,67 +29,75 @@ const STATUS_STYLE = {
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
-// One pane of the drill's window: a strip saying what it is, then its content
-const Pane = ({ title, right, className = "", children }) => (
-  <section className={`flex min-h-0 flex-col ${className}`}>
-    <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-gray-200 bg-gray-100 px-4 text-sm">
-      <h3 className="truncate">{title}</h3>
-      {right}
-    </div>
-    {children}
-  </section>
-);
-
 const Code = ({ children }) => (
-  <pre className="overflow-x-auto rounded bg-gray-100 px-3 py-2 text-small">{children}</pre>
+  <pre className="overflow-x-auto rounded bg-gray-100 px-3 py-2 text-small leading-5">{children}</pre>
 );
 
 const TRAIL = [{ label: "jesal.zip", href: "/" }, { label: "tracker", href: "/tracker" }, { label: "drills", href: "/tracker/drills" }];
 
 const NotFound = () => (
   <Window id="drill" title="tracker/drills" tab="drill · jesal.zip" path={[...TRAIL, { label: "not found" }]}>
-    <div className="grid justify-items-start gap-3 p-8">
-      <BigTitle>No drill with that name</BigTitle>
-      <Button href="/tracker/drills">Back to the drills</Button>
-    </div>
+    <NothingOpen title="No drill with that name">
+      <Button href="/tracker/drills" className="font-mono">Back to the drills</Button>
+    </NothingOpen>
   </Window>
 );
 
-// Left side: what to write, then hints, tests and the answer, each closed until you open it.
-function Question({ drill, note, hintsOpen, onHint, answerReady }) {
+const Line = ({ line }) => {
+  const { code, words } = splitLine(line);
+  if (code && !words) return <pre className="whitespace-pre-wrap rounded bg-gray-100 px-3 py-2.5 font-mono text-sm [overflow-wrap:anywhere]">{code}</pre>;
   return (
-    <Pane title={`${drill.num}, ${drill.langLabel}`} className="border-gray-200 @lg/window:border-r">
-      <div className="grid gap-4 content-start p-4 overflow-y-auto text-sm leading-6">
-        <Heading>{drill.title}</Heading>
-        <ul className="grid gap-2">
-          {drill.question.map((line, i) => (
-            <li key={i} className="whitespace-pre-wrap break-words">{line}</li>
-          ))}
-        </ul>
+    <p>
+      {code && <code className="rounded bg-gray-100 px-1.5 py-0.5 text-sm [box-decoration-break:clone] [overflow-wrap:anywhere]">{code}</code>}
+      {splitPrinted(words).map((part, i) =>
+        part.printed ? <code key={i} className="mx-1 rounded bg-gray-100 px-1.5 py-0.5 text-sm">{part.text}</code> : <span key={i}>{i > 0 || !code || /^[.:,]/.test(part.text) ? "" : " "}{part.text}</span>
+      )}
+    </p>
+  );
+};
+
+const Fold = ({ title, children }) => (
+  <details>
+    <summary className="w-fit cursor-pointer rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">{title}</summary>
+    <div className="mt-2">{children}</div>
+  </details>
+);
+
+// Left side: what to write, then hints, tests and the answer, each closed until you open it.
+function Question({ drill, record, note, hintsOpen, onHint, answerReady, loaded }) {
+  const kind = `${drill.langLabel} drill`;
+  return (
+    <Open aria-label="Question" className="drill-question">
+      <OpenHeader color="blue" label={kind} title={drill.title}
+        facts={<>
+          <span className="@lg/window:hidden">{kind}</span>
+          <span>{drill.minutes} min</span>
+          {loaded && <span>{!record ? "Not tried yet" : record.mastered ? "Mastered" : `Level ${levelText(record).slice(6)}`}</span>}
+        </>} />
+      <div className="grid content-start gap-5 p-4 @sm/window:p-6">
+        <div className="grid gap-3 font-sans leading-relaxed">
+          {drill.question.map((line, i) => <Line key={i} line={line} />)}
+        </div>
         {drill.given && (
-          <div className="grid gap-1">
-            <h4 className="font-bold">Given (already there, don&apos;t write it)</h4>
+          <div className="grid gap-2">
+            <h3 className="text-sm font-bold">Already there, don&apos;t write it</h3>
             <Code>{drill.given}</Code>
           </div>
         )}
-        <p className="font-sans text-gray-700">
+        <p className="font-sans text-sm leading-relaxed text-gray-600">
           Write your own {drill.lang === "cpp" ? "#includes" : "imports"}. Your code goes above the tests
           {drill.lang === "cpp" ? ", so it won't compile until the names they use exist" : ""}.
         </p>
-        <div className="grid gap-2 border-t border-gray-200 pt-3">
-          <details>
-            <summary className="cursor-pointer">Tests</summary>
-            <div className="mt-2"><Code>{drill.tests}</Code></div>
-          </details>
+        <div className="grid gap-3.5 border-t border-gray-200 pt-4 text-sm">
+          <Fold title="Tests"><Code>{drill.tests}</Code></Fold>
           {note && (
-            <details>
-              <summary className="cursor-pointer">My note from last time</summary>
-              <p className="mt-2 whitespace-pre-wrap rounded bg-gray-100 px-3 py-2 font-sans">{note}</p>
-            </details>
+            <Fold title="My note from last time">
+              <p className="whitespace-pre-wrap rounded bg-gray-100 px-3 py-2 font-sans [overflow-wrap:anywhere]">{note}</p>
+            </Fold>
           )}
           {drill.hints.map((hint, i) =>
             i < hintsOpen ? (
-              <p key={i} className="break-words rounded bg-gray-100 px-3 py-2 font-sans">
+              <p key={i} className="rounded bg-gray-100 px-3 py-2 font-sans leading-relaxed [overflow-wrap:anywhere]">
                 <b>Hint {i + 1}.</b> {hint}
               </p>
             ) : i === hintsOpen ? (
@@ -95,28 +105,25 @@ function Question({ drill, note, hintsOpen, onHint, answerReady }) {
             ) : null
           )}
           {answerReady ? (
-            <details>
-              <summary className="cursor-pointer">Answer</summary>
-              <div className="mt-2"><Code>{drill.answer}</Code></div>
-            </details>
+            <Fold title="Answer"><Code>{drill.answer}</Code></Fold>
           ) : (
-            <p className="font-sans text-gray-700">The answer opens when your tests pass, the time is up, or you rate it Failed.</p>
+            <p className="font-sans leading-relaxed text-gray-600">The answer opens when your tests pass, the time is up, or you rate it Failed.</p>
           )}
         </div>
       </div>
-    </Pane>
+    </Open>
   );
 }
 
 function Results({ result, running, error }) {
   if (running) return <p className="font-sans text-gray-700">{running === "cpp" ? "Compiling and running…" : "Running…"} This takes a few seconds.</p>;
   if (error) return <p className="font-sans text-red-700">{error}</p>;
-  if (!result) return <p className="font-sans text-gray-700">Run the tests to see results here.</p>;
+  if (!result) return <p className="font-sans text-gray-700">Run the tests to see results here. Clean and Struggled unlock when they all pass.</p>;
   return (
     <div className="grid gap-3">
       <p className={`font-bold ${STATUS_STYLE[result.status]}`}>{result.message}</p>
       {result.tests.length > 0 && (
-        <ul className="grid gap-1">
+        <ul className="grid gap-1.5">
           {result.tests.map((t, i) => (
             <li key={i} className="flex items-baseline gap-2">
               <Tag color={TEST[t.result][1]}>{TEST[t.result][0]}</Tag>
@@ -125,12 +132,14 @@ function Results({ result, running, error }) {
           ))}
         </ul>
       )}
+      {result.status === "passed" && <p className="font-sans text-gray-700">Clean: in time, no hints. Struggled: used a hint, or over time. Failed: needed the answer.</p>}
       {result.output && <Code>{result.output}</Code>}
     </div>
   );
 }
 
-const Drill = ({ drill }) => {
+// onLoad: told how many drills you have tried, once that is known
+const Drill = ({ drill, onLoad }) => {
   const front = useIsFront("drill");
   const [loaded, setLoaded] = useState(false);
   const { signedIn, turn } = useSession();
@@ -151,6 +160,7 @@ const Drill = ({ drill }) => {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
+  const [tab, setTab] = useState(draft.code ? "code" : "question"); // which part shows in a narrow window
 
   const record = problems[drill.id];
   const limit = drill.minutes * 60;
@@ -158,13 +168,15 @@ const Drill = ({ drill }) => {
 
   const load = useCallback(async () => {
     try {
-      setProblems((await api.getProblems()).problems || {});
+      const all = (await api.getProblems()).problems || {};
+      setProblems(all);
+      onLoad(DRILLS.filter((d) => all[d.id]).length);
       setLoadError("");
       setLoaded(true);
     } catch (e) {
       if (e.status !== 401) setLoadError(`Couldn't load your progress: ${e.message}`);
     }
-  }, []);
+  }, [onLoad]);
   // Read again each time you come back: the tracker may have changed this drill's record meanwhile
   useEffect(() => {
     if (front) load();
@@ -190,6 +202,7 @@ const Drill = ({ drill }) => {
 
   const run = async () => {
     if (running || !loaded) return;
+    setTab("results");
     const mine = code.current;
     if (!mine.trim()) {
       setResult(null);
@@ -268,6 +281,7 @@ const Drill = ({ drill }) => {
     setSaved(null);
     setSaveError("");
     setConfirmReset(false);
+    setTab("code");
   };
 
   // After rating: a drill that's due, else the next one never tried
@@ -280,61 +294,56 @@ const Drill = ({ drill }) => {
   const failed = saved?.record.attempts.at(-1).result === "fail";
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto @lg/window:overflow-hidden">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-gray-200 px-4 py-2 text-sm">
-        <span className="truncate font-bold">{drill.num} {drill.title}</span>
-        <span className={`ml-auto tabular-nums ${late ? "text-red-700" : ""}`}>
-          {clock(seconds)} of {drill.minutes} min{late ? ", over time" : ""}
-        </span>
-        {loaded && (
-          <Button look="second" onClick={startOver}>{confirmReset ? "Delete my code?" : "Start over"}</Button>
-        )}
-      </header>
+    <div className="flex h-full flex-col">
+      <Tabs className="@lg/window:hidden" at={tab} onOpen={setTab} tabs={[["question", "Question"], ["code", "Code"], ["results", "Results"]]} />
+      <div className="grid min-h-0 flex-1 grid-cols-1 @lg/window:grid-cols-[clamp(20rem,33cqw,470px)_minmax(0,1fr)]">
+        <div className={`${tab === "question" ? "" : "hidden"} min-h-0 border-gray-200 @lg/window:block @lg/window:border-r`}>
+          <Question drill={drill} record={record} loaded={loaded} note={saved ? "" : record?.note} hintsOpen={hintsOpen}
+            onHint={() => setHintsOpen((n) => n + 1)} answerReady={loaded && (passedOnce || late || failed)} />
+        </div>
 
-      <div className="grid @lg/window:min-h-0 @lg/window:flex-1 @lg/window:grid-cols-[minmax(20rem,2fr)_3fr]">
-        <Question
-          drill={drill}
-          note={saved ? "" : record?.note}
-          hintsOpen={hintsOpen}
-          onHint={() => setHintsOpen((n) => n + 1)}
-          answerReady={loaded && (passedOnce || late || failed)}
-        />
-
-        {!loaded ? (
-          <Pane title={drill.file}>
-            <div className="p-4 text-sm">
-              {loadError ? (
-                <div className="grid justify-items-start gap-3">
-                  <p role="alert" className="font-sans text-red-700">{loadError}</p>
-                  <Button onClick={load}>Try again</Button>
-                </div>
-              ) : (
-                <p role="status">Loading…</p>
+        <div className={`${tab === "question" ? "hidden" : "flex"} min-h-0 flex-col @lg/window:flex`}>
+          <section aria-label="Your code" className={`${tab === "code" ? "flex" : "hidden"} min-h-0 flex-1 flex-col @lg/window:flex`}>
+            <div className="flex min-h-[57px] shrink-0 flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-gray-200 px-3 py-2 text-sm">
+              <span className="hidden @lg/window:block">{drill.file}</span>
+              <span data-clock className={`mr-auto tabular-nums @lg/window:ml-auto @lg/window:mr-0 ${late ? "text-red-700" : ""}`}>
+                {clock(seconds)} of {drill.minutes} min{late && <span className="hidden @sm/window:inline">, over time</span>}
+              </span>
+              {loaded && (
+                <>
+                  <Button look="second" onClick={startOver}>{confirmReset ? "Delete my code?" : "Start over"}</Button>
+                  <Button onClick={run} disabled={Boolean(running)}>
+                    {running ? "Running…" : "Run tests"} <span className="ml-1 hidden text-gray-300 @lg/window:inline">{isMac ? "⌘" : "Ctrl"} ↵</span>
+                  </Button>
+                </>
               )}
             </div>
-          </Pane>
-        ) : (
-          <div className="grid @lg/window:min-h-0 @lg/window:grid-rows-[3fr_2fr]">
-            <Pane
-              title={drill.file}
-              right={
-                <Button onClick={run} disabled={Boolean(running)} className="shrink-0">
-                  {running ? "Running…" : "Run tests"} <span className="ml-1 hidden text-gray-300 @sm/window:inline">{isMac ? "⌘" : "Ctrl"} ↵</span>
-                </Button>
-              }
-            >
-              <div className="relative flex-1 min-h-[50cqh] @lg/window:min-h-0 bg-[#1e1e1e]">
+            {loaded ? (
+              <div className="relative min-h-0 flex-1 bg-[#1e1e1e]">
                 <Suspense fallback={<p className="p-4 text-sm text-gray-300">Loading the editor…</p>}>
                   <Editor lang={drill.lang} initial={initial} version={version} onChange={onChange} onRun={run} />
                 </Suspense>
               </div>
-            </Pane>
+            ) : (
+              <div className="p-5 text-sm">
+                {loadError ? (
+                  <div className="grid justify-items-start gap-3">
+                    <p role="alert" className="font-sans text-red-700">{loadError}</p>
+                    <Button onClick={load}>Try again</Button>
+                  </div>
+                ) : (
+                  <p role="status">Loading…</p>
+                )}
+              </div>
+            )}
+          </section>
 
-            <Pane title="Results" className="border-t border-gray-200">
-              <div className="flex-1 min-h-0 overflow-y-auto p-4 text-sm" aria-live="polite">
+          {loaded && (
+            <section aria-label="Results" className={`${tab === "results" ? "flex" : "hidden"} min-h-0 flex-1 flex-col border-gray-200 text-sm @lg/window:flex @lg/window:h-[min(19rem,45cqh)] @lg/window:flex-none @lg/window:border-t`}>
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 @sm/window:px-5" aria-live="polite">
                 <Results result={result} running={running} error={runError} />
               </div>
-              <div className="border-t border-gray-200 px-4 py-3 text-sm">
+              <div className="shrink-0 border-t border-gray-200 px-4 py-3.5 @sm/window:px-5">
                 {saved ? (
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <span>
@@ -349,30 +358,16 @@ const Drill = ({ drill }) => {
                     )}
                   </div>
                 ) : (
-                  <div className="grid gap-2">
-                    <div className="grid gap-2">
-                      <RatingButtons onRate={rate} when={(result) => comesBack(record, result, today)} disabled={(result) => saving || (result !== "fail" && !passedOnce)} />
-                      <Input
-                        value={note}
-                        onChange={(e) => setNote(e.target.value)}
-                        maxLength={2000}
-                        placeholder="Note for next time (optional)"
-                        aria-label="Note for next time"
-                        className="w-full"
-                      />
-                    </div>
-                    <p className="font-sans text-gray-700">
-                      {passedOnce
-                        ? "Clean: in time, no hints. Struggled: used a hint, or over time. Failed: needed the answer."
-                        : "Clean and Struggled unlock when all tests pass."}
-                    </p>
+                  <div className="grid gap-2.5">
+                    <RatingButtons onRate={rate} when={(result) => comesBack(record, result, today)} disabled={(result) => saving || (result !== "fail" && !passedOnce)} />
+                    <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="Note for next time (optional)" aria-label="Note for next time" className="w-full" />
                   </div>
                 )}
                 {saveError && <p role="alert" className="mt-2 font-sans text-red-700">{saveError}</p>}
               </div>
-            </Pane>
-          </div>
-        )}
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -380,12 +375,13 @@ const Drill = ({ drill }) => {
 
 // url: the address this window is on, /tracker/drill?id=<drill>
 const DrillApp = ({ url }) => {
+  const [tried, setTried] = useState(null);
   const drill = getDrill(new URL(url, window.location.href).searchParams.get("id") || "");
   if (!drill) return <NotFound />;
   return (
     <Window id="drill" title={`tracker/drills/${drill.id}`} tab={`${drill.num} ${drill.title} · jesal.zip`}
-      path={[...TRAIL, { label: drill.title }]}>
-      <Drill key={drill.id} drill={drill} />
+      path={[...TRAIL, { label: drill.title }]} status={tried === null ? "" : `${tried} of ${DRILLS.length} tried`}>
+      <Drill key={drill.id} drill={drill} onLoad={setTried} />
     </Window>
   );
 };

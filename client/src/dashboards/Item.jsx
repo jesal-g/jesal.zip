@@ -10,6 +10,7 @@ import Message from "../ui/Message";
 import { Chip } from "../ui/Tag";
 import { Heading } from "../ui/Title";
 import { HeaderButton, Open, OpenHeader } from "../ui/Open";
+import { Tabs } from "../ui/Tabs";
 import { Check, Field, Input, Select } from "../ui/fields";
 import { tagLabel } from "./filters";
 import { isWide, isYouTube, sourceOf } from "./source";
@@ -271,14 +272,8 @@ const Item = ({ item, dashboard, canEdit, ai, onAskAi, onName, groups, getVideo,
         {editing && <EditForm key={item.id} item={item} dashboard={dashboard} groups={groups} onSave={onSave} onName={onName} onRemove={onRemove} onClose={() => setEditing(false)} />}
       </OpenHeader>
 
-      <div className="post-tabs sticky top-0 z-10 flex border-b border-gray-200 bg-white text-sm" role="tablist">
-        {[["recipe", written || writing || !canEdit || !item.caption || ai ? "Recipe" : isYouTube(item) ? "Description" : "Caption"], ["video", "Video"]].map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={(e) => openTab(id, e.currentTarget)}
-            className={`flex-1 py-3 ${tab === id ? "border-b-2 border-gray-800 font-bold" : "text-gray-700"}`}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs className="post-tabs sticky top-0 z-10" at={tab} onOpen={openTab}
+        tabs={[["recipe", written || writing || !canEdit || !item.caption || ai ? "Recipe" : isYouTube(item) ? "Description" : "Caption"], ["video", "Video"]]} />
 
       <div className={`post-cols grid gap-8 p-4 @sm/window:p-6 ${isWide(item) ? "post-wide" : ""}`}>
         <div className="post-side min-w-0" data-off={tab === "recipe" ? undefined : ""}>
