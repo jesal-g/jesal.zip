@@ -7,8 +7,8 @@ import * as api from "./api";
 import Button from "../ui/Button";
 import { BigTitle } from "../ui/Title";
 
-const HOME = "/insta-dashboards";
-const slugOf = (url) => (url.match(/^\/insta-dashboards\/([a-z0-9-]+)/) || [])[1] || null;
+const HOME = "/dashboards";
+const slugOf = (url) => (url.match(/^\/dashboards\/([a-z0-9-]+)/) || [])[1] || null;
 // "#DheLSeEzzQO" at the end of the address is the open post
 const postOf = (url) => {
   try {
@@ -25,9 +25,9 @@ const FolderIcon = () => (
   </svg>
 );
 
-// jesal.zip/insta-dashboards lists the dashboards; /insta-dashboards/<slug> is one of them.
+// jesal.zip/dashboards lists the dashboards; /dashboards/<slug> is one of them.
 // url: the address this window is on
-const InstaApp = ({ url }) => {
+const DashboardsApp = ({ url }) => {
   const [state, setState] = useState({ view: "loading" });
   const current = slugOf(url);
 
@@ -51,7 +51,7 @@ const InstaApp = ({ url }) => {
   }, [load]);
 
   const signedIn = () => {
-    sessionChanged("insta");
+    sessionChanged("dashboards");
     return load();
   };
 
@@ -59,9 +59,9 @@ const InstaApp = ({ url }) => {
     return <Dashboard key={current} dashboard={state.dashboard} items={state.items} api={api} open={postOf(url)} />;
   }
 
-  const path = [{ label: "jesal.zip", href: "/" }, { label: "insta-dashboards", href: current ? HOME : undefined }, ...(current ? [{ label: current }] : [])];
+  const path = [{ label: "jesal.zip", href: "/" }, { label: "dashboards", href: current ? HOME : undefined }, ...(current ? [{ label: current }] : [])];
   return (
-    <Window id="insta" title={`insta-dashboards${current ? `/${current}` : ""}`} tab={`${current || "insta dashboards"} · jesal.zip`} path={path}>
+    <Window id="dashboards" title={`dashboards${current ? `/${current}` : ""}`} tab={`${current || "dashboards"} · jesal.zip`} path={path}>
       <div className="h-full overflow-y-auto p-5 @sm/window:p-8">
         {(state.view === "loading" || state.view === "dashboard") && <p role="status">Loading…</p>}
         {state.view === "error" && (
@@ -94,4 +94,4 @@ const InstaApp = ({ url }) => {
   );
 };
 
-export default InstaApp;
+export default DashboardsApp;

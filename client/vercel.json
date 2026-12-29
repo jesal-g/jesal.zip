@@ -2,14 +2,15 @@
   "cleanUrls": true,
   "redirects": [
     { "source": "/leetcode", "destination": "/tracker", "permanent": false },
-    { "source": "/leetcode/", "destination": "/tracker", "permanent": false }
+    { "source": "/leetcode/", "destination": "/tracker", "permanent": false },
+    { "source": "/insta-dashboards/:path*", "destination": "/dashboards/:path*", "permanent": false }
   ],
   "rewrites": [
     { "source": "/resume.pdf", "destination": "/api/resume" },
-    { "source": "/insta-dashboards/:slug", "destination": "/insta-dashboards" }
+    { "source": "/dashboards/:slug", "destination": "/dashboards" }
   ],
   "functions": {
     "api/run.js": { "maxDuration": 60 },
-    "api/insta-video.js": { "maxDuration": 60 }
+    "api/dashboard-video.js": { "maxDuration": 60 }
   }
 }

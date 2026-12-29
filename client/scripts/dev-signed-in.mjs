@@ -56,8 +56,10 @@ const posts = [
 const items = new Map();
 for (let i = 0; i < 40; i++) {
   const [title, kind, account, caption] = posts[i % posts.length];
-  const id = `Fake${String(i).padStart(7, "0")}`;
-  items.set(id, JSON.stringify({ id, link: `https://www.instagram.com/reel/${id}/`, account, caption, title: i < posts.length ? title : `${title} ${Math.floor(i / posts.length) + 1}`, kind, at: Date.now() - i * 36e5 }));
+  const youtube = i === 39; // one dashboard can mix where posts come from
+  const id = `${youtube ? "yt-" : ""}Fake${String(i).padStart(7, "0")}`;
+  const link = youtube ? `https://www.youtube.com/watch?v=${id.slice(3)}` : `https://www.instagram.com/reel/${id}/`;
+  items.set(id, JSON.stringify({ id, link, account, caption, title: i < posts.length ? title : `${title} ${Math.floor(i / posts.length) + 1}`, kind, at: Date.now() - i * 36e5 }));
 }
 hashes.set("ig:items:recipes", items);
 

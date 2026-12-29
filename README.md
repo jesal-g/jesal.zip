@@ -15,7 +15,7 @@ description.
 | `jesal.zip/resume.pdf` | none | `api/resume.js`: the resume in Google Docs as a PDF, always the latest version. |
 | `jesal.zip/tracker` | `client/tracker/index.html` | `src/tracker/`: spaced-repetition tracker for NeetCode problems and coding drills, saved to a database behind a Google Authenticator login. |
 | `jesal.zip/tracker/drill?id=cpp-log-line` | `client/tracker/drill/index.html` | `src/tracker/drill/`: one drill, with the question on the left and a blank editor and tests on the right. |
-| `jesal.zip/insta-dashboards/recipes` | `client/insta-dashboards/index.html` | `src/insta/`: saved Instagram posts as a searchable dashboard, behind the tracker's login. |
+| `jesal.zip/dashboards/recipes` | `client/dashboards/index.html` | `src/dashboards/`: saved posts as a searchable dashboard, behind the tracker's login. |
 
 ### The desktop
 
@@ -52,9 +52,9 @@ writing classes on the page.
 - **Colors:** categories, tags and ratings come from `src/ui/colors.js`. The grays and blues are Tailwind's own. Text on
   white is `gray-600` or darker, title bars are `gray-800`, and what's selected is `blue-600`.
 - **Type:** names, labels and buttons are mono. Anything you read at length is `font-sans`. The smallest size is `text-small`.
-- **Window titles:** a file name on home, otherwise the path of what's shown (`insta-dashboards/recipes`). No emoji.
+- **Window titles:** a file name on home, otherwise the path of what's shown (`dashboards/recipes`). No emoji.
 
-`/leetcode` redirects to `/tracker` (`client/vercel.json`).
+`/leetcode` redirects to `/tracker`, and `/insta-dashboards`, the old address of the dashboards, to `/dashboards` (`client/vercel.json`).
 `leet.jesal.zip` serves the same build and sends you to `jesal.zip/tracker` (`src/tracker/host.js`).
 It only stays open if that browser still holds problems from before the database, because browser
 storage can't be read from another address. The subdomain is a CNAME at Porkbun pointing to Vercel,
@@ -71,25 +71,28 @@ up within a few minutes, with no deploy.
   Vercel. The id isn't in this repo and isn't sent to visitors.
 - `src/home/PdfPages.jsx` draws the PDF with pdf.js.
 
-## Instagram dashboards
+## Dashboards
 
-Each dashboard mirrors one Instagram saved folder. The page draws whatever its template says
-(`src/insta/templates.js`: name, categories, tags, colors), so a new dashboard needs a template and no new code.
+A dashboard is a list of saved posts. The page draws whatever its template says
+(`src/dashboards/templates.js`: name, categories, tags, colors), so a new dashboard needs a template and no new code.
 
-- **Recipes:** ingredients and steps are read out of the caption in the browser (`src/insta/parse.js`), and
-  cups become grams (`src/insta/grams.js`). Improving either one improves every saved post.
+- **Recipes:** ingredients and steps are read out of the caption in the browser (`src/dashboards/parse.js`), and
+  cups become grams (`src/dashboards/grams.js`). Improving either one improves every saved post.
 - **Your own recipes:** write or fix ingredients and steps on any post. Your version is stored on the post as `recipe` and
   wins over the caption until you go back to it. Unsaved typing is kept in the browser.
 - **Tags:** each template has groups of tags with rules (words, or numbers such as 30 g protein). A post is tagged by the
   rules until you edit its tags. Tags you type yourself show up as a "My tags" group.
-- **Data:** Redis hashes `ig:items:<slug>` and `ig:dashboards`. Saved posts are never in this repo, which is public.
+- **Where a post came from** belongs to the post, so one dashboard can mix Instagram and YouTube. It's read from the
+  post's link (`src/dashboards/source.js`).
+- **Data:** Redis hashes `ig:items:<slug>` and `ig:dashboards`. The names are from when every dashboard was an Instagram one;
+  renaming them, or the `insta-videos` bucket, would lose the data. Saved posts are never in this repo, which is public.
 - **Filling it:** sign in, then **Import a file** with Muse's export, or a `.json` list of `{link, account, caption, title?, kind?, tags?}`.
 - **Videos:** a post with its own copy plays from a private Cloudflare R2 bucket through links that expire after 6 hours;
-  the rest use Instagram's player. `POST /api/insta-video?d=recipes&id=<id>` with `{from: <video address on Instagram's servers>}`
+  the rest use Instagram's player. `POST /api/dashboard-video?d=recipes&id=<id>` with `{from: <video address on Instagram's servers>}`
   saves one. It needs `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in Vercel (an R2 API token
   with Object Read & Write on that one bucket). R2 is free up to 10 GB; 409 reels take about 4.2 GB.
-- **New saves:** `POST /api/insta-sync?d=recipes` with `Authorization: Bearer <INSTA_SYNC_KEY>` adds posts that
-  aren't there yet. `GET` lists the ids it already has and the ones still missing a video. Set `INSTA_SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
+- **New saves:** `POST /api/dashboard-sync?d=recipes` with `Authorization: Bearer <SYNC_KEY>` adds posts that
+  aren't there yet. `GET` lists the ids it already has and the ones still missing a video. Set `SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
 
 ## Drills
 

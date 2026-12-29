@@ -2,27 +2,29 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 
-// jesal.zip/insta-dashboards/<slug> is one page (vercel.json does this on the site)
-const instaDashboards = {
-  name: "insta-dashboards",
+// jesal.zip/dashboards/<slug> is one page, and the old address goes there (vercel.json does both on the site)
+const dashboards = {
+  name: "dashboards",
   configureServer(server) {
-    server.middlewares.use((req, _res, next) => {
-      if (/^\/insta-dashboards(?:\/[a-z0-9-]+)?\/?(?:\?.*)?$/.test(req.url)) req.url = "/insta-dashboards/index.html";
-      next();
+    server.middlewares.use((req, res, next) => {
+      const old = /^\/insta-dashboards(?=[/?]|$)/;
+      if (old.test(req.url)) return res.writeHead(307, { Location: req.url.replace(old, "/dashboards") }).end();
+      if (/^\/dashboards(?:\/[a-z0-9-]+)?\/?(?:\?.*)?$/.test(req.url)) req.url = "/dashboards/index.html";
+      return next();
     });
   },
 };
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), instaDashboards],
+  plugins: [react(), dashboards],
   build: {
     rollupOptions: {
-      // Each HTML file is its own page: /, /tracker, /tracker/drill and /insta-dashboards
+      // Each HTML file is its own page: /, /tracker, /tracker/drill and /dashboards
       input: {
         main: fileURLToPath(new URL("index.html", import.meta.url)),
         tracker: fileURLToPath(new URL("tracker/index.html", import.meta.url)),
-        insta: fileURLToPath(new URL("insta-dashboards/index.html", import.meta.url)),
+        dashboards: fileURLToPath(new URL("dashboards/index.html", import.meta.url)),
         drill: fileURLToPath(new URL("tracker/drill/index.html", import.meta.url)),
       },
     },

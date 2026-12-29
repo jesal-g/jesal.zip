@@ -21,9 +21,11 @@ const SORTS = {
   name: ["Name", (a, b) => a.title.localeCompare(b.title)],
 };
 
+// The key keeps its old name, so the choice you made is remembered
+const GRAMS = "insta:grams";
 const readGrams = () => {
   try {
-    return localStorage.getItem("insta:grams") !== "off";
+    return localStorage.getItem(GRAMS) !== "off";
   } catch {
     return true;
   }
@@ -48,7 +50,7 @@ const SideButton = ({ active, onClick, color, label, count }) => (
   </button>
 );
 
-const HOME = "/insta-dashboards";
+const HOME = "/dashboards";
 
 // One dashboard: categories, list, open post. Everything specific to it comes from `dashboard`.
 // open: the id of the open post, or ""
@@ -68,7 +70,7 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
   const setGrams = (on) => {
     setGramsState(on);
     try {
-      localStorage.setItem("insta:grams", on ? "on" : "off");
+      localStorage.setItem(GRAMS, on ? "on" : "off");
     } catch {
       // Private browsing: the choice just isn't remembered
     }
@@ -186,13 +188,13 @@ const Dashboard = ({ dashboard, items: loaded, api, open }) => {
 
   const path = [
     { label: "jesal.zip", href: "/" },
-    { label: "insta-dashboards", href: HOME },
+    { label: "dashboards", href: HOME },
     { label: dashboard.slug },
     ...(current ? [{ label: current.title }] : []),
   ];
 
   return (
-    <Window id="insta" title={`insta-dashboards/${dashboard.slug}`} tab={`${dashboard.title.toLowerCase()} · jesal.zip`} path={path}
+    <Window id="dashboards" title={`dashboards/${dashboard.slug}`} tab={`${dashboard.title.toLowerCase()} · jesal.zip`} path={path}
       status={dashboard.recipe ? `${counts.written} of ${counts.all} written out` : `${counts.all} ${many}`}>
       <div className="grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] @lg/window:grid-cols-[230px_minmax(300px,360px)_minmax(0,1fr)] @lg/window:grid-rows-1">
         <aside className={`${current ? "hidden" : "flex"} gap-1 @lg/window:gap-0 overflow-x-auto border-b border-gray-200 bg-gray-100 p-2 @lg/window:flex @lg/window:flex-col @lg/window:overflow-y-auto @lg/window:overflow-x-hidden @lg/window:border-b-0 @lg/window:border-r @lg/window:p-3`} aria-label="Categories">

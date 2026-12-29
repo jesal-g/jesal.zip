@@ -2,7 +2,7 @@ import containerQueries from "@tailwindcss/container-queries";
 
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ["./index.html", "./tracker/**/*.html", "./insta-dashboards/**/*.html", "./src/**/*.{js,jsx,ts,tsx}"],
+  content: ["./index.html", "./tracker/**/*.html", "./dashboards/**/*.html", "./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
       // Grays and blues are Tailwind's own: gray-800 title bars, gray-600 or darker for text on white,

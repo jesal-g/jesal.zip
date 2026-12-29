@@ -1,12 +1,12 @@
-// Storage for the Instagram dashboards. Redis keys:
+// Storage for the dashboards. Redis keys:
 //   ig:dashboards        hash  slug -> template JSON (dashboards added after the built-in ones)
 //   ig:items:<slug>      hash  post id -> saved post JSON
 import { createHash, timingSafeEqual } from "node:crypto";
 import { deleteFile, r2Configured } from "./r2.js";
 import { redis } from "./redis.js";
-import { BUILT_IN, cleanTags, cleanTemplate, guessKind } from "../../src/insta/templates.js";
-import { guessTitle, reelId } from "../../src/insta/parse.js";
-import { cleanRecipe } from "../../src/insta/recipe.js";
+import { BUILT_IN, cleanTags, cleanTemplate, guessKind } from "../../src/dashboards/templates.js";
+import { guessTitle, reelId } from "../../src/dashboards/parse.js";
+import { cleanRecipe } from "../../src/dashboards/recipe.js";
 
 const DASHBOARDS = "ig:dashboards";
 const itemsKey = (slug) => `ig:items:${slug}`;
@@ -107,7 +107,7 @@ export async function removeItem(slug, id) {
 // The secret a scheduled job uses instead of signing in
 const digest = (s) => createHash("sha256").update(s).digest();
 export function validSyncKey(req) {
-  const key = process.env.INSTA_SYNC_KEY;
+  const key = process.env.SYNC_KEY;
   if (!key || key.length < 24) return false;
   const given = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   return timingSafeEqual(digest(given), digest(key));

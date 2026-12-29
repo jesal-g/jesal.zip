@@ -1,10 +1,10 @@
-import { MAX_ITEMS, addItems, getDashboards, getItems, validSyncKey } from "./_lib/insta.js";
+import { MAX_ITEMS, addItems, getDashboards, getItems, validSyncKey } from "./_lib/dashboards.js";
 
 // How new Instagram saves arrive without anyone signing in: a scheduled job (Muse) calls this with
-// the INSTA_SYNC_KEY secret. It can list which posts are here and add new ones. It can't read
+// the SYNC_KEY secret. It can list which posts are here and add new ones. It can't read
 // captions, change posts or delete anything.
-// GET  /api/insta-sync?d=recipes   -> { folder, known: [post ids], needVideo: [post ids] }
-// POST /api/insta-sync?d=recipes   {items: [{link, account, caption}]} -> { added, skipped }
+// GET  /api/dashboard-sync?d=recipes   -> { folder, known: [post ids], needVideo: [post ids] }
+// POST /api/dashboard-sync?d=recipes   {items: [{link, account, caption}]} -> { added, skipped }
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (!validSyncKey(req)) return res.status(401).json({ error: "Wrong or missing sync key." });

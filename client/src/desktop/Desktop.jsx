@@ -11,7 +11,7 @@ const ReactiveBackground = lazy(() => import("./ReactiveBackground"));
 const APPS = {
   tracker: lazy(() => import("../tracker/TrackerApp")),
   drill: lazy(() => import("../tracker/drill/DrillApp")),
-  insta: lazy(() => import("../insta/InstaApp")),
+  dashboards: lazy(() => import("../dashboards/DashboardsApp")),
 };
 
 // The whole site: one background, the files on home, and a window for each app you've opened.

@@ -81,9 +81,9 @@ const inbox = (await import(`${API}/inbox.js`)).default;
 const settings = (await import(`${API}/settings.js`)).default;
 const patterns = (await import(`${API}/patterns.js`)).default;
 const run = (await import(`${API}/run.js`)).default;
-const insta = (await import(`${API}/insta.js`)).default;
-const sync = (await import(`${API}/insta-sync.js`)).default;
-const video = (await import(`${API}/insta-video.js`)).default;
+const dashboards = (await import(`${API}/dashboards.js`)).default;
+const sync = (await import(`${API}/dashboard-sync.js`)).default;
+const video = (await import(`${API}/dashboard-video.js`)).default;
 const resume = (await import(`${API}/resume.js`)).default;
 function call(handler, { method = "GET", body, query, cookie, key, ip = "1.1.1.1" } = {}) {
   return new Promise((resolve) => {
@@ -171,31 +171,33 @@ runner = { code: -1, didExecute: false, timedOut: false, stdout: [], stderr: [{ 
 r = await call(run, { method: "POST", body: code, cookie }); assert(!r.data.compiled && r.data.compileOutput === "your_code.cpp:3:5: error: no", "compile errors come back without color codes");
 runner = "down";
 r = await call(run, { method: "POST", body: code, cookie }); assert(r.status === 502 && /code runner/.test(r.data.error), "a runner outage gives a clear message");
-// Instagram dashboards
+// dashboards
 const d = { d: "recipes" };
 const reel = (id) => `https://www.instagram.com/reel/${id}/`;
 const soup = { link: reel("AAA"), account: "@cook", caption: "Tomato Soup\n\nIngredients:\n2 cups tomatoes\n1 onion\n1 tbsp olive oil\n\nMethod\nCook the onion.\nAdd the tomatoes." };
-r = await call(insta); assert(r.status === 401, "dashboards need sign-in");
-r = await call(insta, { method: "POST", query: d, body: { items: [soup] } }); assert(r.status === 401, "adding posts needs sign-in");
-r = await call(insta, { cookie }); assert(r.data.dashboards[0].slug === "recipes" && r.data.dashboards[0].count === 0, "the recipes dashboard exists before anything is saved");
-r = await call(insta, { method: "POST", query: d, cookie, body: { items: [{ ...soup, title: "Soup", kind: "soups" }, { link: "javascript:alert(1)", account: "x", caption: "no reel" }, { link: null }, soup] } });
+r = await call(dashboards); assert(r.status === 401, "dashboards need sign-in");
+r = await call(dashboards, { method: "POST", query: d, body: { items: [soup] } }); assert(r.status === 401, "adding posts needs sign-in");
+r = await call(dashboards, { cookie }); assert(r.data.dashboards[0].slug === "recipes" && r.data.dashboards[0].count === 0, "the recipes dashboard exists before anything is saved");
+r = await call(dashboards, { method: "POST", query: d, cookie, body: { items: [{ ...soup, title: "Soup", kind: "soups" }, { link: "javascript:alert(1)", account: "x", caption: "no reel" }, { link: null }, soup] } });
 assert(r.data.added === 2 && r.data.skipped === 2, "import adds posts once and skips empty ones");
-r = await call(insta, { query: d, cookie });
+r = await call(dashboards, { query: d, cookie });
 assert(r.data.items[0].id === "AAA" && r.data.items[0].title === "Soup" && r.data.items[1].link === null, "posts come back in order, and only Instagram links are kept");
-r = await call(insta, { query: { d: "constructor" }, cookie }); assert(r.status === 404, "unknown dashboard is a 404");
-r = await call(insta, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { title: "Best Soup", kind: "nope" } }); assert(r.data.item.title === "Best Soup" && r.data.item.kind === "soups", "rename works, unknown category is ignored");
+r = await call(dashboards, { query: { d: "constructor" }, cookie }); assert(r.status === 404, "unknown dashboard is a 404");
+r = await call(dashboards, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { title: "Best Soup", kind: "nope" } }); assert(r.data.item.title === "Best Soup" && r.data.item.kind === "soups", "rename works, unknown category is ignored");
 r = await call(sync, { query: d, key: "undefined" }); assert(r.status === 401, "sync is off until a key is set");
-process.env.INSTA_SYNC_KEY = "k".repeat(40);
+process.env.SYNC_KEY = "k".repeat(40);
 r = await call(sync, { query: d, cookie }); assert(r.status === 401, "sync needs its own key");
-r = await call(sync, { query: d, key: process.env.INSTA_SYNC_KEY }); assert(r.data.folder === "Recipes" && r.data.known.includes("AAA") && !JSON.stringify(r.data).includes("Tomato"), "sync lists known posts without their captions");
-r = await call(sync, { method: "POST", query: d, key: process.env.INSTA_SYNC_KEY, body: { items: [{ ...soup, title: "Overwritten" }, { link: reel("BBB"), account: "chef", caption: "Creamy Garlic Pasta 🍝\n300g pasta" }] } });
+r = await call(sync, { query: d, key: process.env.SYNC_KEY }); assert(r.data.folder === "Recipes" && r.data.known.includes("AAA") && !JSON.stringify(r.data).includes("Tomato"), "sync lists known posts without their captions");
+r = await call(sync, { method: "POST", query: d, key: process.env.SYNC_KEY, body: { items: [{ ...soup, title: "Overwritten" }, { link: reel("BBB"), account: "chef", caption: "Creamy Garlic Pasta 🍝\n300g pasta" }] } });
 assert(r.data.added === 1 && r.data.skipped === 1, "sync adds only new posts");
-r = await call(insta, { query: d, cookie });
+r = await call(dashboards, { query: d, cookie });
 assert(r.data.items[0].id === "BBB" && r.data.items[0].title === "Creamy Garlic Pasta" && r.data.items[0].kind === "pasta", "a new save lands on top with a name and category");
 assert(r.data.items.find((i) => i.id === "AAA").title === "Best Soup", "sync never changes a post you edited");
-r = await call(insta, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { tags: ["quick", " Date  Night ", "date night", "", 7] } }); assert(r.data.item.tags.join("|") === "quick|Date Night" && r.data.item.title === "Best Soup", "tags save cleanly and leave the rest alone");
-r = await call(insta, { query: d, cookie }); assert(!("tags" in r.data.items[0]), "untouched posts store no tags, so the template's rules keep tagging them");
-const { RECIPES, autoTags, cleanTemplate } = await import(new URL("../src/insta/templates.js", import.meta.url).href);
+r = await call(dashboards, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { tags: ["quick", " Date  Night ", "date night", "", 7] } }); assert(r.data.item.tags.join("|") === "quick|Date Night" && r.data.item.title === "Best Soup", "tags save cleanly and leave the rest alone");
+r = await call(dashboards, { query: d, cookie }); assert(!("tags" in r.data.items[0]), "untouched posts store no tags, so the template's rules keep tagging them");
+const { sourceOf } = await import(new URL("../src/dashboards/source.js", import.meta.url).href);
+for (const [link, name] of [[reel("AAA"), "Instagram"], ["https://youtu.be/abc", "YouTube"], ["https://www.youtube.com/shorts/abc", "YouTube"], [null, "Instagram"]]) assert(sourceOf({ link }).name === name, `${link || "a post with no link"} is from ${name}`);
+const { RECIPES, autoTags, cleanTemplate } = await import(new URL("../src/dashboards/templates.js", import.meta.url).href);
 const tagged = (title, caption, kind = "mains", n) => autoTags(RECIPES, { title, caption, kind }, n).sort().join();
 assert(tagged("Chicken Shawarma", "2 lbs chicken thighs\n1 cup beef broth", "mains", { protein: 52, cal: 480 }) === "chicken,high-protein,lighter", "tags come from the dish and its numbers, not the broth");
 assert(tagged("Brownies", "3 eggs\n#chicken #highprotein", "desserts") === "", "eggs in a dessert and stray hashtags don't count");
@@ -203,11 +205,11 @@ const gym = cleanTemplate({ slug: "workouts", title: "Workouts", kinds: [{ id: "
 assert(gym.tags[0].tags.length === 1 && autoTags(gym, { title: "Dumbbell lunges", caption: "", kind: "legs" }).join() === "dumbbells", "another dashboard brings its own tags");
 // Writing a recipe yourself
 const mine = { ingredients: [{ group: " Sauce ", items: [" 60 g yogurt ", "", 5] }, { group: "empty", items: [] }], steps: ["Mix.", " "], extra: "x" };
-r = await call(insta, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { recipe: mine } });
+r = await call(dashboards, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { recipe: mine } });
 assert(JSON.stringify(r.data.item.recipe) === '{"ingredients":[{"group":"Sauce","items":["60 g yogurt"]}],"steps":["Mix."]}' && r.data.item.title === "Best Soup", "your own recipe is saved clean");
-r = await call(insta, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { title: "Best Soup" } }); assert(r.data.item.recipe.steps.length === 1, "renaming keeps your recipe");
-r = await call(insta, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { recipe: null } }); assert(!("recipe" in r.data.item), "clearing it goes back to the caption");
-const { ingredientsToText, recipeOf, textToRecipe } = await import(new URL("../src/insta/recipe.js", import.meta.url).href);
+r = await call(dashboards, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { title: "Best Soup" } }); assert(r.data.item.recipe.steps.length === 1, "renaming keeps your recipe");
+r = await call(dashboards, { method: "PATCH", query: { ...d, id: "AAA" }, cookie, body: { recipe: null } }); assert(!("recipe" in r.data.item), "clearing it goes back to the caption");
+const { ingredientsToText, recipeOf, textToRecipe } = await import(new URL("../src/dashboards/recipe.js", import.meta.url).href);
 const typed = textToRecipe("- 450 g chicken\n2 cloves garlic\n\nSauce:\n60 g yogurt\nLemon: half", "1. Sear it.\n\n2) Rest 5 minutes.");
 assert(JSON.stringify(typed) === '{"ingredients":[{"group":"","items":["450 g chicken","2 cloves garlic"]},{"group":"Sauce","items":["60 g yogurt","Lemon: half"]}],"steps":["Sear it.","Rest 5 minutes."]}', "typed lines become ingredients, sections and steps");
 assert(JSON.stringify(textToRecipe(ingredientsToText(typed.ingredients), "").ingredients) === JSON.stringify(typed.ingredients), "editing again starts from the same text");
@@ -217,7 +219,7 @@ assert(recipeOf({ caption: soup.caption }).ingredients.length === 1 && recipeOf(
 const v = { ...d, id: "AAA" };
 const from = "https://scontent-lga3-1.cdninstagram.com/o1/v/clip.mp4?oe=1";
 r = await call(video, { query: v }); assert(r.status === 401, "videos need sign-in");
-r = await call(video, { query: v, key: process.env.INSTA_SYNC_KEY }); assert(r.status === 401, "the sync key can save videos but not watch them");
+r = await call(video, { query: v, key: process.env.SYNC_KEY }); assert(r.status === 401, "the sync key can save videos but not watch them");
 r = await call(video, { query: v, cookie }); assert(r.status === 503, "clear message until storage is set up");
 Object.assign(process.env, { R2_ACCOUNT_ID: "acct", R2_BUCKET: "videos", R2_ACCESS_KEY_ID: "id", R2_SECRET_ACCESS_KEY: "secret" });
 r = await call(video, { query: v, cookie }); assert(r.status === 404, "no copy yet");
@@ -226,17 +228,17 @@ for (const bad of ["https://evil.com/a.mp4", "http://scontent.cdninstagram.com/a
 }
 assert(bucket.size === 0, "only fetches from Instagram's own video servers");
 cdn = { ...cdn, type: "text/html" }; r = await call(video, { method: "POST", query: v, cookie, body: { from } }); assert(r.status === 502 && bucket.size === 0, "an expired link isn't saved as a video");
-cdn = { ...cdn, type: "video/mp4" }; r = await call(video, { method: "POST", query: v, key: process.env.INSTA_SYNC_KEY, body: { from } }); assert(r.data.saved && bucket.get("/videos/recipes/AAA.mp4").toString() === "video-bytes", "a copy lands in the private bucket");
+cdn = { ...cdn, type: "video/mp4" }; r = await call(video, { method: "POST", query: v, key: process.env.SYNC_KEY, body: { from } }); assert(r.data.saved && bucket.get("/videos/recipes/AAA.mp4").toString() === "video-bytes", "a copy lands in the private bucket");
 r = await call(video, { method: "POST", query: v, cookie, body: { from } }); assert(r.data.already, "a second copy is skipped");
 r = await call(video, { query: v, cookie }); assert(/^https:\/\/acct\.r2\.cloudflarestorage\.com\/videos\/recipes\/AAA\.mp4\?.*X-Amz-Expires=21600.*X-Amz-Signature=[0-9a-f]{64}$/.test(r.data.url), "signed-in viewers get a link that expires");
-r = await call(sync, { query: d, key: process.env.INSTA_SYNC_KEY }); assert(!r.data.needVideo.includes("AAA") && r.data.needVideo.includes("BBB"), "sync says which posts still need a video");
-r = await call(insta, { method: "PATCH", query: v, cookie, body: { title: "Best Soup" } }); assert(r.data.item.video.bytes === 11, "editing a post keeps its video");
-await call(insta, { method: "DELETE", query: v, cookie }); assert(bucket.size === 0, "removing a post deletes its video too");
-await call(insta, { method: "POST", query: d, cookie, body: { items: [soup] } });
+r = await call(sync, { query: d, key: process.env.SYNC_KEY }); assert(!r.data.needVideo.includes("AAA") && r.data.needVideo.includes("BBB"), "sync says which posts still need a video");
+r = await call(dashboards, { method: "PATCH", query: v, cookie, body: { title: "Best Soup" } }); assert(r.data.item.video.bytes === 11, "editing a post keeps its video");
+await call(dashboards, { method: "DELETE", query: v, cookie }); assert(bucket.size === 0, "removing a post deletes its video too");
+await call(dashboards, { method: "POST", query: d, cookie, body: { items: [soup] } });
 const batch = (from) => Array.from({ length: 100 }, (_, i) => ({ link: reel(`P${from + i}`), account: "a", caption: "x" }));
-await call(insta, { method: "POST", query: d, cookie, body: { items: batch(100) } }); await call(insta, { method: "POST", query: d, cookie, body: { items: batch(0) } });
-r = await call(insta, { query: d, cookie }); assert(r.data.items.slice(0, 200).every((it, i) => it.id === `P${i}`), "a long import keeps Instagram's order across batches");
-r = await call(insta, { method: "DELETE", query: { ...d, id: "BBB" }, cookie }); r = await call(insta, { query: d, cookie }); assert(r.data.items.length === 202, "remove takes a post off the dashboard");
+await call(dashboards, { method: "POST", query: d, cookie, body: { items: batch(100) } }); await call(dashboards, { method: "POST", query: d, cookie, body: { items: batch(0) } });
+r = await call(dashboards, { query: d, cookie }); assert(r.data.items.slice(0, 200).every((it, i) => it.id === `P${i}`), "a long import keeps Instagram's order across batches");
+r = await call(dashboards, { method: "DELETE", query: { ...d, id: "BBB" }, cookie }); r = await call(dashboards, { query: d, cookie }); assert(r.data.items.length === 202, "remove takes a post off the dashboard");
 const errors = console.error;
 console.error = () => {}; // the checks below fail on purpose
 r = await call(resume); assert(r.status === 503, "resume: says so when the doc isn't set up");

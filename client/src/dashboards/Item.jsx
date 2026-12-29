@@ -11,9 +11,10 @@ import { BigTitle, Heading } from "../ui/Title";
 import { tint } from "../ui/colors";
 import { Check, Field, Input, Select } from "../ui/fields";
 import { tagLabel } from "./filters";
+import { sourceOf } from "./source";
 import { MAX_TAG } from "./templates";
 import { useIsFront } from "../desktop/windows";
-import "./insta.css";
+import "./post.css";
 
 const URL_RE = /(https?:\/\/[^\s)]+)/g;
 const linked = (text) =>
@@ -48,7 +49,7 @@ const SavedVideo = ({ item, getVideo }) => {
   const video = useRef(null);
   const retried = useRef(false);
   const load = useRef(getVideo);
-  const front = useIsFront("insta");
+  const front = useIsFront("dashboards");
 
   // Don't keep playing in a window you've left
   useEffect(() => {
@@ -82,13 +83,14 @@ const SavedVideo = ({ item, getVideo }) => {
   // "#t=0.1" makes phones show the first frame instead of an empty box
   return (
     <video ref={video} src={url ? `${url}#t=0.1` : undefined} onError={url ? onError : undefined} controls playsInline preload="metadata"
-      aria-label={`Video: ${item.title}`} className="insta-frame block w-full rounded-lg bg-black" />
+      aria-label={`Video: ${item.title}`} className="post-frame block w-full rounded-lg bg-black" />
   );
 };
 
 const Player = ({ item, getVideo }) => {
-  const front = useIsFront("insta");
-  if (!item.link) return <p className="font-sans text-sm text-gray-700">Instagram gave no link for this one, so there&apos;s no video.</p>;
+  const front = useIsFront("dashboards");
+  const { name } = sourceOf(item);
+  if (!item.link) return <p className="font-sans text-sm text-gray-700">{name} gave no link for this one, so there&apos;s no video.</p>;
   return (
     <div>
       {item.video ? (
@@ -97,15 +99,15 @@ const Player = ({ item, getVideo }) => {
         <iframe
           key={item.id}
           src={`${item.link}embed/`}
-          title={`Instagram video: ${item.title}`}
+          title={`${name} video: ${item.title}`}
           allow="encrypted-media; fullscreen; picture-in-picture"
           loading="lazy"
           className="h-[600px] w-full rounded-lg border border-gray-200 bg-gray-100"
         />
       ) : (
-        <div className="h-[600px] w-full rounded-lg bg-gray-100" /> // Instagram's player can't be paused from here, only taken away
+        <div className="h-[600px] w-full rounded-lg bg-gray-100" /> // Their player can't be paused from here, only taken away
       )}
-      <Link href={item.link} className="mt-1 inline-block py-1.5 text-sm">Open on Instagram</Link>
+      <Link href={item.link} className="mt-1 inline-block py-1.5 text-sm">Open on {name}</Link>
     </div>
   );
 };
@@ -194,7 +196,7 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
   const facts = [item.cal && `${item.cal} calories`, item.protein && `${item.protein} g protein`].filter(Boolean);
 
   return (
-    <article className="insta-item h-full overflow-y-auto" aria-label={item.title}>
+    <article className="post-item h-full overflow-y-auto" aria-label={item.title}>
       <header className="px-4 pb-5 pt-3 @sm/window:px-6" style={{ background: tint(kind.color) }}>
         <div className="flex items-center justify-between gap-2 text-sm">
           <button type="button" onClick={onBack} className="-ml-2 rounded px-2 py-2 hover:bg-white/60 @lg/window:hidden">‹ Back to list</button>
@@ -204,7 +206,7 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
         <BigTitle className="mt-1">{item.title}</BigTitle>
         <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
           {item.account && (
-            <Link href={`https://www.instagram.com/${item.account}/`}>@{item.account}</Link>
+            <Link href={sourceOf(item).creator(item.account)}>@{item.account}</Link>
           )}
           {facts.map((f) => <span key={f}>{f}</span>)}
         </p>
@@ -224,7 +226,7 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
         {editing && <EditForm key={item.id} item={item} dashboard={dashboard} groups={groups} onSave={onSave} onRemove={onRemove} onClose={() => setEditing(false)} />}
       </header>
 
-      <div className="insta-tabs sticky top-0 z-10 flex border-b border-gray-200 bg-white text-sm" role="tablist">
+      <div className="post-tabs sticky top-0 z-10 flex border-b border-gray-200 bg-white text-sm" role="tablist">
         {[["recipe", written || writing ? "Recipe" : "Caption"], ["video", "Video"]].map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={(e) => openTab(id, e.currentTarget)}
             className={`flex-1 py-3 ${tab === id ? "border-b-2 border-gray-800 font-bold" : "text-gray-700"}`}>
@@ -233,8 +235,8 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
         ))}
       </div>
 
-      <div className="insta-cols grid gap-8 p-4 @sm/window:p-6">
-        <div className="insta-side min-w-0" data-off={tab === "recipe" ? undefined : ""}>
+      <div className="post-cols grid gap-8 p-4 @sm/window:p-6">
+        <div className="post-side min-w-0" data-off={tab === "recipe" ? undefined : ""}>
           {writing && canWrite && (
             <RecipeEditor slug={dashboard.slug} id={item.id} recipe={recipe} onSave={onSave} onClose={() => setWriting(false)}
               canReset={Boolean(item.recipe) && hasRecipe(parseCaption(item.caption))} />
@@ -292,7 +294,7 @@ const Item = ({ item, dashboard, groups, getVideo, grams, setGrams, onTag, onSav
             <p className="mt-4 max-w-prose whitespace-pre-wrap font-sans leading-relaxed [overflow-wrap:anywhere]">{item.caption ? linked(item.caption) : "This post has no caption."}</p>
           )}
         </div>
-        <div className="insta-side insta-video" data-off={tab === "video" ? undefined : ""}>
+        <div className="post-side post-video" data-off={tab === "video" ? undefined : ""}>
           <Player item={item} getVideo={getVideo} />
         </div>
       </div>

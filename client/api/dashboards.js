@@ -1,12 +1,12 @@
 import { isAuthed } from "./_lib/auth.js";
-import { MAX_ITEMS, addItems, editItem, getDashboards, getItems, removeItem } from "./_lib/insta.js";
+import { MAX_ITEMS, addItems, editItem, getDashboards, getItems, removeItem } from "./_lib/dashboards.js";
 
-// The Instagram dashboards, behind the same sign-in as the tracker.
-// GET    /api/insta                    -> { dashboards: [{ ...template, count }] }
-// GET    /api/insta?d=recipes          -> { dashboard, items }
-// POST   /api/insta?d=recipes          {items: [{link, account, caption, title?, kind?, tags?}]} adds new posts
-// PATCH  /api/insta?d=recipes&id=…     {title?, kind?, tags?, recipe?}  recipe: null goes back to the caption
-// DELETE /api/insta?d=recipes&id=…     takes a post off the dashboard (Instagram isn't touched)
+// The dashboards, behind the same sign-in as the tracker.
+// GET    /api/dashboards                    -> { dashboards: [{ ...template, count }] }
+// GET    /api/dashboards?d=recipes          -> { dashboard, items }
+// POST   /api/dashboards?d=recipes          {items: [{link, account, caption, title?, kind?, tags?}]} adds new posts
+// PATCH  /api/dashboards?d=recipes&id=…     {title?, kind?, tags?, recipe?}  recipe: null goes back to the caption
+// DELETE /api/dashboards?d=recipes&id=…     takes a post off the dashboard (Instagram isn't touched)
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (!isAuthed(req)) return res.status(401).json({ error: "Sign in first." });
