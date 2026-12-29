@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""Clicks through every page of the site and takes screenshots, on made-up data.
+
+    python3 scripts/desktop_checks.py clicks            every feature of the tracker, drills and recipes, and moving windows
+    python3 scripts/desktop_checks.py shots             every page at 390, 768, 1280, 1440 and 1920 wide
+    python3 scripts/desktop_checks.py shots 1440x900 --dark
+
+Run it from client/. It needs Python's playwright and Chrome (set CHROME to its path if it isn't found). It starts
+scripts/dev-signed-in.mjs itself, with fresh data each time, so nothing here touches the real database.
+Screenshots go to /tmp/jesal-zip-shots (change it with --out). Don't commit them.
+"""
+import argparse
+import asyncio
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+
+from playwright.async_api import async_playwright
+
+PORT = int(os.environ.get("PORT", "5199"))
+BASE = f"http://localhost:{PORT}"
+CHROME = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
+PAGES = [("tracker", "/tracker"), ("drill", "/tracker/drill?id=cpp-log-line"), ("recipes", "/insta-dashboards/recipes#Fake0000001"), ("home", "/")]
+failed = []
+
+
+def ok(what, passed, got=""):
+    print(("ok    " if passed else "FAIL  ") + what, "" if passed else got)
+    if not passed:
+        failed.append(what)
+
+
+class Session:
+    """A browser window of one size, signed in with the made-up account"""
+
+    def __init__(self, w, h, dark=False):
+        self.w, self.h, self.dark, self.errors = w, h, dark, []
+
+    async def __aenter__(self):
+        self.pw = await async_playwright().start()
+        self.browser = await self.pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        ctx = await self.browser.new_context(
+            viewport={"width": self.w, "height": self.h}, color_scheme="dark" if self.dark else "light", has_touch=self.w < 640)
+        # Nothing outside this computer: Instagram's player and analytics just don't load
+        await ctx.route("**/*", lambda r: r.continue_() if re.match(r"(http://localhost|data:|blob:)", r.request.url) else r.abort())
+        self.page = await ctx.new_page()
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)[:300]))
+        await self.page.goto(BASE + "/sign-in")
+        return self
+
+    async def __aexit__(self, *_):
+        await self.browser.close()
+        await self.pw.stop()
+
+    def window(self, name):
+        return self.page.locator(f'section[aria-label="{name}"]')
+
+    async def go(self, url, ms=1500):
+        await self.page.goto(BASE + url)
+        await self.page.wait_for_timeout(ms)
+        assert not await self.page.locator("vite-error-overlay").count(), "the page shows a build error"
+
+    async def follow(self, href):
+        """What a link does: moves without loading the page again"""
+        await self.page.evaluate("h => { const a = document.createElement('a'); a.href = h; document.body.append(a); a.click(); a.remove(); }", href)
+        await self.page.wait_for_timeout(900)
+
+    async def unzip(self):
+        if await self.page.locator('img[alt="Zip File"]').count():
+            await self.page.click('img[alt="Zip File"]', force=True)
+            await self.window("README.md").wait_for(state="visible", timeout=15000)
+            await self.page.wait_for_timeout(2500)
+
+    async def box(self, name):
+        b = await self.window(name).bounding_box()
+        return [round(b[k]) for k in ("x", "y", "width", "height")]
+
+    async def drag(self, x, y, dx, dy):
+        m = self.page.mouse
+        await m.move(x, y)
+        await m.down()
+        await m.move(x + dx / 2, y + dy / 2)
+        await m.move(x + dx, y + dy)
+        await m.up()
+        await self.page.wait_for_timeout(150)
+
+    async def api(self, path):
+        return await self.page.evaluate("p => fetch(p).then((r) => r.json())", path)
+
+
+async def clicks():
+    async with Session(1440, 900, dark=True) as s:
+        pg = s.page
+        problems = lambda: s.api("/api/problems")
+        T = s.window("tracker")
+
+        # The tracker
+        await s.go("/tracker", 2000)
+        await T.locator("li", has_text="Binary Search").first.get_by_role("button", name="Clean").click()
+        await pg.wait_for_timeout(500)
+        r = (await problems())["problems"]["binary-search"]
+        ok("rating a due problem saves", r["stage"] == 4 and r["attempts"][-1]["result"] == "ok", r)
+        item = T.locator("li", has_text="Top K Elements").first
+        await item.locator("textarea").fill("bucket sort")
+        await item.get_by_role("button", name="Struggled").click()
+        await pg.wait_for_timeout(600)
+        ok("rating a new solve saves its note", (await problems())["problems"].get("top-k-elements-in-list", {}).get("note") == "bucket sort")
+        ok("and takes it off the list", len((await s.api("/api/inbox"))["inbox"]) == 0)
+        await pg.get_by_label("NeetCode problem").first.fill("valid parenthes")
+        await pg.wait_for_timeout(200)
+        await pg.keyboard.press("Enter")
+        await T.locator("#log-attempt").get_by_role("button", name="Failed").click()
+        await pg.wait_for_timeout(500)
+        ok("logging an attempt saves", any("parenthes" in k for k in (await problems())["problems"]))
+        await T.locator("tr", has_text="Valid Tree").get_by_role("button", name="Edit").click()
+        await T.get_by_label("Key insight", exact=True).last.fill("union find")
+        await T.get_by_role("button", name="Save", exact=True).click()
+        await pg.wait_for_timeout(500)
+        ok("editing saves", (await problems())["problems"]["valid-tree"]["note"] == "union find")
+        row = T.locator("tr", has_text="Same Binary Tree")
+        await row.get_by_role("button", name="Remove").click()
+        await row.get_by_role("button", name="Remove it for good?").click()
+        await pg.wait_for_timeout(500)
+        ok("removing works", "same-binary-tree" not in (await problems())["problems"])
+        await T.get_by_role("button", name="Stack").first.click()
+        li = T.locator("li", has_text="Min").last
+        await li.get_by_role("button", name="Move").click()
+        await li.get_by_label("Pattern", exact=True).select_option("Trees")
+        await li.get_by_role("button", name="Save").click()
+        await pg.wait_for_timeout(400)
+        ok("moving a problem to a pattern saves", len((await s.api("/api/patterns"))["custom"]) == 1)
+        await pg.get_by_text("Going on a break?").click()
+        await pg.get_by_role("button", name="Schedule break").click()
+        await pg.wait_for_timeout(400)
+        ok("a break can be scheduled", (await s.api("/api/settings"))["break"] is not None)
+        await pg.get_by_role("button", name="Cancel break").click()
+        await pg.wait_for_timeout(400)
+        ok("and cancelled", (await s.api("/api/settings"))["break"] is None)
+        async with pg.expect_download() as d:
+            await pg.get_by_role("button", name="Download backup").click()
+        ok("a backup downloads", "tracker-backup" in (await d.value).suggested_filename)
+
+        # A drill
+        drill = "/tracker/drill?id=py-merge"
+        D = s.window("tracker/drills/py-merge")
+        await s.follow(drill)
+        await pg.wait_for_selector(".monaco-editor textarea, .monaco-editor .native-edit-context", timeout=15000, state="attached")
+        await pg.wait_for_timeout(600)
+        await pg.keyboard.type("def merge(*d): return {}")
+        await s.follow("/tracker")
+        before = await D.locator("header").inner_text()
+        await pg.wait_for_timeout(1800)
+        ok("a drill's clock stops while you're away", before == await D.locator("header").inner_text())
+        await s.follow(drill)
+        ok("typed code is still there", "def merge" in (await D.locator(".view-lines").inner_text()).replace("\xa0", " "))
+        await D.get_by_role("button", name="Run tests").click()
+        await pg.wait_for_timeout(800)
+        ok("a run that can't reach the service keeps your code", "safe" in await D.inner_text())
+        ok("Clean is locked until the tests pass", await D.get_by_role("button", name="Clean").is_disabled())
+        tries = lambda p: len(p["problems"]["py-merge"]["attempts"])
+        n = tries(await problems())
+        await D.get_by_role("button", name="Failed").click()
+        await pg.wait_for_timeout(500)
+        ok("rating a drill saves", tries(await problems()) == n + 1)
+        await D.get_by_role("button", name="Undo").click()
+        await pg.wait_for_timeout(500)
+        ok("undo puts it back", tries(await problems()) == n)
+        await D.get_by_role("button", name="Failed").click()
+        await pg.wait_for_timeout(500)
+        await D.get_by_role("link", name="Next:").click()
+        await pg.wait_for_timeout(700)
+        ok("Next opens another drill", "drill?id=" in pg.url and "py-merge" not in pg.url, pg.url)
+        await s.go("/tracker/drill?id=nope", 800)
+        ok("an unknown drill has a way back", await pg.get_by_role("link", name="Back to the tracker").count() == 1)
+
+        # Recipes
+        name = "insta-dashboards/recipes"
+        R = s.window(name)
+        await s.go("/insta-dashboards/recipes")
+        await R.get_by_role("button", name="High protein").first.click()
+        await R.get_by_role("button", name="Chicken").first.click()
+        ok("tag filters stack", "4 recipes" in await R.inner_text())
+        await R.get_by_role("button", name="Clear", exact=True).click()
+        await R.get_by_label("Search recipes").fill("lentil")
+        await pg.wait_for_timeout(200)
+        ok("search finds an ingredient", await R.locator("button[data-id]").count() == 4)
+        await R.locator("button[data-id]").first.click()
+        await R.get_by_role("button", name="Edit ingredients and steps").click()
+        await R.get_by_label("Ingredients").fill("200 g red lentils")
+        await pg.reload()
+        await pg.wait_for_timeout(1500)
+        draft = R.locator("#edit-ingredients")
+        ok("a recipe draft survives a reload", await draft.input_value() == "200 g red lentils")
+        ok("text boxes stay white in dark mode", await draft.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)")
+        await R.get_by_role("button", name="Save", exact=True).click()
+        await pg.wait_for_timeout(500)
+        items = (await s.api("/api/insta?d=recipes"))["items"]
+        ok("your own recipe saves", any(i.get("recipe", {}).get("ingredients", [{}])[0].get("items") == ["200 g red lentils"] for i in items))
+        await R.get_by_role("button", name="Edit", exact=True).click()
+        await R.locator("#own-tag").fill("date night")
+        await R.get_by_role("button", name="Save", exact=True).click()
+        await pg.wait_for_timeout(500)
+        ok("your own tag becomes a filter", await R.get_by_text("My tags").count() >= 1)
+        await R.get_by_role("button", name="Edit", exact=True).click()
+        await R.get_by_role("button", name="Remove from dashboard").click()
+        await R.get_by_role("button", name="Remove it for good?").click()
+        await pg.wait_for_timeout(500)
+        ok("removing a post works", len((await s.api("/api/insta?d=recipes"))["items"]) == len(items) - 1)
+
+        # Windows
+        a = await s.box(name)
+        await s.drag(a[0] + a[2] - 2, a[1] + 400, -500, 0)
+        b = await s.box(name)
+        ok("dragging the right edge resizes", b[2] == a[2] - 500 and b[0] == a[0], (a, b))
+        await s.drag(b[0] + 2, b[1] + b[3] - 2, 120, -200)
+        c = await s.box(name)
+        ok("so does a corner", abs(c[0] - b[0] - 120) < 2 and abs(c[3] - b[3] + 200) < 2, (b, c))
+        await s.drag(c[0] + c[2] - 2, c[1] + 200, -2000, 0)
+        c = await s.box(name)
+        ok("down to a smallest size", c[2] == 360, c)
+        await s.drag(c[0] + 150, c[1] + 10, 3000, 3000)
+        d = await s.box(name)
+        ok("a window can't be dragged off screen", d[0] <= 1290 and d[1] <= 872, d)
+        await pg.set_viewport_size({"width": 800, "height": 600})
+        await pg.wait_for_timeout(300)
+        e = await s.box(name)
+        ok("it follows a smaller browser", e[0] <= 650 and e[1] <= 572, e)
+        await pg.set_viewport_size({"width": 1440, "height": 900})
+        await pg.wait_for_timeout(300)
+        ok("and goes back", await s.box(name) == d)
+
+        # Getting around
+        await pg.evaluate("window.__same = 1")
+        await s.follow("/tracker")
+        await s.follow("/")
+        await pg.go_back()
+        await pg.wait_for_timeout(300)
+        ok("back goes to the tracker, without loading the page again", pg.url.endswith("/tracker") and await pg.evaluate("window.__same") == 1, pg.url)
+        ok("no errors on any page", not s.errors, s.errors)
+
+
+async def shots(sizes, dark, out):
+    os.makedirs(out, exist_ok=True)
+    for w, h in sizes:
+        async with Session(w, h, dark) as s:
+            for name, url in PAGES:
+                await s.go(url, 2600)
+                if name == "home":
+                    await s.unzip()
+                file = f"{out}/{name}-{w}{'-dark' if dark else ''}.png"
+                await s.page.screenshot(path=file)
+                print(file)
+            ok(f"no errors at {w}", not s.errors, s.errors)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("what", choices=["clicks", "shots"])
+    p.add_argument("sizes", nargs="*", default=["390x844", "768x1024", "1280x800", "1440x900", "1920x1080"])
+    p.add_argument("--dark", action="store_true")
+    p.add_argument("--out", default="/tmp/jesal-zip-shots")
+    a = p.parse_args()
+    server = subprocess.Popen(["node", "scripts/dev-signed-in.mjs"], stdout=subprocess.DEVNULL, env={**os.environ, "PORT": str(PORT)})
+    try:
+        for _ in range(60):
+            try:
+                urllib.request.build_opener(urllib.request.ProxyHandler({})).open(BASE + "/api/session", timeout=1)
+                break
+            except OSError:
+                assert server.poll() is None, f"the local server stopped. Is port {PORT} in use?"
+                time.sleep(0.5)
+        asyncio.run(clicks() if a.what == "clicks" else shots([tuple(map(int, x.split("x"))) for x in a.sizes], a.dark, a.out))
+    finally:
+        server.terminate()
+    print(f"\n{len(failed)} failed" if failed else "\nall good")
+    sys.exit(bool(failed))
+
+
+if __name__ == "__main__":
+    main()

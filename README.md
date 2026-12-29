@@ -134,6 +134,8 @@ npm install
 npm run dev            # http://localhost:5173 (no /api)
 npm run dev:signed-in  # http://localhost:5199, with /api on a fake database full of made-up data
 npx vercel dev         # with the real /api functions
+python3 scripts/desktop_checks.py clicks   # clicks through every feature on the made-up data (needs Python's playwright)
+python3 scripts/desktop_checks.py shots    # screenshots of every page at five sizes, in /tmp/jesal-zip-shots
 npm run lint
 npm run test:api
 npm run test:drills
