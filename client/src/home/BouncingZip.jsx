@@ -29,13 +29,13 @@ const BouncingZip = ({ onClick }) => {
 
       <div className="pt-2 pl-1">
         <motion.div
-          className="border border-blue-500 rounded-full px-2 text-blue-500"
+          className="border border-blue-600 rounded-full px-2 text-gray-900"
           animate={{
-            backgroundColor: isHovered ? "rgba(59, 130, 246)" : "transparent",
+            backgroundColor: isHovered ? "rgb(37, 99, 235)" : "transparent",
             color: isHovered ? "white" : "black",
           }}
           whileTap={{
-            backgroundColor: "rgba(59, 130, 246, 0.7)",
+            backgroundColor: "rgba(37, 99, 235, 0.7)",
           }}
         >
           <motion.p

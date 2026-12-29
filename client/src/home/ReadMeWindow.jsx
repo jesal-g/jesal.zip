@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import Window from "../desktop/Window";
 import Typewriter from "typewriter-effect";
 import { FaGithub, FaLinkedin, FaYoutube } from "react-icons/fa";
+import Link from "../ui/Link";
+import { BigTitle } from "../ui/Title";
 
 const artists = [
   "yeat",
@@ -64,6 +66,12 @@ const tv_and_movies = [
   "the good place",
 ];
 
+const SOCIAL = [
+  { href: "https://github.com/jesalgandhi", name: "GitHub", Icon: FaGithub },
+  { href: "https://linkedin.com/in/jesalg", name: "LinkedIn", Icon: FaLinkedin },
+  { href: "https://youtube.com/@jesalgandhi", name: "YouTube", Icon: FaYoutube },
+];
+
 const getRandomElem = (arr) => {
   return arr[Math.floor(Math.random() * arr.length)];
 };
@@ -86,67 +94,32 @@ const ReadMeWindow = () => {
 
   return (
     <Window id="readme" title="README.md" tab="jesal.zip">
-      <div className="flex h-full flex-col items-center justify-center overflow-y-auto p-4">
-        <p className="font-mono text-xl">Hi, my name is</p>
-        <p className="text-center font-title font-bold text-4xl bg-gradient-to-r from-teal-500 via-green-500 to-teal-500 bg-clip-text text-transparent transition-all duration-500 hover:bg-gradient-to-r hover:from-green-500 hover:via-teal-500 hover:to-green-500">
-          JESAL GANDHI
+      <div className="flex h-full flex-col items-center overflow-y-auto p-4 text-center [justify-content:safe_center] text-xl">
+        <p>Hi, my name is</p>
+        <BigTitle className="text-4xl">Jesal Gandhi</BigTitle>
+        <p>software engineer</p>
+        <Typewriter
+          options={{
+            strings: lines,
+            cursor: `\\`,
+            autoStart: true,
+            loop: true,
+            deleteSpeed: "natural",
+            delay: "natural",
+          }}
+        />
+        <p className="mt-2 flex flex-wrap justify-center gap-x-4 text-base">
+          <Link href="https://pg-webring.vercel.app/prev?site=https://jesal.zip" target="_self">prev</Link>
+          <Link href="https://pg-webring.vercel.app" target="_self">pixl-garden webring</Link>
+          <Link href="https://pg-webring.vercel.app/next?site=https://jesal.zip" target="_self">next</Link>
         </p>
-        <div className="font-mono text-xl">software engineer</div>
-        <div className="font-mono text-xl">
-          <Typewriter
-            options={{
-              strings: lines,
-              cursor: `\\`,
-              autoStart: true,
-              loop: true,
-              deleteSpeed: "natural",
-              delay: "natural",
-            }}
-          />
-        </div>
-        <div className="webring font-mono text-xl space-x-6 lowercase text-pg-green transform transition-transform duration-300 hover:-translate-y-1">
-          <a href="https://pg-webring.vercel.app">pixl-garden Webring</a>
-        </div>
-        <div className="webring_refs font-mono text-xl space-x-6 lowercase text-pg-green">
-          <a
-            href="https://pg-webring.vercel.app/prev?site=https://jesal.zip"
-            className="inline-block transform transition-transform duration-300 hover:-translate-y-1"
-          >
-            Prev
-          </a>
-          <a
-            href="https://pg-webring.vercel.app/next?site=https://jesal.zip"
-            className="inline-block transform transition-transform duration-300 hover:-translate-y-1"
-          >
-            Next
-          </a>
-        </div>
-        <div className="flex space-x-4 mt-2">
-          <a
-            href="https://github.com/jesalgandhi"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="transform transition-transform duration-300 hover:-translate-y-1 hover:text-yellow-600"
-          >
-            <FaGithub className="text-3xl" />
-          </a>
-          <a
-            href="https://linkedin.com/in/jesalg"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="transform transition-transform duration-300 hover:-translate-y-1 hover:text-blue-600"
-          >
-            <FaLinkedin className="text-3xl" />
-          </a>
-          <a
-            href="https://youtube.com/@jesalgandhi"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="transform transition-transform duration-300 hover:-translate-y-1 hover:text-red-600"
-          >
-            <FaYoutube className="text-3xl" />
-          </a>
-        </div>
+        <p className="mt-3 flex gap-4">
+          {SOCIAL.map(({ href, name, Icon }) => (
+            <a key={name} href={href} target="_blank" rel="noopener noreferrer" aria-label={name} title={name} className="rounded text-3xl hover:text-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+              <Icon aria-hidden="true" />
+            </a>
+          ))}
+        </p>
       </div>
     </Window>
   );

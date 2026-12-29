@@ -30,6 +30,26 @@ description.
 An app keeps running while another one is in front of it. Use `useIsFront(id)` for anything that should stop
 (a timer, a video) or be read again when you come back.
 
+### The design pieces
+
+`src/ui/` has every button, link, box and tag, so a change there shows up on every page. Use these instead of
+writing classes on the page.
+
+| Piece | For |
+| --- | --- |
+| `Button` | Anything you press. `look="main"` is the one thing you're most likely to do, `second` is the rest, `danger` removes something. With `href` it's a link that looks like a button. |
+| `Link` | Links in text, dark and underlined. Without `href` it's a button that reads as a link, for small things beside text. |
+| `Input`, `TextArea`, `Select`, `Check`, `Field` | Boxes, menus and checkboxes. `Field` puts a name above one. |
+| `BigTitle`, `Heading` | The one big name in a window (Mona Sans, capitals, dark), and the heading of a part of it. |
+| `Tag`, `Chip`, `Dot` | A small fact, a filter you switch on and off, and a category's color. |
+| `RatingButtons`, `History` | Rating an attempt Failed, Struggled or Clean, and the last few as dots. |
+| `Message` | Something to know that stays in the page. |
+
+- **Colors:** categories, tags and ratings come from `src/ui/colors.js`. The grays and blues are Tailwind's own. Text on
+  white is `gray-600` or darker, title bars are `gray-800`, and what's selected is `blue-600`.
+- **Type:** names, labels and buttons are mono. Anything you read at length is `font-sans`. The smallest size is `text-small`.
+- **Window titles:** a file name on home, otherwise the path of what's shown (`insta-dashboards/recipes`). No emoji.
+
 `/leetcode` redirects to `/tracker` (`client/vercel.json`).
 `leet.jesal.zip` serves the same build and sends you to `jesal.zip/tracker` (`src/tracker/host.js`).
 It only stays open if that browser still holds problems from before the database, because browser

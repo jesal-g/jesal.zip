@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Link from "../ui/Link";
 import TitleBar from "./TitleBar";
 import { fitBox, useDesktopSize, usualBox } from "./layout";
 import { navigate } from "./router";
@@ -74,13 +75,13 @@ const Window = ({ id, title, tab, path, status, children }) => {
       />
       <div className="relative min-h-0 flex-1">{children}</div>
       {path && (
-        <div className="hidden shrink-0 items-center gap-4 border-t border-gray-200 bg-gray-100 px-3 py-1.5 text-xs text-gray-700 sm:flex">
+        <div className="hidden shrink-0 items-center gap-4 border-t border-gray-200 bg-gray-100 px-3 py-1 text-small text-gray-700 sm:flex">
           <nav aria-label="Path" className="flex min-w-0 flex-1 gap-1.5 overflow-hidden whitespace-nowrap">
             {path.map((p, i) => (
               <span key={i} className={`flex gap-1.5 ${i === path.length - 1 ? "min-w-0" : "shrink-0"}`}>
                 {i > 0 && <span className="text-gray-600">›</span>}
                 {p.href ? (
-                  <a href={p.href} className="hover:underline focus-visible:underline">{p.label}</a>
+                  <Link href={p.href} target="_self">{p.label}</Link>
                 ) : (
                   <span className="truncate">{p.label}</span>
                 )}
