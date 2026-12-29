@@ -18,12 +18,28 @@
 .insta-side[data-off] {
   display: none;
 }
+/* The video is as big as it can be with all of it, controls included, on screen at once */
+.insta-frame {
+  aspect-ratio: auto 9 / 16;
+}
+.insta-video {
+  width: min(100%, (100dvh - 15rem) * 9 / 16);
+  margin-inline: auto;
+}
 @container (min-width: 620px) {
   .insta-item .insta-tabs {
     display: none;
   }
   .insta-cols {
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+    grid-template-columns: min(38cqw, max(16rem, (100dvh - 23rem) * 9 / 16), 26rem) minmax(0, 42rem);
+    align-items: start;
+  }
+  /* Beside the recipe, and still in view while the recipe scrolls */
+  .insta-video {
+    grid-area: 1 / 1;
+    position: sticky;
+    top: 1.5rem;
+    width: 100%;
   }
   .insta-side[data-off] {
     display: block;

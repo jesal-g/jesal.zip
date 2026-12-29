@@ -65,21 +65,12 @@ const SavedVideo = ({ item, getVideo }) => {
     }
     return undefined;
   };
-  const skip = (seconds) => () => {
-    const v = video.current;
-    v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + seconds));
-  };
 
   if (error) return <p role="alert" className="rounded bg-gray-100 p-3 font-sans text-sm">{error}</p>;
+  // "#t=0.1" makes phones show the first frame instead of an empty box
   return (
-    <div>
-      <video ref={video} src={url || undefined} onError={url ? onError : undefined} controls playsInline preload="metadata"
-        aria-label={`Video: ${item.title}`} className="aspect-[9/16] w-full rounded bg-gray-900" />
-      <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
-        <button type="button" onClick={skip(-5)} disabled={!url} className="rounded border border-gray-400 py-2 hover:bg-gray-100">Back 5 sec</button>
-        <button type="button" onClick={skip(5)} disabled={!url} className="rounded border border-gray-400 py-2 hover:bg-gray-100">Skip 5 sec</button>
-      </div>
-    </div>
+    <video ref={video} src={url ? `${url}#t=0.1` : undefined} onError={url ? onError : undefined} controls playsInline preload="metadata"
+      aria-label={`Video: ${item.title}`} className="insta-frame block w-full rounded-lg bg-black" />
   );
 };
 
@@ -96,15 +87,15 @@ const Player = ({ item, embed, getVideo }) => {
           title={`Instagram video: ${item.title}`}
           allow="encrypted-media; fullscreen; picture-in-picture"
           loading="lazy"
-          className="h-[600px] w-full rounded border border-gray-200 bg-gray-100"
+          className="h-[600px] w-full rounded-lg border border-gray-200 bg-gray-100"
         />
       ) : (
         <p className="rounded bg-gray-100 p-3 font-sans text-sm text-gray-800">
           Videos can&apos;t play in this preview. On the live site, most of them play right here.
         </p>
       )}
-      <a href={item.link} target="_blank" rel="noopener noreferrer" className="mt-2 block rounded bg-gray-800 px-3 py-2 text-center text-sm text-white hover:bg-gray-700">
-        Watch on Instagram
+      <a href={item.link} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block py-1.5 text-sm text-gray-700 underline hover:text-gray-900">
+        Open on Instagram
       </a>
     </div>
   );
@@ -183,6 +174,12 @@ const Item = ({ item, dashboard, groups, embed, getVideo, grams, setGrams, onTag
   const [editing, setEditing] = useState(false);
   const [writing, setWriting] = useState(() => Boolean(readDraft(dashboard.slug, item.id))); // editing the recipe itself
   const kind = dashboard.kinds.find((k) => k.id === item.kind) || dashboard.kinds[0];
+  // On a phone, move the title out of the way so the whole player fits on screen
+  const openTab = (id, button) => {
+    const pane = button.closest("article");
+    setTab(id);
+    if (id === "video") requestAnimationFrame(() => pane.scrollTo({ top: pane.querySelector("header").offsetHeight }));
+  };
   const canWrite = dashboard.recipe && (!kind.aside || Boolean(item.recipe));
   const recipe = useMemo(() => (canWrite ? recipeOf(item) : { ingredients: [], steps: [] }), [item, canWrite]);
   const written = hasRecipe(recipe);
@@ -220,16 +217,16 @@ const Item = ({ item, dashboard, groups, embed, getVideo, grams, setGrams, onTag
         {editing && <EditForm key={item.id} item={item} dashboard={dashboard} groups={groups} onSave={onSave} onRemove={onRemove} onClose={() => setEditing(false)} />}
       </header>
 
-      <div className="insta-tabs flex border-b border-gray-200 text-sm" role="tablist">
+      <div className="insta-tabs sticky top-0 z-10 flex border-b border-gray-200 bg-white text-sm" role="tablist">
         {[["recipe", written || writing ? "Recipe" : "Caption"], ["video", "Video"]].map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={(e) => openTab(id, e.currentTarget)}
             className={`flex-1 py-3 ${tab === id ? "border-b-2 border-gray-800 font-bold" : "text-gray-700"}`}>
             {label}
           </button>
         ))}
       </div>
 
-      <div className="insta-cols grid gap-8 px-4 py-5 sm:px-6">
+      <div className="insta-cols grid gap-8 p-4 sm:p-6">
         <div className="insta-side min-w-0" data-off={tab === "recipe" ? undefined : ""}>
           {writing && canWrite && (
             <RecipeEditor slug={dashboard.slug} id={item.id} recipe={recipe} onSave={onSave} onClose={() => setWriting(false)}
@@ -291,7 +288,7 @@ const Item = ({ item, dashboard, groups, embed, getVideo, grams, setGrams, onTag
             <p className="mt-4 max-w-prose whitespace-pre-wrap font-sans leading-relaxed [overflow-wrap:anywhere]">{item.caption ? linked(item.caption) : "This post has no caption."}</p>
           )}
         </div>
-        <div className="insta-side mx-auto w-full max-w-[340px]" data-off={tab === "video" ? undefined : ""}>
+        <div className="insta-side insta-video" data-off={tab === "video" ? undefined : ""}>
           <Player item={item} embed={embed} getVideo={getVideo} />
         </div>
       </div>
