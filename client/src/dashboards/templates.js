@@ -182,5 +182,5 @@ export function guessKind(template, title, caption) {
     const score = 3 * (String(title).match(re) || []).length + Math.min(3, (String(caption).slice(0, 400).match(re) || []).length);
     if (score > bestScore) [best, bestScore] = [kind.id, score];
   }
-  return best || template.kinds[template.kinds.length - 1].id;
+  return best || (template.kinds.find((k) => !k.aside) || template.kinds[0]).id; // it was saved on purpose, so not one that's kept out of the list
 }

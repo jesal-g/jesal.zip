@@ -1,6 +1,8 @@
 import { isAuthed } from "./_lib/auth.js";
 import { MAX_ITEMS, addItems, editItem, getDashboards, getItems, removeItem } from "./_lib/dashboards.js";
-import { LinkError, addLink, needsAi, writeRecipe } from "./_lib/links.js";
+import { AiError } from "./_lib/gemini.js";
+import { addLink, needsAi, writeRecipe } from "./_lib/links.js";
+import { nameItem } from "./_lib/naming.js";
 import { postPage } from "./_lib/page.js";
 import { forVisitors } from "../src/dashboards/visitor.js";
 
@@ -12,6 +14,7 @@ import { forVisitors } from "../src/dashboards/visitor.js";
 // POST   /api/dashboards?d=recipes          {items: [{link, account, caption, title?, kind?, tags?}]} adds new posts
 // POST   /api/dashboards?d=recipes          {link} adds one post from a pasted link -> { item, already?, needsAi }
 // POST   /api/dashboards?d=recipes          {write: id} has AI watch a YouTube video and write its recipe -> { item }
+// POST   /api/dashboards?d=recipes          {name: id} has AI name a post and pick its category -> { item }
 // PATCH  /api/dashboards?d=recipes&id=…     {title?, kind?, tags?, recipe?}  recipe: null goes back to the caption
 // DELETE /api/dashboards?d=recipes&id=…     takes a post off the dashboard (Instagram isn't touched)
 const isPublic = (dashboard) => dashboard?.access === "public";
@@ -55,6 +58,9 @@ export default async function handler(req, res) {
     if (req.method === "POST" && typeof req.body?.write === "string") {
       return res.status(200).json({ item: await writeRecipe(d, dashboard, req.body.write) });
     }
+    if (req.method === "POST" && typeof req.body?.name === "string") {
+      return res.status(200).json({ item: await nameItem(d, dashboard, req.body.name) });
+    }
     if (req.method === "POST") {
       const items = req.body?.items;
       if (!Array.isArray(items) || !items.length || items.length > MAX_ITEMS) {
@@ -72,7 +78,7 @@ export default async function handler(req, res) {
     }
     return res.status(405).json({ error: "Method not allowed" });
   } catch (e) {
-    if (e instanceof LinkError) return res.status(e.status).json({ error: e.message });
+    if (e instanceof AiError) return res.status(e.status).json({ error: e.message });
     console.error(e);
     return res.status(500).json({ error: "The dashboard's database isn't answering. Try again in a minute." });
   }

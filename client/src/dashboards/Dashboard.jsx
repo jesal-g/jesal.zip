@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Window from "../desktop/Window";
 import { useCommand } from "../desktop/menu";
 import { navigate } from "../desktop/router";
@@ -83,6 +83,10 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
   const [aiAt, setAiAt] = useState({}); // post id -> "busy" while AI watches its video, or what went wrong
   const [view, setView] = useKept(`view/${dashboard.slug}`, "list");
   const pictures = view === "pictures";
+  const showPictures = () => {
+    setView("pictures");
+    if (open) select(""); // the wall, not the post that was open
+  };
   const onMade = (id, video) => setItems((all) => all.map((it) => (it.id === id ? { ...it, video } : it)));
   const { links, want, see, making } = usePictures({ slug: dashboard.slug, items, on: pictures, api, onMade });
   const startAdding = () => {
@@ -212,6 +216,34 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
       setAiAt((now) => ({ ...now, [id]: e.message }));
     }
   };
+  const name = async (id) => {
+    const item = await api.nameItem(dashboard.slug, id);
+    put(item);
+    return item;
+  };
+  // New posts get a proper name when their video arrives. The ones that missed it get theirs now, a few at a time
+  const missed = canEdit ? items.filter((it) => it.guessed && aiAt[it.id] !== "busy").map((it) => it.id).slice(0, 10).join() : "";
+  const tried = useRef(new Set());
+  const swap = useRef();
+  swap.current = (item) => setItems((all) => all.map((it) => (it.id === item.id ? item : it)));
+  useEffect(() => {
+    let stopped = false;
+    (async () => {
+      for (const id of missed.split(",").filter((one) => one && !tried.current.has(one))) {
+        if (stopped) return;
+        tried.current.add(id);
+        try {
+          swap.current(await api.nameItem(dashboard.slug, id));
+        } catch (e) {
+          if (e.status === 429 || e.status === 503) return; // no AI right now: they keep the name they have
+        }
+      }
+    })();
+    return () => {
+      stopped = true;
+    };
+  }, [missed, api, dashboard.slug]);
+
   const addLink = async (link) => {
     const { item, already, needsAi } = await api.addLink(dashboard.slug, link);
     put(item);
@@ -287,7 +319,7 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
                 className="min-w-0 flex-1" />
               <div role="group" aria-label="View" className="flex shrink-0 overflow-hidden rounded border border-gray-400">
                 <ViewButton on={!pictures} onClick={() => setView("list")} label="List" icon={LIST_ICON} />
-                <ViewButton on={pictures} onClick={() => setView("pictures")} label="Pictures" icon={PICTURES_ICON} />
+                <ViewButton on={pictures} onClick={showPictures} label="Pictures" icon={PICTURES_ICON} />
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 text-sm">
@@ -354,7 +386,7 @@ const Dashboard = ({ dashboard, items, setItems, canEdit, api, open }) => {
 
         <section className={`${current ? "block" : "hidden"} row-span-2 min-h-0 @lg/window:row-span-1 ${pictures ? "@lg/window:col-span-2" : "@lg/window:block"}`}>
           {current ? (
-            <Item key={current.id} item={current} dashboard={dashboard} canEdit={canEdit} ai={aiAt[current.id]} onAskAi={() => askAi(current.id)} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onRemove={remove} onBack={() => select("")} from={pictures ? "pictures" : "list"} />
+            <Item key={current.id} item={current} dashboard={dashboard} canEdit={canEdit} ai={aiAt[current.id]} onAskAi={() => askAi(current.id)} getVideo={(id) => api.getVideo(dashboard.slug, id)} grams={grams} setGrams={setGrams} groups={groups} onTag={onlyTag} onSave={save} onName={() => name(current.id)} onRemove={remove} onBack={() => select("")} from={pictures ? "pictures" : "list"} />
           ) : (
             <div className="grid h-full place-content-center p-8 text-center">
               <BigTitle className="text-[clamp(2rem,4vw,3.5rem)]">{dashboard.title}</BigTitle>

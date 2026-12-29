@@ -208,7 +208,7 @@ export function parseMacros(caption) {
 // Best guess at a name when nothing better is known: the first line that isn't filler
 export function guessTitle(caption, account) {
   for (const line of captionLines(plain(String(caption || "")))) {
-    if (PROMO.test(line) && line.length < 90) continue;
+    if (PROMO.test(line) && (line.length < 90 || /^\W*(?:comment|dm|follow)\b/i.test(line))) continue;
     const t = stripEmoji(withoutTags(line)).split(/(?<=[.!?])\s|\s[|–—]\s/)[0].replace(/^[\s\-–•:]+|[\s\-–•:.!]+$/g, "");
     if (t.length >= 4) return t.length > 70 ? `${t.slice(0, 67).replace(/\s+\S*$/, "")}…` : t;
   }

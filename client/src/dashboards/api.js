@@ -8,6 +8,7 @@ export const getDashboard = (slug) => call(at(slug));
 export const editItem = (slug, id, change) => call(at(slug, id), { method: "PATCH", body: change }).then((r) => r.item);
 export const addLink = (slug, link) => call(at(slug), { method: "POST", body: { link } }); // { item, already?, needsAi }
 export const writeRecipe = (slug, id) => call(at(slug), { method: "POST", body: { write: id } }).then((r) => r.item);
+export const nameItem = (slug, id) => call(at(slug), { method: "POST", body: { name: id } }).then((r) => r.item);
 export const removeItem = (slug, id) => call(at(slug, id), { method: "DELETE" });
 
 export const getVideo = (slug, id) => call(`/api/dashboard-video?d=${encodeURIComponent(slug)}&id=${encodeURIComponent(id)}`).then((r) => r.url);

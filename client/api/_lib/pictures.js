@@ -35,6 +35,29 @@ export async function makePictures(slug, id, video) {
   }
 }
 
+// A few moments spread over a video, for AI to see what's being made
+const MOMENTS = 6;
+export async function takeFrames(video) {
+  const dir = await mkdtemp(join(tmpdir(), "frames-"));
+  try {
+    const from = join(dir, "in.mp4");
+    await writeFile(from, video);
+    // Asked about a file and nothing to make, ffmpeg prints its length and stops with an error
+    const about = await run(ffmpeg, ["-hide_banner", "-protocol_whitelist", "file", "-i", from], { timeout: 10_000 }).catch((e) => e);
+    const [, h, m, s] = String(about.stderr).match(/Duration: (\d+):(\d+):([\d.]+)/) || [];
+    if (!s) throw new Error("Not a video");
+    const length = Number(h) * 3600 + Number(m) * 60 + Number(s);
+    const shots = await Promise.all(Array.from({ length: MOMENTS }, async (_, i) => {
+      const to = join(dir, `${i}.jpg`);
+      await run(ffmpeg, ["-v", "error", "-y", "-protocol_whitelist", "file", "-ss", String((length * (i + 0.5)) / MOMENTS), "-i", from, "-frames:v", "1", "-vf", SMALL, "-q:v", "5", "-update", "1", to], { timeout: 15_000 });
+      return readFile(to);
+    }).map((shot) => shot.catch(() => null)));
+    return shots.filter((bytes) => bytes?.length);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 // Links to them that stay the same for half a day, so the browser doesn't load the same picture twice
 const HALF_DAY = 12 * 3600;
 export function pictureLinks(slug, ids, { clips }, now = Date.now()) {

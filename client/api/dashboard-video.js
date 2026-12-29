@@ -1,5 +1,6 @@
 import { isAuthed } from "./_lib/auth.js";
 import { getDashboards, getItems, markVideo, validSyncKey, videoKey } from "./_lib/dashboards.js";
+import { nameItem } from "./_lib/naming.js";
 import { makePictures, pictureLinks } from "./_lib/pictures.js";
 import { putFile, r2Configured, signedUrl } from "./_lib/r2.js";
 
@@ -76,6 +77,8 @@ export default async function handler(req, res) {
     await markVideo(d, id, { bytes: bytes.length });
     // Without them the post still works, and browsing by picture tries again
     await withPictures(d, id, bytes).catch((e) => console.error(`No pictures for ${id}:`, e.message));
+    // The same goes for a proper name and category. Your next visit tries again
+    if (item.guessed) await nameItem(d, dashboard, id, { video: bytes, ms: 25_000 }).catch((e) => console.error(`No name for ${id}:`, e.message));
     return res.status(200).json({ saved: true, bytes: bytes.length });
   } catch (e) {
     console.error(e);
