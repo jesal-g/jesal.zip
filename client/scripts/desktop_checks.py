@@ -413,6 +413,41 @@ async def clicks():
         ok("no errors on any page", not s.errors, s.errors)
 
 
+async def visitor_clicks():
+    async with Session(1440, 900) as s:
+        pg = s.page
+        await pg.context.clear_cookies()
+        await pg.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        R = s.window("dashboards/recipes")
+        dock = pg.get_by_role("navigation", name="Dock")
+        await s.go("/dashboards/recipes/Fake0000000")
+        ok("a visitor can open a link to one recipe", await R.get_by_role("heading", name="Crispy Gochujang Chicken Bowl").count() == 1 and "450 g chicken thighs" in await R.inner_text())
+        ok("its name is in the page the link opens", 'og:title" content="Crispy Gochujang Chicken Bowl"' in await pg.evaluate("fetch('/dashboards/recipes/Fake0000000').then((r) => r.text())"))
+        words = await R.inner_text()
+        ok("without anything to change", not any(w in words for w in ("Edit", "Change tags", "Import", "Original caption")), words)
+        await R.get_by_role("button", name="Copy link").click()
+        ok("Copy link copies its address", await pg.evaluate("navigator.clipboard.readText()") == BASE + "/dashboards/recipes/Fake0000000")
+        await R.get_by_role("button", name="High protein").first.click()
+        await R.get_by_label("Search recipes").fill("gochujang")
+        await pg.wait_for_timeout(200)
+        ok("filters and search work", await R.locator("button[data-id]").count() == 4)
+        await R.locator("button[data-id]").nth(1).click()
+        ok("so does opening another one", pg.url == BASE + "/dashboards/recipes#Fake0000010", pg.url)
+        ok("the dock has what's public", [await a.get_attribute("aria-label") for a in await dock.locator("a, button").all()] == ["README.md", "me.jpg", "resume.pdf", "Dashboards, open"])
+        await s.follow("/dashboards")
+        ok("the folder only has public dashboards", await s.window("dashboards").locator("li").count() == 1)
+        await s.go("/dashboards/workouts")
+        box = pg.get_by_role("dialog", name="Sign in")
+        ok("a private dashboard only shows the sign-in", await box.count() == 1 and await pg.locator("section[data-window=dashboards]").count() == 0 and "Workouts" not in await pg.inner_text("body"))
+        await box.get_by_label("Google Authenticator code").fill(code(1))
+        await box.get_by_role("button", name="Sign in", exact=True).click()
+        await s.window("dashboards/workouts").wait_for()
+        ok("and opens once you're signed in", True)
+        await s.follow("/dashboards/recipes#Fake0000001")
+        ok("signed in you can edit again", await R.get_by_role("button", name="Edit", exact=True).count() == 1)
+        ok("no errors for a visitor", not s.errors, s.errors)
+
+
 async def phone_clicks():
     async with Session(390, 844) as s:
         pg = s.page
@@ -461,6 +496,7 @@ def main():
         if a.what == "clicks":
             asyncio.run(clicks())
             asyncio.run(phone_clicks())
+            asyncio.run(visitor_clicks())
         else:
             asyncio.run(shots([tuple(map(int, x.split("x"))) for x in a.sizes], a.dark, a.out))
     finally:

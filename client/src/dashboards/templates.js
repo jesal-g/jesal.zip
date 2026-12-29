@@ -4,6 +4,7 @@
 //   slug      address: jesal.zip/dashboards/<slug>
 //   folder    the Instagram saved folder that fills it
 //   item      what one saved post is called, singular and plural
+//   access    "public": anyone can look (visitor.js says at what). Anything else is private. Only you can change things
 //   recipe    true: read ingredients, steps and macros out of each caption
 //   kinds     categories in the sidebar. `words` sort new saves that arrive without a category.
 //             `aside: true` keeps a category out of "All" (saved in the folder, but not an item)
@@ -19,6 +20,7 @@ export const RECIPES = {
   title: "Recipes",
   folder: "Recipes",
   item: ["recipe", "recipes"],
+  access: "public",
   recipe: true,
   kinds: [
     { id: "mains", label: "Mains", color: "peach", words: "chicken, beef, steak, salmon, shrimp, turkey, pork, kebab, rice bowl, meal prep, sheet pan, taco bowl, tofu" },
@@ -121,6 +123,7 @@ export function cleanTemplate(t) {
     title,
     folder: text(t.folder, 60) || title,
     item: item[0] && item[1] ? [item[0], item[1]] : ["post", "posts"],
+    access: t.access === "public" ? "public" : "private",
     recipe: Boolean(t.recipe),
     kinds,
     tags,

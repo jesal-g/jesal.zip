@@ -14,6 +14,6 @@ export function appFor(pathname) {
   if (pathname === "/") return onLeetHost() ? "tracker" : "home";
   if (/^\/tracker\/drill\/?$/.test(pathname)) return "drill";
   if (/^\/tracker\/?$/.test(pathname)) return "tracker";
-  if (/^\/dashboards(?:\/[a-z0-9-]+)?\/?$/.test(pathname)) return "dashboards";
+  if (/^\/dashboards(?:\/[a-z0-9-]+(?:\/[\w-]+)?)?\/?$/.test(pathname)) return "dashboards";
   return null;
 }
