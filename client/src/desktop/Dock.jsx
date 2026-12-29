@@ -31,12 +31,12 @@ function useStates() {
 export const Dock = () => {
   const { phone } = useDesktopSize();
   const windows = useWindows();
-  const { signedIn } = useSession();
+  const { signedIn, lapsed } = useSession();
   const stateOf = useStates();
   const front = useFront();
   const here = appFor(new URL(useUrl(), window.location.href).pathname);
   const [peek, setPeek] = useState(false); // the pointer is at the bottom edge while a window is expanded
-  const items = ITEMS.filter((item) => signedIn || !item.secret);
+  const items = ITEMS.filter((item) => signedIn || lapsed || !item.secret);
   const hidden = !phone && Boolean(front && windows[front].max) && !peek;
 
   const icons = items.map((item, i) => {
@@ -81,10 +81,10 @@ export const Dock = () => {
 // The same things as icons on the desktop, down the right side
 export const DesktopIcons = () => {
   const windows = useWindows();
-  const { signedIn } = useSession();
+  const { signedIn, lapsed } = useSession();
   return (
     <nav aria-label="Desktop" className="absolute right-3.5 top-[50px] flex w-[108px] flex-col gap-5 font-mono text-gray-900">
-      {ITEMS.filter((item) => signedIn || !item.secret).map((item) => (
+      {ITEMS.filter((item) => signedIn || lapsed || !item.secret).map((item) => (
         <Opener key={item.id} item={item} windows={windows} className="group flex flex-col items-center gap-1.5 focus:outline-none">
           <Icon src={item.icon} size={60} />
           <span className="rounded bg-white/85 px-[7px] py-px text-small leading-[18px] group-hover:bg-blue-600 group-hover:text-white group-focus-visible:bg-blue-600 group-focus-visible:text-white">{item.name}</span>

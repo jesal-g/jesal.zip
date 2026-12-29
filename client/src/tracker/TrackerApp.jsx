@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Window from "../desktop/Window";
 import { useCommand } from "../desktop/menu";
 import { useKept } from "../desktop/kept";
-import { signOut, signedIn as desktopSignedIn } from "../desktop/session";
+import { signOut, useSession } from "../desktop/session";
 import { calm } from "../desktop/motion";
 import { useIsFront } from "../desktop/windows";
 import Section from "./Section";
@@ -24,7 +24,6 @@ import { describe, useCatalog } from "./catalog";
 import ProblemSearch from "./ProblemSearch";
 import PatternWindow from "./PatternWindow";
 import DrillsWindow from "./DrillsWindow";
-import LoginForm from "./LoginForm";
 import { goToTracker, onLeetHost } from "./host";
 import Difficulty from "./Difficulty";
 import Button from "../ui/Button";
@@ -50,8 +49,8 @@ const ProblemLink = ({ p }) => <Link href={p.url} className="break-words">{p.tit
 const TrackerApp = () => {
   const { catalog, failed: catalogFailed } = useCatalog();
   const today = useToday();
-  // auth: "checking" | "unconfigured" | "out" | "in"
-  const [auth, setAuth] = useState("checking");
+  const [loaded, setLoaded] = useState(false);
+  const { turn } = useSession();
   const [problems, setProblems] = useState({});
   const [loadError, setLoadError] = useState("");
   const [legacy, setLegacy] = useState(loadLegacy);
@@ -92,42 +91,29 @@ const TrackerApp = () => {
       const d = await api.getProblems();
       setProblems(d.problems || {});
       setLoadError(d.warning || "");
-      setAuth("in");
+      setLoaded(true);
       loadInbox();
       api.getSettings().then((st) => setBrk(st.break)).catch(() => {});
       api.getPatterns().then(setCustomPatterns).catch(() => {});
     } catch (e) {
-      if (e.status === 401) setAuth("out");
-      else setLoadError(e.message);
+      if (e.status !== 401) setLoadError(e.message);
     }
   };
 
-  // Runs when the tracker comes to the front, so a drill you just rated is up to date here
+  // Runs when the tracker comes to the front and after signing in again, so a drill you just rated is up to date here
   const front = useIsFront("tracker");
   useEffect(() => {
-    if (!front) return;
-    api
-      .getSession()
-      .then((s) => {
-        if (!s.configured) setAuth("unconfigured");
-        else if (s.authed) loadProblems();
-        else setAuth("out");
-      })
-      .catch(() => setLoadError("Couldn't reach the server. Reload to try again."));
+    if (front) loadProblems();
     // loadProblems only reads state setters
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [front]);
+  }, [front, turn]);
 
-  const signedIn = () => {
-    desktopSignedIn("tracker");
-    return loadProblems();
-  };
   const toLog = () => {
     document.getElementById("log-attempt")?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" });
     searchRef.current?.focus({ preventScroll: true });
   };
-  useCommand("tracker", "log", auth === "in" ? toLog : null);
-  useCommand("tracker", "neetcode", auth === "in" ? () => loadInbox(true) : null);
+  useCommand("tracker", "log", loaded ? toLog : null);
+  useCommand("tracker", "neetcode", loaded ? () => loadInbox(true) : null);
 
   // Save records to the database, updating the page first and undoing on failure.
   const saveAll = async (records, successMsg) => {
@@ -141,7 +127,6 @@ const TrackerApp = () => {
       return true;
     } catch (e) {
       setProblems(before);
-      if (e.status === 401) setAuth("out");
       setToast(`Not saved: ${e.message}`);
       return false;
     }
@@ -331,7 +316,7 @@ const TrackerApp = () => {
   };
 
   // Problems saved in this browser by the old browser-only version
-  const legacyNew = auth === "in" ? newerRecords(problems, legacy) : [];
+  const legacyNew = loaded ? newerRecords(problems, legacy) : [];
   const uploadLegacy = async () => {
     if (await saveAll(legacyNew, `Uploaded ${legacyNew.length} problems from this browser`)) {
       clearLegacy();
@@ -350,7 +335,7 @@ const TrackerApp = () => {
 
   return (
     <Window id="tracker" title="tracker" tab="tracker · jesal.zip" path={[{ label: "jesal.zip", href: home }, { label: "tracker" }]}
-      status={auth === "in" ? `${all.length} tracked, ${mastered} mastered` : ""}>
+      status={loaded ? `${all.length} tracked, ${mastered} mastered` : ""}>
       <div className="h-full overflow-y-auto">
         <div className="px-4 @sm/window:px-6">
           <section className="grid grid-cols-1 gap-4 py-6">
@@ -359,7 +344,7 @@ const TrackerApp = () => {
               LeetCode problems and coding drills, on one schedule. Anything you fail comes back tomorrow, then at
               3, 7, 14, 30 and 60 days as you solve it cleanly. Clean at every step and it&apos;s mastered.
             </p>
-            {auth === "in" && (
+            {loaded && (
               <dl className="grid grid-cols-2 gap-2 @sm/window:grid-cols-4">
                 {[
                   [due.length, "due today"],
@@ -375,14 +360,8 @@ const TrackerApp = () => {
               </dl>
             )}
             {loadError && <Message tone="bad">{loadError}</Message>}
-            {auth === "unconfigured" && (
-              <Message tone="bad">
-                The database isn&apos;t connected yet. Add the Upstash Redis store and the TOTP_SECRET and
-                SESSION_SECRET environment variables in Vercel, then redeploy.
-              </Message>
-            )}
             {catalogFailed && <Message tone="bad">Couldn&apos;t load problem details. Reload the page to try again.</Message>}
-            {auth === "in" && legacyNew.length > 0 && (
+            {loaded && legacyNew.length > 0 && (
               <Message>
                 <span className="min-w-0 flex-1">
                   {legacyNew.length} problem{legacyNew.length > 1 ? "s are" : " is"} saved in this browser from before the database.
@@ -390,7 +369,7 @@ const TrackerApp = () => {
                 <Button onClick={uploadLegacy}>Upload to database</Button>
               </Message>
             )}
-            {auth === "in" && onBreak && (
+            {loaded && onBreak && (
               <Message>
                 <span className="min-w-0 flex-1">
                   On break since {niceDate(brk.start)}. Reviews are paused. When you&apos;re back, every review that came due
@@ -399,13 +378,13 @@ const TrackerApp = () => {
                 <Button onClick={endBreak}>I&apos;m back</Button>
               </Message>
             )}
-            {auth === "in" && brk && !onBreak && (
+            {loaded && brk && !onBreak && (
               <Message>
                 <span className="min-w-0 flex-1">Break starts {niceDate(brk.start)} ({relative(brk.start, today)}).</span>
                 <Button look="second" onClick={cancelBreak}>Cancel break</Button>
               </Message>
             )}
-            {auth === "in" && !brk && (
+            {loaded && !brk && (
               <details className="text-sm">
                 <summary className="cursor-pointer">Going on a break?</summary>
                 <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -420,20 +399,14 @@ const TrackerApp = () => {
                 </p>
               </details>
             )}
-            {auth === "in" && <p className="text-sm"><Link onClick={signOut}>Sign out on this device</Link></p>}
+            {loaded && <p className="text-sm"><Link onClick={signOut}>Sign out on this device</Link></p>}
           </section>
 
-          {auth === "out" && (
-            <Section title="Sign in">
-              <LoginForm onSignedIn={signedIn} />
-            </Section>
-          )}
-
-          {auth === "checking" && !loadError && (
+          {!loaded && !loadError && (
             <p role="status" className="border-t border-gray-200 py-6">Loading…</p>
           )}
 
-          {auth === "in" && (
+          {loaded && (
             <>
               <div className="border-t border-gray-200 @lg/window:grid @lg/window:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @lg/window:gap-x-10">
                 <div>
@@ -648,7 +621,7 @@ const TrackerApp = () => {
       <div
         role="status"
         aria-live="polite"
-        className={`fixed bottom-5 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-gray-800 px-4 py-2 text-sm text-white shadow-lg transition-opacity ${toast ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`fixed bottom-24 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-gray-800 px-4 py-2 text-sm text-white shadow-lg transition-opacity ${toast ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >
         {toast}
       </div>

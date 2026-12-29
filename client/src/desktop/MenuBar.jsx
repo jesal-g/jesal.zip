@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import zip from "../assets/winrar_crop.png";
-import { appFor, NAMES } from "./apps";
+import { appFor, NAMES, PRIVATE } from "./apps";
 import { useDesktopSize } from "./layout";
 import { choose, useMenu } from "./menu";
-import { navigate, useUrl } from "./router";
-import { signOut, useSession } from "./session";
+import { useUrl } from "./router";
+import { askToSignIn, signOut, useSession } from "./session";
 
 function useNow() {
   const [now, setNow] = useState(() => new Date());
@@ -23,12 +23,13 @@ const LOOK = "rounded hover:underline focus:outline-none focus-visible:ring-2 fo
 const MenuBar = () => {
   const { phone, w } = useDesktopSize();
   const app = appFor(new URL(useUrl(), window.location.href).pathname);
-  const items = useMenu(app);
-  const { signedIn } = useSession();
+  const { signedIn, lapsed, stuck } = useSession();
+  const menu = useMenu(app);
+  const items = PRIVATE.includes(app) && !signedIn && !lapsed ? [] : menu;
   const now = useNow();
   const day = `${part(now, { weekday: "short" })} ${part(now, { month: "short" })} ${now.getDate()}`;
   const time = part(now, { hour: "numeric", minute: "2-digit" });
-  const session = signedIn ? { label: "Sign out", run: signOut } : { label: "Sign in", run: () => navigate("/tracker") };
+  const session = signedIn ? { label: stuck ? "Sign out didn't work, try again" : "Sign out", run: signOut } : { label: "Sign in", run: askToSignIn };
 
   if (phone) return <PhoneBar name={NAMES[app] || "jesal.zip"} items={items} session={session} when={`${day}, ${time}`} />;
   return (

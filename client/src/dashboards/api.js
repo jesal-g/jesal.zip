@@ -3,7 +3,6 @@ import { call } from "../tracker/api";
 
 const at = (slug, id) => `/api/dashboards?d=${encodeURIComponent(slug)}${id ? `&id=${encodeURIComponent(id)}` : ""}`;
 
-export { getSession } from "../tracker/api";
 export const getDashboards = () => call("/api/dashboards").then((r) => r.dashboards);
 export const getDashboard = (slug) => call(at(slug));
 export const editItem = (slug, id, change) => call(at(slug, id), { method: "PATCH", body: change }).then((r) => r.item);

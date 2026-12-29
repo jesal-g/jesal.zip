@@ -11,6 +11,8 @@ Screenshots go to /tmp/jesal-zip-shots (change it with --out). Don't commit them
 """
 import argparse
 import asyncio
+import base64
+import hmac
 import os
 import re
 import shutil
@@ -37,6 +39,13 @@ def ok(what, passed, got=""):
 async def stay_local(ctx):
     """Nothing outside this computer: Instagram's player and analytics just don't load"""
     await ctx.route("**/*", lambda r: r.continue_() if re.match(r"(http://localhost|data:|blob:)", r.request.url) else r.abort())
+
+
+def code(step):
+    """What the made-up authenticator shows now (0), a step ago (-1) or next (1). Each works once, in that order"""
+    h = hmac.digest(base64.b32decode("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"), (int(time.time() // 30) + step).to_bytes(8, "big"), "sha1")
+    at = h[-1] & 15
+    return f"{(int.from_bytes(h[at:at + 4], 'big') & 0x7fffffff) % 10**6:06d}"
 
 
 class Session:
@@ -362,10 +371,45 @@ async def clicks():
         await dock.get_by_label("Tracker").click()
         ok("closing the tracker keeps what you typed", await T.locator("#log-attempt textarea").input_value() == "half a thought")
         await T.locator("#log-attempt textarea").fill("")
+
+        # Signing in
+        box = pg.get_by_role("dialog", name="Sign in")
+
+        async def sign_in(step):
+            await box.get_by_label("Google Authenticator code").fill(code(step))
+            await box.get_by_role("button", name="Sign in", exact=True).click()
+            await box.wait_for(state="detached")
+            await pg.wait_for_timeout(500)
+        await T.locator("#log-attempt textarea").fill("typed before it ran out")
+        await pg.context.clear_cookies()
+        await T.locator("li", has_text="Max Water Container").first.get_by_role("button", name="Clean").click()
+        await box.wait_for()
+        ok("when the sign-in runs out it asks on top of what you have open", "ran out" in await box.inner_text() and await T.is_visible())
+        await sign_in(-1)
+        ok("and you carry on where you were", await T.locator("#log-attempt textarea").input_value() == "typed before it ran out" and pg.url == BASE + "/tracker")
+        await T.locator("li", has_text="Max Water Container").first.get_by_role("button", name="Clean").click()
+        await pg.wait_for_timeout(500)
+        ok("rating works again", (await problems())["problems"]["max-water-container"]["stage"] == 2)
+        await T.locator("#log-attempt textarea").fill("")
+        other = await pg.context.new_page()
+        await other.goto(BASE + "/tracker")
+        await other.locator('section[aria-label="tracker"]').wait_for()
         await bar.get_by_role("button", name="Sign out").click()
         await pg.wait_for_timeout(700)
-        ok("signing out reaches every page", await T.get_by_label("Google Authenticator code").count() == 1 and await bar.get_by_role("button", name="Sign in").count() == 1 and await pg.evaluate("window.__same") == 1)
-        ok("and the Tracker leaves the dock", await dock.get_by_label("Tracker").count() == 0)
+        ok("signing out closes the tracker and goes home", pg.url == BASE + "/" and await T.count() == 0 and await dock.get_by_label("Tracker").count() == 0 and await pg.evaluate("window.__same") == 1)
+        ok("in every open tab", other.url == BASE + "/" and await other.locator('section[aria-label="tracker"]').count() == 0, other.url)
+        await other.close()
+        await s.go("/tracker")
+        ok("a private page shows nothing but the sign-in", await box.count() == 1 and await T.count() == 0 and "Practice" not in await pg.inner_text("body"))
+        await box.get_by_role("button", name="Close sign in").click()
+        ok("closing that goes home", pg.url == BASE + "/" and await box.count() == 0)
+        await s.go("/tracker/drill?id=py-merge")
+        await box.get_by_label("Google Authenticator code").fill("000000")
+        await box.get_by_role("button", name="Sign in", exact=True).click()
+        await pg.wait_for_timeout(400)
+        ok("a wrong code says so", "didn't work" in await box.inner_text())
+        await sign_in(0)
+        ok("signing in lands where you were headed", pg.url == BASE + "/tracker/drill?id=py-merge" and await D.is_visible())
         ok("no errors on any page", not s.errors, s.errors)
 
 
