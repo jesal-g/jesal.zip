@@ -113,7 +113,7 @@ A dashboard is a list of saved posts. The page draws whatever its template says
   - **Keys** (both free, in Vercel): `YOUTUBE_API_KEY` for descriptions (Google Cloud, "YouTube Data API v3") and `GEMINI_API_KEY` for
     the AI (Google AI Studio). Make the second one in a project without billing: then it stops at the free limit and can't charge you.
 - **New saves:** `POST /api/dashboard-sync?d=recipes` with `Authorization: Bearer <SYNC_KEY>` adds posts that
-  aren't there yet. `GET` lists the ids it already has and the ones still missing a video. Set `SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
+  aren't there yet. `GET` lists the ids it already has, and the ones still missing a caption or a video. Set `SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
 
 ## Drills
 

@@ -324,6 +324,7 @@ assert(r.status === 429 && /free limit/.test(r.data.error) && asked.filter((a) =
 r = await write("PUB"); assert(r.status === 400, "AI only watches YouTube");
 r = await paste("https://www.instagram.com/reel/Later1/"); assert(r.data.item.waiting === true && r.data.needsAi === false, "an Instagram link is saved without its caption");
 await call(dashboards, { method: "PATCH", query: { ...d, id: "Later1" }, cookie, body: { title: "My name for it" } });
+r = await call(sync, { query: d, key: process.env.SYNC_KEY }); assert(JSON.stringify(r.data.needCaption) === '["Later1"]', "the sync hears which ones need a caption");
 const placed = (await call(dashboards, { query: d, cookie })).data.items.find((it) => it.id === "Later1").at;
 r = await call(dashboards, { method: "POST", query: d, cookie, body: { items: [{ ...soup, link: reel("Later1") }] } });
 r = (await call(dashboards, { query: d, cookie })).data.items.find((it) => it.id === "Later1");
