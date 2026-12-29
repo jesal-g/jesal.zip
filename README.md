@@ -33,6 +33,10 @@ description.
   you is marked `secret` and shows once you're signed in.
 - **`kept.js`** has `useKept`, a `useState` for something you type. It's kept in the browser, because closing a window throws
   away everything else.
+- **Home's cards and the numbers on the icons** are in `src/home/`: `news.js` knows what's due and what's new, `Cards.jsx` and
+  `Reviews.jsx` draw it, and `usualBox()` in `layout.js` says where. Reviews come from `/api/problems`; the recipe and the number
+  of new saves from `/api/dashboards?home=<day>` (`api/_lib/home.js`), so home never loads every post. "New" means saved since
+  you last opened that dashboard in this browser. Visitors get one public recipe, no reviews and no numbers.
 - **`session.js`** knows whether you're signed in, for the whole desktop and every open tab, and **`SignIn.jsx`** is the one
   window that asks. Pages don't handle signing in: a private one isn't started until you're in (`PRIVATE` in `apps.js`), and
   when the server refuses something the window comes up on top of what you have open.
