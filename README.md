@@ -45,7 +45,11 @@ description.
 - **`session.js`** knows whether you're signed in, for the whole desktop and every open tab, and **`SignIn.jsx`** is the one
   window that asks. Pages don't handle signing in: a private one isn't started until you're in (`PRIVATE` in `apps.js`), and
   when the server refuses something the window comes up on top of what you have open.
-- **`motion.js`** says who asked their device for less motion. They get no animations.
+- **`motion.js`** says who asked their device for less motion. They get no animations. `EASE` is the one curve everything uses, and
+  `moves()` says whether to animate now: not for what you do from the keyboard.
+- **`useWindowMotion.js`** opens, closes, expands and minimizes windows. What a window is doing changes right away and the motion only
+  catches up, so a click is never lost.
+- **`load.js`** has what each app is made of. Its window is there at once, and it starts loading when the pointer reaches its icon.
 
 A window can be narrow on a wide screen, so what's in it goes by the window's width: `@sm/window:` and `@lg/window:`
 instead of Tailwind's `sm:` and `lg:`, and `cqw`/`cqh` instead of `vw`/`vh`.
