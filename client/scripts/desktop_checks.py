@@ -688,6 +688,20 @@ async def clicks():
         await pg.evaluate("document.querySelector('[data-dock=resume]').click()")
         await pg.wait_for_timeout(400)
         ok("the dock brings a window back that's still minimizing", await s.window("resume.pdf").is_visible())
+        flashes = await pg.evaluate("""async () => {
+            const el = document.querySelector("[data-window=resume]"), full = el.getBoundingClientRect().width;
+            let small = false, flashes = 0;
+            el.querySelector("[aria-label^=Minimize]").click();
+            for (const end = performance.now() + 500; performance.now() < end; ) {
+                await new Promise(requestAnimationFrame);
+                const w = el.getBoundingClientRect().width;
+                if (w && w < full / 2) small = true;
+                else if (w && small) flashes++;
+            }
+            document.querySelector("[data-dock=resume]").click();
+            return flashes;
+        }""")
+        ok("a window doesn't flash at full size once it's in the dock", flashes == 0, flashes)
         ok("only a mouse gets hover styles", await pg.evaluate("""() => {
             const bare = (rules, mouse) => [...rules].reduce((n, r) => n + (r.media ? bare(r.cssRules, mouse || r.media.mediaText.includes("hover")) : r.selectorText?.includes(":hover") && !mouse ? 1 : 0), 0);
             return [...document.styleSheets].reduce((n, sheet) => n + bare(sheet.cssRules), 0);
