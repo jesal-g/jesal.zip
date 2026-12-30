@@ -2,6 +2,8 @@ import containerQueries from "@tailwindcss/container-queries";
 
 /** @type {import('tailwindcss').Config} */
 export default {
+  // Phones keep a hover style on after a tap, so those only apply where there's a mouse
+  future: { hoverOnlyWhenSupported: true },
   content: ["./index.html", "./tracker/**/*.html", "./dashboards/**/*.html", "./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
