@@ -86,7 +86,7 @@ export const Dock = () => {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center">
         <nav aria-label="Dock" onPointerLeave={() => setPeek(false)}
           className={`pointer-events-auto pb-2 transition-transform duration-200 focus-within:translate-y-0 motion-reduce:transition-none ${hidden ? "translate-y-full" : ""}`}>
-          <div className="flex gap-3.5 rounded-xl border border-white/90 bg-white/75 px-3.5 pb-1 pt-[7px] font-mono text-gray-900 shadow-lg">{icons}</div>
+          <div className="flex gap-3.5 rounded-xl border border-white/90 bg-white/70 px-3.5 ring-1 ring-gray-900/20 backdrop-blur-lg backdrop-saturate-150 [@media(prefers-reduced-transparency:reduce)]:bg-white [@media(prefers-reduced-transparency:reduce)]:backdrop-filter-none pb-1 pt-[7px] font-mono text-gray-900 shadow-lg">{icons}</div>
         </nav>
       </div>
     </>
