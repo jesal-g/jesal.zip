@@ -32,11 +32,7 @@ async def main():
             sessionStorage.setItem("jesal.zip/unzipped", "yes");
             sessionStorage.setItem("jesal.zip/windows/v1", JSON.stringify(windows));
         }""", WINDOWS)
-        for _ in range(200):  # README picks a line at random
-            await page.goto(BASE + "/")
-            await page.wait_for_timeout(150)
-            if "avid jid listener" in await page.inner_text("body"):
-                break
+        await page.goto(BASE + "/")
         # Sign in, the time and the icons down the side say nothing at this size
         await page.add_style_tag(content="header > div, nav[aria-label=Desktop], [data-widget] { visibility: hidden }")
         await page.wait_for_timeout(1500)
