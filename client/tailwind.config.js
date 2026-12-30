@@ -4,7 +4,7 @@ import containerQueries from "@tailwindcss/container-queries";
 export default {
   // Phones keep a hover style on after a tap, so those only apply where there's a mouse
   future: { hoverOnlyWhenSupported: true },
-  content: ["./index.html", "./tracker/**/*.html", "./dashboards/**/*.html", "./src/**/*.{js,jsx,ts,tsx}"],
+  content: ["./index.html", "./tracker/**/*.html", "./dashboards/**/*.html", "./music/**/*.html", "./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
       // Grays and blues are Tailwind's own: gray-800 title bars, gray-600 or darker for text on white,

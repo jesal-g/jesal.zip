@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
+import { music } from "./_lib/music.js";
 import { redis, redisConfigured } from "./_lib/redis.js";
 
 // jesal.zip/resume.pdf (vercel.json): the resume in Google Docs, as a PDF, always the latest version.
 // The doc has to be shared as "anyone with the link can view", with its id in RESUME_DOC_ID. The id stays
-// on the server. Each new version is also kept in Redis, and that copy is sent when Google doesn't answer.
+// on the server. ?music=… is something else, what Jesal listens to (_lib/music.js): the free plan has no room for
+// another function. Each new version is also kept in Redis, and that copy is sent when Google doesn't answer.
 const COPY = "site:resume"; // hash: { hash, pdf (base64) }
 const MAX = 3 * 1024 * 1024;
 
@@ -29,6 +31,7 @@ async function keepCopy(pdf) {
 
 export default async function handler(req, res) {
   if (req.method !== "GET" && req.method !== "HEAD") return res.status(405).json({ error: "GET only" });
+  if (req.query?.music !== undefined) return music(req, res);
   let pdf;
   let fresh = true;
   try {

@@ -12,6 +12,7 @@ const addresses = {
       const old = /^\/insta-dashboards(?=[/?]|$)/;
       if (old.test(req.url)) return res.writeHead(307, { Location: req.url.replace(old, "/dashboards") }).end();
       if (/^\/tracker\/(?:drills|patterns|schedule|items|settings)\/?(?:\?.*)?$/.test(req.url)) req.url = "/tracker/index.html";
+      if (/^\/music(?:\/(?:artists|albums|songs))?\/?(?:\?.*)?$/.test(req.url)) req.url = "/music/index.html";
       if (/^\/dashboards(?:\/[a-z0-9-]+(?:\/[\w-]+)?)?\/?(?:\?.*)?$/.test(req.url)) req.url = "/dashboards/index.html";
       return next();
     });
@@ -32,11 +33,12 @@ export default defineConfig({
   plugins: [react(), addresses],
   build: {
     rollupOptions: {
-      // Each HTML file is its own page: /, /tracker, /tracker/drill, /dashboards, and 404 for anything else
+      // Each HTML file is its own page: /, /tracker, /tracker/drill, /dashboards, /music, and 404 for anything else
       input: {
         main: fileURLToPath(new URL("index.html", import.meta.url)),
         tracker: fileURLToPath(new URL("tracker/index.html", import.meta.url)),
         dashboards: fileURLToPath(new URL("dashboards/index.html", import.meta.url)),
+        music: fileURLToPath(new URL("music/index.html", import.meta.url)),
         missing: fileURLToPath(new URL("404.html", import.meta.url)),
         drill: fileURLToPath(new URL("tracker/drill/index.html", import.meta.url)),
       },

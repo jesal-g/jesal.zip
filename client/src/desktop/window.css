@@ -12,7 +12,7 @@
   box-shadow: 0 0 0 1px rgb(17 24 39 / 0.18), 0 6px 16px rgb(17 24 39 / 0.22), 0 28px 70px -6px rgb(17 24 39 / 0.55);
 }
 /* With an app open, the files on home step back: lighter title bars, so dark doesn't run into dark */
-[data-app] .site-window:not([data-window="tracker"], [data-window="drill"], [data-window="dashboards"]) > :first-child {
+[data-app] .site-window:not([data-window="tracker"], [data-window="drill"], [data-window="dashboards"], [data-window="music"]) > :first-child {
   background-color: #6b7280;
 }
 .site-window[hidden] {

@@ -654,7 +654,7 @@ async def clicks():
         await pg.wait_for_timeout(900)
         ok("until you've looked", await dock.locator("[data-dock=dashboards]").get_attribute("aria-label") == "Dashboards, open")
         await s.go("/", 1200)
-        ok("home has an icon for everything", [await a.inner_text() for a in await desk.locator("a, button").all()] == ["README.md", "me.jpg", "resume.pdf", *([f"{waiting}\nTracker"] if waiting else ["Tracker"]), "Dashboards"])
+        ok("home has an icon for everything", [await a.inner_text() for a in await desk.locator("a, button").all()] == ["README.md", "me.jpg", "resume.pdf", *([f"{waiting}\nTracker"] if waiting else ["Tracker"]), "Dashboards", "Music"])
         at = await s.box("README.md")
         await press("Close README.md")
         ok("red closes a window", not await README.is_visible() and await dock.get_by_label("README.md", exact=True).count() == 1)
@@ -743,6 +743,23 @@ async def clicks():
         await press("Close tracker/drills/py-retry")
         ok("closing a drill goes back to where you opened it", pg.url == BASE + "/tracker/drills#py-retry", pg.url)
 
+        # Music
+        M = pg.locator('section[data-window="music"]')
+        await s.follow("/")
+        ok("home says what's playing", "Playing now" in await pg.locator("[data-widget][aria-label=Music]").inner_text())
+        await pg.locator("[data-widget][aria-label=Music] a").click()
+        await M.locator("button[data-id]").nth(1).click()
+        ok("Music opens from home, and a song has a Spotify link", "/music#" in pg.url and (await M.get_by_role("link", name="Find on Spotify").get_attribute("href")).startswith("https://open.spotify.com/search/"), pg.url)
+        many = await M.locator("button[data-id]").count()
+        await M.get_by_role("button", name="Show older").click()
+        await pg.wait_for_timeout(500)
+        ok("older songs come after the ones there", await M.locator("button[data-id]").count() == many + 40, many)
+        await M.get_by_role("link", name="Artists", exact=True).click()
+        await M.get_by_role("button", name="All time").click()
+        await M.locator("button[data-id]").first.click()
+        ok("an artist has the songs played most", pg.url.endswith("/music/artists#The%20Made%20Ups") and "MOST PLAYED SONGS" in (await M.locator("article").inner_text()).upper(), pg.url)
+        await s.follow("/tracker/drills#py-retry")
+
         async def half_typed(text):
             await s.follow("/tracker#log-attempt")
             await log.get_by_label("NeetCode problem").fill("valid sudoku")
@@ -805,7 +822,10 @@ async def clicks():
         await pg.keyboard.press("ArrowUp")
         ok("the arrows go through them", first != second and await found() == first, (first, second))
         await pg.keyboard.press("Enter")
-        await pg.wait_for_timeout(700)
+        try:  # a slow computer can take a second to draw the whole list
+            await pg.wait_for_function("document.activeElement.dataset.pattern === 'Sliding Window'", timeout=5000)
+        except Exception:
+            pass
         ok("a pattern opens in the list", await pg.locator("button[data-pattern='Sliding Window']").get_attribute("aria-expanded") == "true" and await pg.evaluate("document.activeElement.dataset.pattern") == "Sliding Window", pg.url)
         # One NeetCode has that isn't in the pattern list
         lone = await pg.evaluate("""async () => {
@@ -815,15 +835,15 @@ async def clicks():
         }""")
         await pg.keyboard.press("Control+k")
         await pg.keyboard.type(lone[1])
-        await pg.wait_for_timeout(300)
+        await pg.wait_for_timeout(1000)
         await pg.keyboard.press("Enter")
-        await pg.wait_for_timeout(700)
+        await pg.wait_for_timeout(1500)
         ok("a problem that's in no list opens too, ready to log", (await title.inner_text()).upper() == lone[1].upper() and await article.get_by_role("button", name="Clean").count() == 1, (lone, await title.inner_text()))
         await pg.keyboard.press("Control+k")
         await pg.keyboard.type("gochujang bowl 2")
-        await pg.wait_for_timeout(300)
+        await pg.wait_for_timeout(1000)
         await pg.keyboard.press("Enter")
-        await pg.wait_for_timeout(700)
+        await pg.wait_for_timeout(1500)
         ok("a recipe opens in its dashboard", pg.url.startswith(BASE + "/dashboards/recipes#") and await R.get_by_role("heading", name="Crispy Gochujang Chicken Bowl 2").count() == 1, pg.url)
         await pg.keyboard.press("Control+k")
         await pg.keyboard.type("resume")
@@ -902,7 +922,7 @@ async def visitor_clicks():
         ok("a visitor can browse by picture, without the clips", await wall.locator("video").count() == 0 and "Making pictures" not in await R.inner_text())
         await wall.locator("button[data-id=Fake0000002]").click()
         ok("and a recipe still plays in its own site's player", await R.locator("iframe[src*='instagram.com/reel/Fake0000002']").count() == 1 and await R.locator("video").count() == 0)
-        ok("the dock has what's public", [await a.get_attribute("aria-label") for a in await dock.locator("a, button").all()] == ["README.md", "me.jpg", "resume.pdf", "Dashboards, open"])
+        ok("the dock has what's public", [await a.get_attribute("aria-label") for a in await dock.locator("a, button").all()] == ["README.md", "me.jpg", "resume.pdf", "Dashboards, open", "Music"])
         await s.follow("/dashboards")
         ok("the folder only has public dashboards", await s.window("dashboards").locator("li").count() == 1)
         await s.go("/dashboards/workouts")
@@ -921,7 +941,7 @@ async def visitor_clicks():
         await pg.evaluate("localStorage.setItem('jesal.zip/signed-in', 'yes')")  # the sign-in ran out since last time
         await s.go("/", 2000)
         cards = pg.locator("[data-widget]")
-        ok("a visitor's home has one card, a recipe", await cards.count() == 1 and "From my recipes" in await cards.inner_text(), await cards.count())
+        ok("a visitor's home has two cards, a recipe and what's playing", await cards.count() == 2 and "From my recipes" in " ".join(await cards.all_inner_texts()), await cards.count())
         ok("and no numbers anywhere", not [x for x in [await a.get_attribute("aria-label") or await a.inner_text() for a in await pg.locator("nav[aria-label=Dock] a, nav[aria-label=Desktop] a").all()] if any(c.isdigit() for c in x)])
         ok("home doesn't ask for anything private, or every saved post", not [u for u in asked if u.startswith(("/api/problems", "/api/settings", "/api/inbox", "/api/dashboards?d="))], [u for u in asked if "/api/" in u])
         ok("and doesn't ask you to sign in", await pg.get_by_role("dialog", name="Sign in").count() == 0)

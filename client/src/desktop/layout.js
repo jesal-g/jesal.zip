@@ -44,10 +44,10 @@ const SMALLEST = { readme: [260, 260], photo: [160, 188], resume: [280, 240] };
 export const smallest = (id) => SMALLEST[id] || [360, 320];
 
 // The usual place of each window. Apps sit in the middle with some desktop on each side, or on a smaller screen
-// use everything. The files on home share the space left of the icons with the two cards, "reviews" and "recipe":
+// use everything. The files on home share the space left of the icons with the two cards, "reviews" and "recipe", and "playing":
 // README over a photo and the reviews on the left, the resume over the recipe on the right. Without reviews, which is
 // what a visitor sees, the recipe goes there instead and the resume all the way down.
-//   cards  which cards there are, {reviews, recipe} (home/news.js). null comes back for a card there's no room for
+//   cards  which cards there are, {reviews, recipe, playing} (home/news.js). null comes back for a card there's no room for
 export function usualBox(id, { w, h, bar }, cards = {}) {
   const all = { x: GAP, y: bar + GAP, w: w - 2 * GAP, h: h - bar - GAP - DOCK };
   if (APP_WINDOWS.includes(id)) {
@@ -61,13 +61,17 @@ export function usualBox(id, { w, h, bar }, cards = {}) {
   const left = Math.round(between(all.w * 0.36, 420, 600));
   const page = Math.min(PAGE, all.w - GAP - left);
   const x = all.x + Math.round((all.w - left - GAP - page) / 2); // all of it together in the middle
+  // Music is along the bottom of the left side, when there's room for all three
   // README is only as tall as what's in it needs; its name grows with its width. The row under it gets up to half
   const hello = Math.round(225 + left * 0.2);
-  const bottom = Math.round(between(all.h - GAP - hello, 170, Math.min(480, all.h * 0.5)));
+  const rest = all.h - 2 * GAP - hello;
+  const music = cards.playing && rest >= 330 ? Math.round(between(rest * 0.36, 130, 190)) : 0;
+  const bottom = music ? rest - music : Math.round(between(rest + GAP, 170, Math.min(480, all.h * 0.5)));
   const photo = beside ? Math.round(left * 0.406) : left;
-  const row = { ...all, y: all.y + all.h - bottom, h: bottom };
+  const row = { ...all, y: all.y + all.h - bottom - (music ? music + GAP : 0), h: bottom };
   const strip = Math.round(between(all.h * 0.26, 140, 240));
-  if (id === "readme") return { ...all, x, w: left, h: all.h - GAP - bottom };
+  if (id === "readme") return { ...all, x, w: left, h: row.y - GAP - all.y };
+  if (id === "playing") return music ? { ...all, x, w: left, y: all.y + all.h - music, h: music } : null;
   if (id === "photo") return { ...row, x, w: photo };
   if (id === beside) return { ...row, x: x + photo + GAP, w: left - GAP - photo };
   if (id === "recipe") return under ? { ...all, x: x + left + GAP, w: page, y: all.y + all.h - strip, h: strip } : null;
