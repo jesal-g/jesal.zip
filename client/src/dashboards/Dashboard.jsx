@@ -3,6 +3,8 @@ import Window from "../desktop/Window";
 import { useCommand } from "../desktop/menu";
 import { navigate } from "../desktop/router";
 import { inWideWindow } from "../desktop/wide";
+import { useIsFront } from "../desktop/windows";
+import { markSeen } from "../home/news";
 import { useKept } from "../desktop/kept";
 import { finish, notify, removeLater, useLeaving } from "../desktop/notify";
 import AddLink from "./AddLink";
@@ -92,6 +94,12 @@ const Dashboard = ({ dashboard, items: saved, setItems, canEdit, api, open }) =>
   useCommand("dashboards", "add", canEdit ? startAdding : null);
   useCommand("dashboards", "import", canEdit ? () => picker.current.click() : null);
   const [one, many] = dashboard.item;
+
+  // Everything in here counts as seen while you're looking at it
+  const front = useIsFront("dashboards");
+  useEffect(() => {
+    if (canEdit && front) markSeen(dashboard.slug, Math.max(Date.now(), ...saved.map((it) => it.at)));
+  }, [canEdit, front, dashboard.slug, saved]);
 
   const setGrams = (on) => {
     setGramsState(on);

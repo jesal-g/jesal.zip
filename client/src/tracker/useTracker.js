@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { finish, notify, removeLater, useLeaving } from "../desktop/notify";
 import { useSession } from "../desktop/session";
 import { useIsFront } from "../desktop/windows";
+import { tellProblems } from "../home/news";
 import * as api from "./api";
 import { describe, useCatalog } from "./catalog";
 import { goToTracker } from "./host";
@@ -109,6 +110,11 @@ export function useTracker() {
       return false;
     }
   };
+
+  // The number on the icon and the card on home go by this
+  useEffect(() => {
+    if (loaded) tellProblems(problems, brk);
+  }, [loaded, problems, brk]);
 
   // Stored records joined with catalog details
   const all = useMemo(() => {

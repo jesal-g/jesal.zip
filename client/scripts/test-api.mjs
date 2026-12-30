@@ -342,6 +342,22 @@ const nothing = await link({ ...d, page: "constructor" });
 hashes.set("ig:items:hidden", new Map([["Z", JSON.stringify({ id: "Z", title: "Private thing", caption: "", account: "", kind: "a", at: 1 })]]));
 assert(!nothing.includes("og:title") && (await link({ d: "hidden", page: "Z" })) === nothing, "a private post's link says nothing about it");
 
+// Home
+r = await call(dashboards, { query: { home: "2026-12-29" } });
+assert(r.status === 200 && r.data.recipe.id && r.data.recipe.dashboard === "recipes" && r.data.recipe.title && r.data.fresh === undefined, "home gets one public recipe, and visitors no counts");
+assert(!/caption|video|clip|Secret/.test(JSON.stringify(r.data)) && Object.keys(r.data).join() === "recipe", "and nothing a visitor can't have");
+const sameDay = (await call(dashboards, { query: { home: "2026-12-29" } })).data.recipe.id;
+assert(sameDay === r.data.recipe.id, "the same one all day");
+r = await call(dashboards, { query: { home: "2026-12-29", mine: "recipes:1" } });
+assert(r.data.fresh === undefined, "asking for counts signed out gives none");
+const newest = Math.max(...[...hashes.get("ig:items:recipes").values()].map((s) => JSON.parse(s).at));
+r = await call(dashboards, { query: { home: "2026-12-29", mine: `recipes:${newest - 1},hidden:0` }, cookie });
+assert(r.data.fresh.recipes >= 1 && r.data.fresh.recipes < 10 && r.data.fresh.hidden === 0, "signed in, it says how many are new");
+r = await call(dashboards, { query: { home: "2026-12-29", mine: `recipes:${newest}` }, cookie });
+assert(r.data.fresh.recipes === 0, "and none once you've seen them");
+r = await call(dashboards, { query: { home: "../x" } });
+assert(r.status === 400, "home wants a day");
+
 // Adding by link
 const { readLink } = await import(new URL("../src/dashboards/source.js", import.meta.url).href);
 for (const [pasted, id, to] of [

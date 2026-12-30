@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "../ui/Link";
+import { useCards } from "../home/news";
 import TitleBar from "./TitleBar";
 import { itemOf } from "./items";
 import { calm } from "./motion";
@@ -58,6 +59,7 @@ const Window = ({ id, title, tab, path, status, children }) => {
   const win = useWindow(id);
   const tracker = useWindow("tracker");
   const size = useDesktopSize();
+  const cards = useCards();
   const front = useIsFront(id);
   const box = useRef(null);
   const drag = useRef(null);
@@ -101,7 +103,7 @@ const Window = ({ id, title, tab, path, status, children }) => {
   }, [id, win.min, win.open]);
 
   const flows = size.phone && !app && !win.max; // the files on a phone's home screen: one after another, as tall as they need
-  const place = win.max ? { x: 0, y: MENU, w: size.w, h: size.h - MENU } : fitBox(moving || win.box || usualBox(id, size), size);
+  const place = win.max ? { x: 0, y: MENU, w: size.w, h: size.h - MENU } : fitBox(moving || win.box || usualBox(id, size, cards), size);
   const full = size.phone || win.max;
 
   // Dragging the title bar moves the window; dragging an edge or corner resizes it

@@ -1,4 +1,5 @@
 import { isAuthed } from "./_lib/auth.js";
+import { forHome } from "./_lib/home.js";
 import { MAX_ITEMS, addItems, editItem, getDashboards, getItems, removeItem } from "./_lib/dashboards.js";
 import { AiError } from "./_lib/gemini.js";
 import { addLink, needsAi, writeRecipe } from "./_lib/links.js";
@@ -9,6 +10,8 @@ import { forVisitors } from "../src/dashboards/visitor.js";
 // The dashboards. Anyone can read a public one (src/dashboards/visitor.js says what they get). Everything else
 // needs the same sign-in as the tracker. A private dashboard and one that doesn't exist answer visitors the same way.
 // GET    /api/dashboards                    -> { dashboards: [{ ...template, count }] }
+// GET    /api/dashboards?home=2026-12-29      -> { recipe } one recipe to show on home that day, from the public ones
+//        …&mine=recipes:1767000000000          signed in: also from private ones, with { fresh: { slug: how many are newer } }
 // GET    /api/dashboards?d=recipes          -> { dashboard, items, canEdit }
 // GET    /api/dashboards?d=recipes&page=…   -> the web page of one post, for a link you share (vercel.json)
 // POST   /api/dashboards?d=recipes          {items: [{link, account, caption, title?, kind?, tags?}]} adds new posts
@@ -26,7 +29,14 @@ export default async function handler(req, res) {
   if (req.method !== "GET" && !canEdit) return refuse();
   try {
     const dashboards = await getDashboards();
-    const { d, id, page } = req.query;
+    const { d, id, page, home, mine } = req.query;
+    if (home && !d) {
+      if (req.method !== "GET" || !/^\d{4}-\d\d-\d\d$/.test(home)) return res.status(400).json({ error: "Ask for a day, like 2026-12-29." });
+      const yours = canEdit && mine !== undefined;
+      // Everyone who isn't signed in gets the same answer, so it's worked out once and kept for a while
+      if (mine === undefined) res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=3600");
+      return res.status(200).json(await forHome(yours ? dashboards : Object.fromEntries(Object.entries(dashboards).filter(([, t]) => isPublic(t))), String(home), yours ? String(mine) : null));
+    }
     if (!d) {
       if (req.method !== "GET") return res.status(405).json({ error: "GET only" });
       const list = await Promise.all(
