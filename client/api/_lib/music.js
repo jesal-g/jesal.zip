@@ -1,55 +1,60 @@
-// What Jesal listens to, from Last.fm. Needs LASTFM_USER and LASTFM_API_KEY (free, https://www.last.fm/api/account/create).
-// The key stays on the server. Vercel keeps each answer for a while, so many visitors cost one call.
-const PERIODS = { week: "7day", month: "1month", year: "12month", all: "overall" };
-const TOPS = { artists: ["user.gettopartists", "topartists", "artist"], albums: ["user.gettopalbums", "topalbums", "album"], songs: ["user.gettoptracks", "toptracks", "track"] };
+// What Jesal listens to, from ListenBrainz (https://listenbrainz.org): free, and it needs no key, only LISTENBRAINZ_USER, his public name there.
+// Vercel keeps each answer for a while, so many visitors cost one call.
+const PERIODS = { week: "this_week", month: "this_month", year: "this_year", all: "all_time" };
+const TOPS = { artists: ["artists", "artist", "artist_name"], albums: ["releases", "album", "release_name"], songs: ["recordings", "song", "track_name"] };
 const SHOWN = 100;
 
-export const musicConfigured = () => Boolean(process.env.LASTFM_USER && process.env.LASTFM_API_KEY);
-
-async function lastfm(method, params) {
-  const query = new URLSearchParams({ method, user: process.env.LASTFM_USER, api_key: process.env.LASTFM_API_KEY, format: "json", ...params });
-  const res = await fetch(`https://ws.audioscrobbler.com/2.0/?${query}`, { signal: AbortSignal.timeout(8000) });
+async function listenbrainz(path, params = {}) {
+  const res = await fetch(`https://api.listenbrainz.org/1/${path}?${new URLSearchParams(params)}`, { signal: AbortSignal.timeout(8000) });
+  if (res.status === 204) return {}; // nothing counted for this time yet
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.error) throw new Error(`Last.fm answered ${res.status}: ${data.message || "nothing readable"}`);
-  return data;
+  if (!res.ok || !data.payload) throw new Error(`ListenBrainz answered ${res.status}: ${data.error || "nothing readable"}`);
+  return data.payload;
 }
+const user = () => encodeURIComponent(process.env.LISTENBRAINZ_USER);
 
-const list = (x) => (Array.isArray(x) ? x : x ? [x] : []); // one thing comes without a list around it
-const web = (url) => (/^https:\/\//.test(url || "") ? url : undefined);
-// Last.fm sends the same gray star for anything it has no picture of
-const picture = (images) => {
-  const url = web(list(images).at(-1)?.["#text"]);
-  return url?.includes("2a96cbd8b46e442fc41c2b86b821562f") ? undefined : url;
+const cover = ({ caa_id: id, caa_release_mbid: release } = {}) => (id && release ? `https://coverartarchive.org/release/${release}/${id}-500.jpg` : undefined);
+// "Someone feat. Someone Else" is still by Someone
+const lead = (artists, artist) => {
+  const first = artists?.[0]?.artist_credit_name;
+  return first && first !== artist ? first : undefined;
 };
 
-async function recent(page, limit) {
-  const { recenttracks } = await lastfm("user.getrecenttracks", { limit, page });
-  const items = list(recenttracks?.track).map((t) => {
-    const now = t["@attr"]?.nowplaying === "true";
-    return { kind: "song", name: t.name, artist: t.artist?.["#text"], album: t.album?.["#text"] || undefined, image: picture(t.image), url: web(t.url), ...(now ? { now } : { at: Number(t.date?.uts) * 1000 }) };
-  });
-  return { items: page > 1 ? items.filter((it) => !it.now) : items, more: page < Number(recenttracks?.["@attr"]?.totalPages || 1) }; // what's on now comes with every page
+function song({ listened_at: at, track_metadata: t }) {
+  const known = t.mbid_mapping || {}, sent = t.additional_info || {};
+  const spotify = [sent.spotify_id, sent.origin_url, ...(known.url_rels || []).map((x) => x.url)].find((url) => /^https:\/\/open\.spotify\.com\/track\/\w+$/.test(url || ""));
+  return { kind: "song", name: t.track_name, artist: t.artist_name, lead: lead(known.artists, t.artist_name), album: t.release_name || undefined, image: cover(known), spotify, ...(at ? { at: at * 1000 } : { now: true }) };
+}
+
+// before: only songs from before this time, in seconds
+async function recent(limit, before) {
+  const [now, past] = await Promise.all([
+    before ? {} : listenbrainz(`user/${user()}/playing-now`),
+    listenbrainz(`user/${user()}/listens`, { count: limit, ...(before ? { max_ts: before } : {}) }),
+  ]);
+  const listens = past.listens || [];
+  const items = listens.filter((l, i) => l.listened_at !== listens[i - 1]?.listened_at).map(song);
+  return { items: [...(now.listens || []).slice(0, 1).map((l) => song({ ...l, listened_at: undefined })), ...items], more: listens.length > 0 && listens.at(-1).listened_at > past.oldest_listen_ts };
 }
 
 async function top(name, period, limit) {
-  const [method, outer, inner] = TOPS[name];
-  const data = await lastfm(method, { period: PERIODS[period], limit });
-  return { items: list(data[outer]?.[inner]).map((x) => ({ kind: inner === "track" ? "song" : inner, name: x.name, artist: x.artist?.name, plays: Number(x.playcount), image: inner === "album" ? picture(x.image) : undefined, url: web(x.url) })) };
+  const [list, kind, called] = TOPS[name];
+  const data = await listenbrainz(`stats/user/${user()}/${list}`, { range: PERIODS[period], count: limit });
+  return { items: (data[list] || []).map((x) => ({ kind, name: x[called], plays: x.listen_count, ...(kind === "artist" ? {} : { artist: x.artist_name, lead: lead(x.artists, x.artist_name), image: cover(x) }) })) };
 }
 
-// ?music=now | recent&page=2 | artists, albums or songs&period=week, month, year or all
+// ?music=now | recent&before=1767225600 | artists, albums or songs&period=week, month, year or all
 export async function music(req, res) {
-  const { music: what, period = "month" } = req.query;
-  const page = Number(req.query.page || 1);
-  if (!(what === "now" || what === "recent" || Object.hasOwn(TOPS, what)) || !Object.hasOwn(PERIODS, period) || !Number.isInteger(page) || page < 1 || page > 500) return res.status(400).json({ error: "No such list" });
-  if (!musicConfigured()) return res.status(503).json({ error: "Music isn't set up yet" });
+  const { music: what, period = "month", before } = req.query;
+  if (!(what === "now" || what === "recent" || Object.hasOwn(TOPS, what)) || !Object.hasOwn(PERIODS, period) || !(before === undefined || /^\d{9,10}$/.test(before))) return res.status(400).json({ error: "No such list" });
+  if (!process.env.LISTENBRAINZ_USER) return res.status(503).json({ error: "Music isn't set up yet" });
   try {
-    const data = what === "now" ? await recent(1, 1) : what === "recent" ? await recent(page, SHOWN) : await top(what, period, SHOWN);
+    const data = what === "now" ? await recent(1) : what === "recent" ? await recent(SHOWN, before) : await top(what, period, SHOWN);
     res.setHeader("Cache-Control", `public, max-age=0, s-maxage=${Object.hasOwn(TOPS, what) ? 3600 : 30}, stale-while-revalidate=600`);
     return res.status(200).json(data);
   } catch (e) {
     console.error(String(e.message));
     res.setHeader("Cache-Control", "no-store");
-    return res.status(502).json({ error: "Last.fm isn't answering right now" });
+    return res.status(502).json({ error: "ListenBrainz isn't answering right now" });
   }
 }

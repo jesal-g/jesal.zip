@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ffmpeg from "ffmpeg-static";
 import { asked, fakeGoogle } from "./fake-google.mjs";
-import { asked as askedLastfm, fakeLastfm, trouble } from "./fake-lastfm.mjs";
+import { asked as askedMusic, fakeListenbrainz, trouble } from "./fake-listenbrainz.mjs";
 // End-to-end check of the /api handlers against an in-memory fake of Upstash's REST API.
 // Usage: npm run test:api
 const API = new URL("../api", import.meta.url).href;
@@ -50,8 +50,8 @@ let cdn = { ok: true, type: "video/mp4", bytes: Buffer.from("video-bytes") };
 globalThis.fetch = async (url, opts) => {
   const google = await fakeGoogle(url, opts);
   if (google) return google;
-  const lastfm = fakeLastfm(url);
-  if (lastfm) return lastfm;
+  const listens = fakeListenbrainz(url);
+  if (listens) return listens;
   if (new URL(url).hostname.endsWith(".r2.cloudflarestorage.com")) {
     const key = new URL(url).pathname;
     if (opts?.method === "PUT") bucket.set(key, opts.body);
@@ -427,17 +427,21 @@ r = await call(resume); assert(String(r.data) === "%PDF-1.7 second version", "an
 r = await call(resume, { method: "POST" }); assert(r.status === 405, "resume is read-only");
 
 const music = (query) => call(resume, { query });
-r = await music({ music: "now" }); assert(r.status === 503 && !askedLastfm.length, "music: says so when it isn't set up");
-Object.assign(process.env, { LASTFM_USER: "made-up-listener", LASTFM_API_KEY: "made-up-lastfm-key" });
-r = await music({ music: "now" }); assert(r.data.items[0].now && r.data.items[0].name === "Paper Lanterns" && r.data.items[0].image && !r.data.items[0].at, "what's playing, without signing in", r);
-assert(!JSON.stringify(r).includes("made-up-lastfm-key") && /s-maxage=30/.test(r.headers["Cache-Control"]), "the key isn't sent to visitors, and the answer is kept a little while");
-r = await music({ music: "recent", page: "2" }); assert(r.data.more && r.data.items.length === 40 && r.data.items.every((s) => s.at && !s.now), "older songs, without what's on now again");
-r = await music({ music: "recent", page: "3" }); assert(!r.data.more, "until there are no more");
-r = await music({ music: "artists", period: "year" }); assert(r.data.items[0].plays === 412 && !r.data.items[0].image && askedLastfm.at(-1).period === "12month", "top artists over a year, without Last.fm's gray star", r);
-r = await music({ music: "albums" }); assert(r.data.items[0].artist && r.data.items[0].image && askedLastfm.at(-1).period === "1month", "top albums, over a month unless you say so");
-for (const q of [{ music: "constructor" }, { music: "songs", period: "toString" }, { music: "recent", page: "0" }, { music: "" }]) { r = await music(q); assert(r.status === 400, "no other lists", q); }
+r = await music({ music: "now" }); assert(r.status === 503 && !askedMusic.length, "music: says so when it isn't set up");
+process.env.LISTENBRAINZ_USER = "made up/listener";
+r = await music({ music: "now" }); assert(r.data.items[0].now && r.data.items[0].name === "Paper Lanterns" && !r.data.items[0].at && r.data.items[0].spotify === "https://open.spotify.com/track/madeup0" && r.data.items[0].image === "https://coverartarchive.org/release/made-up-0/1000-500.jpg", "what's playing, without signing in", r);
+assert(askedMusic[0].path.startsWith("/1/user/made%20up%2Flistener/") && /s-maxage=30/.test(r.headers["Cache-Control"]), "asks for his name only, and the answer is kept a little while");
+r = await music({ music: "recent" }); assert(r.data.more && r.data.items.length === 41 && r.data.items[0].now, "recent songs, after what's on now");
+const pages = [r.data.items.slice(1)];
+while (r.data.more) { r = await music({ music: "recent", before: String(pages.at(-1).at(-1).at / 1000) }); pages.push(r.data.items); }
+assert(pages.length === 3 && pages.flat().every((s) => s.at && !s.now) && new Set(pages.flat().map((s) => s.at)).size === 120, "older songs until there are no more, none twice", pages.map((p) => p.length));
+r = await music({ music: "artists", period: "year" }); assert(r.data.items[0].plays === 412 && askedMusic.at(-1).range === "this_year", "top artists this year", r);
+r = await music({ music: "albums" }); assert(r.data.items[0].artist && r.data.items[0].image && askedMusic.at(-1).range === "this_month", "top albums, this month unless you say so");
+r = await music({ music: "songs", period: "all" }); assert(r.data.items.find((s) => s.name === "Night Bus").lead === "The Made Ups", "a song with a guest still belongs to its main artist", r);
+r = await music({ music: "songs", period: "week" }); assert(r.status === 200 && r.data.items.length === 0, "an empty list when nothing's counted yet");
+for (const q of [{ music: "constructor" }, { music: "songs", period: "toString" }, { music: "recent", before: "yesterday" }, { music: "recent", before: "" }, { music: "" }]) { r = await music(q); assert(r.status === 400, "no other lists", q); }
 trouble.on = true;
-r = await music({ music: "songs" }); assert(r.status === 502 && r.headers["Cache-Control"] === "no-store", "says so when Last.fm doesn't answer");
+r = await music({ music: "songs" }); assert(r.status === 502 && r.headers["Cache-Control"] === "no-store", "says so when ListenBrainz doesn't answer");
 trouble.on = false;
 console.error = errors;
 console.log("all API checks passed");

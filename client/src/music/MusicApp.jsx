@@ -57,19 +57,19 @@ const MusicApp = ({ url }) => {
     ...(current ? [{ label: current.name, long: true }] : []),
   ];
   return (
-    <Window id="music" title={`music/${section.id}`} tab={`${current?.name || "music"} · jesal.zip`} path={path} status={<Link href="https://www.last.fm">from Last.fm</Link>}>
+    <Window id="music" title={`music/${section.id}`} tab={`${current?.name || "music"} · jesal.zip`} path={path} status={<Link href="https://listenbrainz.org">from ListenBrainz</Link>}>
       <Panes at={section.id} open={Boolean(current)} sideLabel="Sections" label={section.label}
         side={SECTIONS.map((s) => <SideButton key={s.id} href={s.href} active={s === section} label={s.label} />)}
         list={
           <>
             {section.tops && (
-              <div className="flex shrink-0 flex-wrap gap-1.5 border-b border-gray-200 p-3" role="group" aria-label="Over the last">
+              <div className="flex shrink-0 flex-wrap gap-1.5 border-b border-gray-200 p-3" role="group" aria-label="Played in">
                 {PERIODS.map(([key, label]) => <Chip key={key} on={period === key} onClick={() => setPeriod(key)}>{label}</Chip>)}
               </div>
             )}
             {found.items ? (
               <List innerRef={list} onSelect={select} aria-label={section.label}>
-                {!found.items.length && <Nothing>Nothing played in this time.</Nothing>}
+                {!found.items.length && <Nothing>{section.tops ? "Nothing counted for this time yet." : "Nothing played yet."}</Nothing>}
                 {section.tops ? found.items.map(row) : days()}
                 {found.more && <li className="p-3 text-center"><Button look="second" onClick={found.next}>Show older</Button></li>}
               </List>

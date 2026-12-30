@@ -3,7 +3,7 @@ import Link from "../ui/Link";
 import { Open, OpenHeader } from "../ui/Open";
 import { Heading } from "../ui/Title";
 import { tint } from "../ui/colors";
-import { clock, colorOf, dayOf, plays, same, spotify, useList } from "./music";
+import { byOf, clock, colorOf, dayOf, plays, same, spotify, useList } from "./music";
 
 const MOST = 8;
 const once = (songs) => songs.filter((s, i) => songs.findIndex((other) => same(other.name, s.name)) === i); // the last time for each
@@ -25,11 +25,11 @@ const Lines = ({ title, rows }) => rows.length > 0 && (
 
 // One song, album or artist, with where to listen to it
 const Entry = ({ item, label, onBack }) => {
-  const artist = item.kind === "artist" ? item.name : item.artist;
-  const songs = (useList("songs/all").items || []).filter((s) => same(s.artist, artist));
-  const albums = (useList("albums/all").items || []).filter((a) => same(a.artist, artist));
-  const recent = (useList("recent").items || []).filter((r) => r.at && same(r.artist, artist) && (item.kind === "artist" || same(item.kind === "album" ? r.album : r.name, item.name)));
-  // Last.fm has no pictures of artists, and none with its top songs, so those get an album's
+  const artist = item.kind === "artist" ? item.name : byOf(item);
+  const songs = (useList("songs/all").items || []).filter((s) => same(byOf(s), artist));
+  const albums = (useList("albums/all").items || []).filter((a) => same(byOf(a), artist));
+  const recent = (useList("recent").items || []).filter((r) => r.at && same(byOf(r), artist) && (item.kind === "artist" || same(item.kind === "album" ? r.album : r.name, item.name)));
+  // ListenBrainz has no pictures of artists, so those get an album's
   const image = item.image || recent.find((r) => r.image)?.image || (item.kind === "album" ? null : albums.find((a) => a.image)?.image);
 
   return (
@@ -43,8 +43,7 @@ const Entry = ({ item, label, onBack }) => {
             {image && <img src={image} alt="" onError={(e) => (e.currentTarget.hidden = true)} className="absolute inset-0 h-full w-full object-cover" />}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Button href={spotify(item)} target="_blank" rel="noopener noreferrer">Find on Spotify</Button>
-            {item.url && <Link href={item.url} className="text-sm">On Last.fm</Link>}
+            <Button href={spotify(item)} target="_blank" rel="noopener noreferrer">{item.spotify ? "Open in Spotify" : "Find on Spotify"}</Button>
           </div>
         </div>
         <div className="grid content-start gap-6">

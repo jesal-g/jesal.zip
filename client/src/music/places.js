@@ -7,4 +7,4 @@ export const SECTIONS = [
   { id: "songs", label: "Songs", href: "/music/songs", tops: true },
 ];
 export const sectionOf = (pathname) => SECTIONS.find((s) => s.href === pathname.replace(/\/$/, "")) || SECTIONS[0];
-export const PERIODS = [["week", "7 days"], ["month", "30 days"], ["year", "1 year"], ["all", "All time"]];
+export const PERIODS = [["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All time"]];
