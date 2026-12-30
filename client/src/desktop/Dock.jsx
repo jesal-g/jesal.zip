@@ -3,6 +3,7 @@ import { useBadges } from "../home/news";
 import { dot } from "../ui/colors";
 import { appFor } from "./apps";
 import { ITEMS, addressOf, openFile } from "./items";
+import { getReady } from "./load";
 import { PHONE_DOCK, useDesktopSize } from "./layout";
 import { useUrl } from "./router";
 import { useSession } from "./session";
@@ -21,7 +22,7 @@ const Badge = ({ badge, small }) =>
 // One icon that opens its thing: a link for an app, so it can be opened in a new tab too, or a button for a file
 const Opener = ({ item, windows, children, ...rest }) =>
   item.start ? (
-    <a href={addressOf(item, windows)} {...rest}>{children}</a>
+    <a href={addressOf(item, windows)} onPointerEnter={() => getReady(item)} {...rest}>{children}</a>
   ) : (
     <button type="button" onClick={() => openFile(item.id)} {...rest}>{children}</button>
   );
