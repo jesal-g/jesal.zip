@@ -108,7 +108,7 @@ const resume = (await import(`${API}/resume.js`)).default;
 function call(handler, { method = "GET", body, query, cookie, key, ip = "1.1.1.1" } = {}) {
   return new Promise((resolve) => {
     const res = { headers: {}, statusCode: 200, setHeader(k, v) { this.headers[k] = v; },
-      status(c) { this.statusCode = c; return this; }, json(d) { resolve({ status: this.statusCode, data: d, headers: this.headers }); }, send(d) { this.json(d); } };
+      status(c) { this.statusCode = c; return this; }, json(d) { resolve({ status: this.statusCode, data: d, headers: this.headers }); }, send(d) { this.json(d); }, end() { this.json(undefined); } };
     handler({ method, body, query: query || {}, headers: { cookie, authorization: key && `Bearer ${key}`, "x-forwarded-for": ip } }, res);
   });
 }
