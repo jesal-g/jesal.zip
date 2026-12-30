@@ -150,9 +150,12 @@ Built from the same pieces as the tracker and the dashboards (`Panes`, `List`, `
 - **Why not Last.fm:** since December 1, 2026 its API needs a paid Last.fm Pro account.
 - **Server:** `GET /api/resume?music=now`, `recent&before=<seconds>`, or `artists`, `albums` or `songs` with `&period=week`, `month`, `year` or
   `all` (`api/_lib/music.js`). It shares a function with the resume because the free plan has no room for another. Vercel keeps what's playing
-  for 30 seconds and the top lists for an hour.
+  for 30 seconds and the top lists for 5 minutes.
 - **Spotify links** open the song when ListenBrainz knows it, and search Spotify otherwise, so they need no Spotify key.
-- **Pictures** are from the Cover Art Archive. Artists have none, so they show one of their albums.
+- **Top lists:** the site counts them itself while a period has fewer than 1,000 songs. After that it takes ListenBrainz's own, which are
+  worked out once a day.
+- **Pictures** come from Spotify, which tells anyone where a song's, album's or artist's picture is (`?music=cover&of=track/<id>`), then from
+  the Cover Art Archive. With neither, its color shows.
 - `scripts/fake-listenbrainz.mjs` has made-up music for local pages and the checks.
 
 ## Pages, tabs and previews

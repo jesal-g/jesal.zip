@@ -3,6 +3,7 @@ import { usualBox, useDesktopSize } from "../desktop/layout";
 import { isYouTube, youtubeStill } from "../dashboards/source";
 import { useSession } from "../desktop/session";
 import { useFront } from "../desktop/windows";
+import { useCover } from "../music/useCover";
 import { clock, colorOf, dayOf, useList } from "../music/music";
 import { BigTitle } from "../ui/Title";
 import { tint } from "../ui/colors";
@@ -47,8 +48,9 @@ const Recipe = ({ box }) => {
 // What's playing, or what played last. Opens Music
 const Playing = ({ box }) => {
   const song = useList("now", { fresh: useFront() !== "music" }).items?.[0];
+  const [image, onLost] = useCover(song, true);
   if (!song) return <Card box={box} label="Music" />;
-  return <PictureCard box={box} label="Music" href="/music" square color={colorOf(song)} image={song.image} onLost={(e) => (e.currentTarget.hidden = true)}
+  return <PictureCard box={box} label="Music" href="/music" square color={colorOf(song)} image={image} onLost={onLost}
     over={song.now ? "Playing now" : `Last played ${dayOf(song.at).toLowerCase() === "today" ? clock(song.at) : dayOf(song.at)}`} title={song.name} facts={song.artist} />;
 };
 

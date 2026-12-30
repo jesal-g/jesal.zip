@@ -429,17 +429,29 @@ r = await call(resume, { method: "POST" }); assert(r.status === 405, "resume is 
 const music = (query) => call(resume, { query });
 r = await music({ music: "now" }); assert(r.status === 503 && !askedMusic.length, "music: says so when it isn't set up");
 process.env.LISTENBRAINZ_USER = "made up/listener";
-r = await music({ music: "now" }); assert(r.data.items[0].now && r.data.items[0].name === "Paper Lanterns" && !r.data.items[0].at && r.data.items[0].spotify === "https://open.spotify.com/track/madeup0" && r.data.items[0].image === "https://coverartarchive.org/release/made-up-0/1000-500.jpg", "what's playing, without signing in", r);
+r = await music({ music: "now" }); assert(r.data.items[0].now && r.data.items[0].name === "Paper Lanterns" && !r.data.items[0].at && r.data.items[0].spotify === "https://open.spotify.com/track/PaperLanterns000000000" && r.data.items[0].image === "/api/resume?music=cover&of=track/PaperLanterns000000000" && r.data.items[0].other === "https://coverartarchive.org/release/made-up-0/1000-500.jpg", "what's playing, without signing in", r);
 assert(askedMusic[0].path.startsWith("/1/user/made%20up%2Flistener/") && /s-maxage=30/.test(r.headers["Cache-Control"]), "asks for his name only, and the answer is kept a little while");
 r = await music({ music: "recent" }); assert(r.data.more && r.data.items.length === 41 && r.data.items[0].now, "recent songs, after what's on now");
 assert(r.data.items.filter((s) => s.name === "Night Bus").every((s) => s.lead === "The Made Ups"), "a guest doesn't change whose song it is, even when ListenBrainz doesn't know the song");
 const pages = [r.data.items.slice(1)];
 while (r.data.more) { r = await music({ music: "recent", before: String(pages.at(-1).at(-1).at / 1000) }); pages.push(r.data.items); }
 assert(pages.length === 3 && pages.flat().every((s) => s.at && !s.now) && new Set(pages.flat().map((s) => s.at)).size === 120, "older songs until there are no more, none twice", pages.map((p) => p.length));
-r = await music({ music: "artists", period: "year" }); assert(r.data.items[0].plays === 412 && askedMusic.at(-1).range === "this_year", "top artists this year", r);
-r = await music({ music: "albums" }); assert(r.data.items[0].artist && r.data.items[0].image && askedMusic.at(-1).range === "this_month", "top albums, this month unless you say so");
-r = await music({ music: "songs", period: "all" }); assert(r.data.items.find((s) => s.name === "Night Bus").lead === "The Made Ups", "a song with a guest still belongs to its main artist", r);
-r = await music({ music: "songs", period: "week" }); assert(r.status === 200 && r.data.items.length === 0, "an empty list when nothing's counted yet");
+r = await music({ music: "songs", period: "all" });
+const total = r.data.items.reduce((n, s) => n + s.plays, 0), lanterns = r.data.items[0];
+assert(total === 120 && lanterns.name === "Paper Lanterns" && lanterns.plays === 28 && r.data.items.find((s) => s.name === "Night Bus").lead === "The Made Ups", "the site counts the songs itself while there aren't many", r);
+r = await music({ music: "artists", period: "all" }); assert(r.data.items[0].name === "The Made Ups" && r.data.items[0].image.endsWith("of=artist/TheMadeUps000000000000") && r.data.items.find((x) => x.name === "Placeholder").plays === 36, "a guest gets a play too, and artists have their own picture", r);
+r = await music({ music: "albums" }); assert(r.data.items[0].artist && r.data.items[0].image && askedMusic.at(-1).min_ts, "top albums, this month unless you say so");
+const monday = new Date((Number((await music({ music: "songs", period: "week" }), askedMusic.at(-1).min_ts)) + 1) * 1000);
+assert(monday.getUTCDay() === 1 && monday.getUTCHours() === 0 && Date.now() - monday < 7 * 864e5, "a week starts on Monday", monday);
+trouble.many = true;
+r = await music({ music: "artists", period: "year" }); assert(r.data.items[0].plays === 412 && askedMusic.at(-1).range === "this_year", "with too many songs to read at once, ListenBrainz's own count", r);
+r = await music({ music: "songs", period: "week" }); assert(r.status === 200 && r.data.items.length === 0, "an empty list when it hasn't counted yet");
+trouble.many = false;
+const picture = (of, more) => music({ music: "cover", of, ...more });
+r = await picture("track/PaperLanterns000000000"); assert(r.status === 302 && r.headers.Location === "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02PaperLanterns000000000", "a song's picture is Spotify's", r);
+r = await picture("track/PaperLanterns000000000", { big: "1" }); assert(r.headers.Location.includes("/ab67616d0000b273"), "and there's a larger one");
+r = await picture("album/Drafts0000000000000000"); assert(r.status === 404, "no picture when Spotify has none");
+for (const of of ["track/../../x", "playlist/PaperLanterns000000000", "https://example.com", undefined]) { r = await picture(of); assert(r.status === 400, "pictures of nothing else", of); }
 for (const q of [{ music: "constructor" }, { music: "songs", period: "toString" }, { music: "recent", before: "yesterday" }, { music: "recent", before: "" }, { music: "" }]) { r = await music(q); assert(r.status === 400, "no other lists", q); }
 trouble.on = true;
 r = await music({ music: "songs" }); assert(r.status === 502 && r.headers["Cache-Control"] === "no-store", "says so when ListenBrainz doesn't answer");
