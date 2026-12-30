@@ -10,7 +10,7 @@ import { forVisitors } from "../src/dashboards/visitor.js";
 // The dashboards. Anyone can read a public one (src/dashboards/visitor.js says what they get). Everything else
 // needs the same sign-in as the tracker. A private dashboard and one that doesn't exist answer visitors the same way.
 // GET    /api/dashboards                    -> { dashboards: [{ ...template, count }] }
-// GET    /api/dashboards?home=2026-12-29      -> { recipe } one recipe to show on home that day, from the public ones
+// GET    /api/dashboards?home=12            -> { recipe } one recipe to show on home, from the public ones. Another number, another recipe
 //        …&mine=recipes:1767000000000          signed in: also from private ones, with { fresh: { slug: how many are newer } }
 // GET    /api/dashboards?d=recipes          -> { dashboard, items, canEdit }
 // GET    /api/dashboards?d=recipes&page=…   -> the web page of one post, for a link you share (vercel.json)
@@ -31,11 +31,11 @@ export default async function handler(req, res) {
     const dashboards = await getDashboards();
     const { d, id, page, home, mine } = req.query;
     if (home && !d) {
-      if (req.method !== "GET" || !/^\d{4}-\d\d-\d\d$/.test(home)) return res.status(400).json({ error: "Ask for a day, like 2026-12-29." });
+      if (req.method !== "GET" || !/^\d{1,9}$/.test(home)) return res.status(400).json({ error: "Ask for a number, like 12." });
       const yours = canEdit && mine !== undefined;
       // Everyone who isn't signed in gets the same answer, so it's worked out once and kept for a while
       if (mine === undefined) res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=3600");
-      return res.status(200).json(await forHome(yours ? dashboards : Object.fromEntries(Object.entries(dashboards).filter(([, t]) => isPublic(t))), String(home), yours ? String(mine) : null));
+      return res.status(200).json(await forHome(yours ? dashboards : Object.fromEntries(Object.entries(dashboards).filter(([, t]) => isPublic(t))), Number(home), yours ? String(mine) : null));
     }
     if (!d) {
       if (req.method !== "GET") return res.status(405).json({ error: "GET only" });

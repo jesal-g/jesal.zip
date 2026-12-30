@@ -35,7 +35,8 @@ description.
   away everything else.
 - **Home's cards and the numbers on the icons** are in `src/home/`: `news.js` knows what's due and what's new, `Cards.jsx` and
   `Reviews.jsx` draw it, and `usualBox()` in `layout.js` says where. Reviews come from `/api/problems`; the recipe and the number
-  of new saves from `/api/dashboards?home=<day>` (`api/_lib/home.js`), so home never loads every post. "New" means saved since
+  of new saves from `/api/dashboards?home=<number>` (`api/_lib/home.js`), so home never loads every post. The
+  number goes up each time the site loads, so every visit shows another recipe. "New" means saved since
   you last opened that dashboard in this browser. Visitors get one public recipe, no reviews and no numbers.
 - **Search** (Cmd+K on a Mac, Ctrl+K elsewhere, or Search in the menu bar) is `src/search/`. `store.js` opens it and loads its
   lists the first time you do, `pages.js`, `posts.js` and `practice.js` say what can be found and where each one opens, and

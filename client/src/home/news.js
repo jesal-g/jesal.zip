@@ -4,10 +4,10 @@ import { useSession } from "../desktop/session";
 import * as api from "../tracker/api";
 import { localDate } from "../tracker/srs";
 
-// What's going on, for home and the numbers on the icons: reviews due, new saves, and today's recipe.
+// What's going on, for home and the numbers on the icons: reviews due, new saves, and a recipe.
 //   problems  saved problems {id: record}. undefined: not known yet, null: couldn't be read
 //   brk       your break, {start} or null
-//   recipe    the one home shows today. undefined and null mean the same as above
+//   recipe    the one home shows. Another one each time the site loads. undefined and null mean the same as above
 //   fresh     {dashboard: how many were saved since you last opened it}
 const BLANK = { problems: undefined, brk: null, recipe: undefined, fresh: {} };
 let state = BLANK;
@@ -47,6 +47,22 @@ export function markSeen(slug, at = Date.now()) {
   if (state.fresh[slug]) set({ fresh: { ...state.fresh, [slug]: 0 } });
 }
 
+// Each visit moves on to the next recipe. It starts somewhere random, and stays the same until the page loads again,
+// so you can look at something else and come back to it
+const TURN = "jesal.zip/recipe";
+const turn = (() => {
+  let n = Math.floor(Math.random() * 1000);
+  try {
+    const last = localStorage.getItem(TURN);
+    if (/^\d{1,8}$/.test(last)) n = Number(last) + 1;
+    localStorage.setItem(TURN, n);
+  } catch {
+    // Private browsing: a random one every time
+  }
+  return n;
+})();
+const VISITOR_TURNS = 40; // so their answers can be kept for a while (api/dashboards.js)
+
 const FRESH_FOR = 5 * 60 * 1000;
 async function loadReviews() {
   heard = Date.now();
@@ -58,17 +74,17 @@ async function loadReviews() {
     if (!state.problems) set({ problems: null });
   }
 }
-let asked = ""; // which day's recipe, for whom
+let asked = null; // for whom: signed in or not
 let askedAt = 0;
 async function loadHome(mine) {
   const seen = readSeen();
   try {
-    const { recipe, fresh = {} } = await getHome(localDate(), mine ? seen : null);
+    const { recipe, fresh = {} } = await getHome(mine ? turn : turn % VISITOR_TURNS, mine ? seen : null);
     // A dashboard you've never opened in this browser starts counting now
     if (mine) for (const slug in fresh) if (!seen[slug]) markSeen(slug);
     set({ recipe, fresh });
   } catch {
-    asked = "";
+    asked = null;
     if (!state.recipe) set({ recipe: null });
   }
 }
@@ -78,7 +94,7 @@ export function useKeepUp(app) {
   const { signedIn, checked, lapsed, visit } = useSession();
   useEffect(() => {
     if (!visit) return;
-    asked = "";
+    asked = null;
     heard = 0;
     set(BLANK); // signed out
   }, [visit]);
@@ -86,9 +102,8 @@ export function useKeepUp(app) {
     if (!checked || lapsed) return;
     const reviewing = app === "tracker" || app === "drill"; // they tell us themselves
     if (signedIn && !reviewing && Date.now() - heard > FRESH_FOR) loadReviews();
-    const who = `${localDate()} ${signedIn}`;
-    if ((signedIn || app === "home") && (asked !== who || (signedIn && app === "home" && Date.now() - askedAt > FRESH_FOR))) {
-      asked = who;
+    if ((signedIn || app === "home") && (asked !== signedIn || (signedIn && app === "home" && Date.now() - askedAt > FRESH_FOR))) {
+      asked = signedIn;
       askedAt = Date.now();
       loadHome(signedIn);
     }

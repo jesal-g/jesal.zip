@@ -11,21 +11,22 @@ import { r2Configured } from "./r2.js";
 // "recipes:1767000000000,workouts:0" -> { recipes: 1767000000000, workouts: 0 }
 const times = (text) => Object.fromEntries(text.split(",").map((one) => one.split(":")).filter(([slug, at]) => slug && Number(at)).map(([slug, at]) => [slug, Number(at)]));
 
-// Every day another one, the same all day, and adding a post rarely changes it: the lowest number wins
-const draw = (day, id) => createHash("sha256").update(`${day}/${id}`).digest("hex");
+// Shuffled, but always the same way. So going through them one by one feels random and never repeats
+const place = (id) => createHash("sha256").update(id).digest("hex");
 
 //   dashboards  the ones this person may see, { slug: template }
-//   day         "2026-12-29", their day
+//   turn        which recipe: 0, 1, 2… goes through all of them and starts over
 //   seen        when they last opened each dashboard, or null for a visitor
-export async function forHome(dashboards, day, seen) {
+export async function forHome(dashboards, turn, seen) {
   const lists = await Promise.all(Object.values(dashboards).map(async (t) => [t, Object.values(await getItems(t.slug))]));
   const choices = lists.flatMap(([t, items]) => {
     const aside = new Set(t.kinds.filter((k) => k.aside).map((k) => k.id));
-    // One with a picture if there is any
-    const order = (it) => `${isYouTube(it) || (it.video?.pictures && r2Configured()) ? 0 : 1}${draw(day, it.id)}`;
+    // The ones without a picture come last
+    const order = (it) => `${isYouTube(it) || (it.video?.pictures && r2Configured()) ? 0 : 1}${place(it.id)}`;
     return t.recipe ? items.filter((it) => !aside.has(it.kind) && hasRecipe(recipeOf(it))).map((it) => [t, it, order(it)]) : [];
   });
-  const [t, item] = choices.reduce((best, one) => (best && best[2] < one[2] ? best : one), null) || [];
+  choices.sort((a, b) => (a[2] < b[2] ? -1 : 1));
+  const [t, item] = choices[turn % choices.length] || [];
   let recipe = null;
   if (item) {
     const { id, link, title, kind, cal, protein } = forVisitors(t, item);
