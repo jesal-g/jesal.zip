@@ -81,9 +81,13 @@ const Window = ({ id, title, tab, path, status, children }) => {
     else navigate("/"); // going home puts apps away and keeps them running
     dockIcon(id)?.focus({ preventScroll: true });
   };
-  const expand = size.phone && app ? undefined : () => toggleExpand(id); // on a phone an app fills the screen already
 
-  const leaving = useWindowMotion(box, win, () => dockIcon(id));
+  const { leaving, resizing } = useWindowMotion(box, id, win, () => dockIcon(id));
+  // On a phone an app fills the screen already
+  const expand = size.phone && app ? undefined : () => {
+    resizing();
+    toggleExpand(id);
+  };
 
   const flows = size.phone && !app && !win.max; // the files on a phone's home screen: one after another, as tall as they need
   const place = win.max ? { x: 0, y: MENU, w: size.w, h: size.h - MENU } : fitBox(moving || win.box || usualBox(id, size, cards), size);

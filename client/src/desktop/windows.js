@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { APP_WINDOWS, HOME_WINDOWS, appFor } from "./apps";
+import { moves } from "./motion";
 import { currentUrl, onNavigate, useUrl } from "./router";
 
 // What every window is doing. Kept in this tab's storage, so it survives a reload and a new visit
@@ -47,8 +48,22 @@ function set(changes) {
 
 const top = () => Math.max(...Object.values(list).map((w) => w.z));
 
-export const openWindow = (id, url) => set({ [id]: { open: true, min: false, live: true, z: top() + 1, ...(url ? { url } : {}) } });
-export const closeWindow = (id) => set({ [id]: { open: false, min: false, max: false, live: false, url: null } });
+// When each window last came up, and whether that was out of the dock, for its motion (useWindowMotion.js)
+export const came = {};
+export const CLOSING = 120; // ms
+
+export function openWindow(id, url) {
+  const { open, min } = list[id];
+  if (!open || min) came[id] = { at: performance.now(), dock: open };
+  set({ [id]: { open: true, min: false, live: true, z: top() + 1, ...(url ? { url } : {}) } });
+}
+// It counts as closed right away. What's in it goes once it has faded out, unless you've opened it again by then
+export function closeWindow(id) {
+  set({ [id]: { open: false, min: false } });
+  const empty = () => !list[id].open && set({ [id]: { max: false, live: false, url: null } });
+  if (moves()) setTimeout(empty, CLOSING + 30);
+  else empty();
+}
 export const minimizeWindow = (id) => set({ [id]: { min: true } });
 export const toggleExpand = (id) => set({ [id]: { max: !list[id].max, z: top() + 1 } });
 export const placeWindow = (id, box) => set({ [id]: { box, max: false } });
@@ -74,6 +89,7 @@ onNavigate(follow);
 // After a reload only the app in the address opens by itself. The others wait until you go to them.
 set(Object.fromEntries(APP_WINDOWS.map((id) => [id, { min: list[id].open }])));
 follow(currentUrl());
+for (const id in came) delete came[id]; // what you landed on is just there
 
 // The window you're using: the app in the address, or on home whichever file is on top
 function frontOf(windows, url) {
