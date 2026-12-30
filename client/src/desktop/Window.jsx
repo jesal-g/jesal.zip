@@ -106,23 +106,27 @@ const Window = ({ id, title, tab, path, status, children }) => {
   const place = win.max ? { x: 0, y: MENU, w: size.w, h: size.h - MENU } : fitBox(moving || win.box || usualBox(id, size, cards), size);
   const full = size.phone || win.max;
 
-  // Dragging the title bar moves the window; dragging an edge or corner resizes it
+  // Dragging the title bar moves the window; dragging an edge or corner resizes it. A click that slips a little isn't
+  // a drag, and only the finger that started one can move it.
   const grab = (edge) => ({
     onPointerDown: (e) => {
-      if (full || e.button || e.target.closest("button, a")) return;
-      drag.current = { edge, x: e.clientX, y: e.clientY, from: place };
+      if (full || drag.current || e.button || e.target.closest("button, a")) return;
+      drag.current = { edge, id: e.pointerId, x: e.clientX, y: e.clientY, from: place, slip: e.pointerType === "mouse" ? 4 : 10 };
       e.currentTarget.setPointerCapture(e.pointerId);
     },
     onPointerMove: (e) => {
-      if (!drag.current) return;
-      const { edge, x, y, from } = drag.current;
+      if (drag.current?.id !== e.pointerId) return;
+      const { edge, x, y, from, slip } = drag.current;
       const [dx, dy] = [e.clientX - x, e.clientY - y];
+      if (Math.hypot(dx, dy) < slip) return;
+      drag.current.slip = 0; // it's a drag from here on, also on the way back
       setMoving(edge ? resizeBox(from, edge, dx, dy, smallest(id), size) : fitBox({ ...from, x: from.x + dx, y: from.y + dy }, size));
     },
     onPointerUp: endDrag,
     onPointerCancel: endDrag,
   });
-  function endDrag() {
+  function endDrag(e) {
+    if (drag.current?.id !== e.pointerId) return;
     drag.current = null;
     if (!moving) return;
     placeWindow(id, moving);
