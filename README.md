@@ -15,6 +15,7 @@ description.
 | `jesal.zip/resume.pdf` | none | `api/resume.js`: the resume in Google Docs as a PDF, always the latest version. |
 | `jesal.zip/tracker` | `client/tracker/index.html` | `src/tracker/`: spaced-repetition tracker for NeetCode problems and coding drills, saved to a database behind a Google Authenticator login. Its sections are `/tracker/drills`, `/patterns`, `/schedule`, `/items` and `/settings`. |
 | `jesal.zip/tracker/drill?id=cpp-log-line` | `client/tracker/drill/index.html` | `src/tracker/drill/`: one drill, with the question on the left and a blank editor and tests on the right. |
+| `jesal.zip/music` | `client/music/index.html` | `src/music/`: what Jesal listens to, from Last.fm: recent songs, and top artists, albums and songs. |
 | `jesal.zip/dashboards/recipes` | `client/dashboards/index.html` | `src/dashboards/`: saved posts as a searchable dashboard. Anyone can look at a public one, and signing in is what lets you change it. |
 
 ### The desktop
@@ -139,6 +140,19 @@ A dashboard is a list of saved posts. The page draws whatever its template says
   moments of the video, and gives it a proper name and category (`api/_lib/naming.js`). What you change by hand stays. **Edit** has a button to ask again.
 - **New saves:** `POST /api/dashboard-sync?d=recipes` with `Authorization: Bearer <SYNC_KEY>` adds posts that
   aren't there yet. `GET` lists the ids it already has, and the ones still missing a caption or a video. Set `SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
+
+## Music
+
+Built from the same pieces as the tracker and the dashboards (`Panes`, `List`, `Row`, `Open`). Home has a card with what's playing.
+
+- **Setup:** make a free key at https://www.last.fm/api/account/create and add `LASTFM_USER` (your Last.fm name) and `LASTFM_API_KEY` in Vercel,
+  then redeploy. Until then the card isn't on home and Music says it isn't set up.
+- **Server:** `GET /api/resume?music=now`, `recent&page=2`, or `artists`, `albums` or `songs` with `&period=week`, `month`, `year` or `all`
+  (`api/_lib/music.js`). It shares a function with the resume because the free plan has no room for another. Vercel keeps what's playing for
+  30 seconds and the top lists for an hour.
+- **Spotify links** search Spotify for the song, so they need no Spotify key.
+- **Pictures:** Last.fm has none of artists or in its top songs, so those show one of their albums.
+- `scripts/fake-lastfm.mjs` has made-up music for local pages and the checks.
 
 ## Pages, tabs and previews
 

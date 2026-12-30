@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import ffmpeg from "ffmpeg-static";
 import { createServer } from "vite";
 import { fakeGoogle } from "./fake-google.mjs";
+import { fakeLastfm } from "./fake-lastfm.mjs";
 
 const api = (name) => new URL(`../api/${name}.js`, import.meta.url).href;
 const port = Number(process.env.PORT || 5199);
@@ -82,6 +83,8 @@ ${line}
 endstream endobj
 5 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica>> endobj
 trailer <</Root 1 0 R>>`;
+process.env.LASTFM_USER = "made-up";
+process.env.LASTFM_API_KEY = "made-up";
 process.env.YOUTUBE_API_KEY = "made-up";
 process.env.GEMINI_API_KEY = "made-up";
 process.env.AI_TAKES = "1500"; // so you can see it working
@@ -110,6 +113,8 @@ globalThis.fetch = async (url, opts) => {
   }
   const google = await fakeGoogle(url, opts);
   if (google) return google;
+  const lastfm = fakeLastfm(url);
+  if (lastfm) return lastfm;
   if (new URL(url).hostname.endsWith(".r2.cloudflarestorage.com")) {
     const key = new URL(url).pathname;
     if (opts?.method === "PUT") files.set(key, Buffer.from(opts.body));

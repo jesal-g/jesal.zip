@@ -1,4 +1,5 @@
 import { ITEMS, openFile } from "../desktop/items";
+import { SECTIONS as MUSIC } from "../music/places";
 import { SECTIONS, LOG, addressOf } from "../tracker/places";
 
 // The pages of the site. An entry is {key, title, detail, words, icon or color} with an `href`, or `run` for the files on home.
@@ -17,6 +18,7 @@ const TRACKER = [
 export const pages = (signedIn, dashboards) => [
   ...FILES,
   ...(signedIn ? TRACKER : []),
+  ...MUSIC.map((s) => ({ key: s.href, title: s.label, detail: "Music", words: "music listening last.fm spotify", icon: icon("music"), href: s.href })),
   { key: "/dashboards", title: "Dashboards", detail: "Folder", words: "saved posts", icon: icon("dashboards"), href: "/dashboards" },
   ...dashboards.map((d) => ({ key: `/dashboards/${d.slug}`, title: d.title, detail: "Dashboards", words: "dashboard saved posts", icon: icon("dashboards"), href: `/dashboards/${d.slug}` })),
 ];

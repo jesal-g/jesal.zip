@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { getHome } from "../dashboards/api";
 import { useSession } from "../desktop/session";
+import { useList } from "../music/music";
 import * as api from "../tracker/api";
 import { localDate } from "../tracker/srs";
 
@@ -148,5 +149,6 @@ export function useCards() {
   const { problems, recipe } = useNews();
   const { signedIn, lapsed } = useSession();
   const reviews = (signedIn || lapsed) && problems !== null;
-  return { reviews, recipe: recipe !== null };
+  const music = useList("now", { skip: true });
+  return { reviews, recipe: recipe !== null, playing: !music.error && music.items?.length !== 0 };
 }

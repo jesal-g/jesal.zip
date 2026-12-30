@@ -25,7 +25,7 @@ const APPS = Object.fromEntries(Object.entries(LOAD).map(([id, load]) => [id, la
 // An app's window while the app itself loads, so there's something the moment you open it
 const Starting = ({ id, url }) => {
   const parts = new URL(url, window.location.href).pathname.split("/").filter(Boolean);
-  const names = id === "tracker" && parts.length < 2 ? ["tracker", "today"] : id === "drill" ? ["tracker", "drills"] : parts.slice(0, 2);
+  const names = id === "tracker" && parts.length < 2 ? ["tracker", "today"] : id === "drill" ? ["tracker", "drills"] : id === "music" && parts.length < 2 ? ["music", "recent"] : parts.slice(0, 2);
   return (
     <Window id={id} title={names.join("/")} path={[{ label: "jesal.zip", href: "/" }, ...names.map((label) => ({ label }))]}>
       <Loading />

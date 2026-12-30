@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ffmpeg from "ffmpeg-static";
 import { asked, fakeGoogle } from "./fake-google.mjs";
+import { asked as askedLastfm, fakeLastfm, trouble } from "./fake-lastfm.mjs";
 // End-to-end check of the /api handlers against an in-memory fake of Upstash's REST API.
 // Usage: npm run test:api
 const API = new URL("../api", import.meta.url).href;
@@ -49,6 +50,8 @@ let cdn = { ok: true, type: "video/mp4", bytes: Buffer.from("video-bytes") };
 globalThis.fetch = async (url, opts) => {
   const google = await fakeGoogle(url, opts);
   if (google) return google;
+  const lastfm = fakeLastfm(url);
+  if (lastfm) return lastfm;
   if (new URL(url).hostname.endsWith(".r2.cloudflarestorage.com")) {
     const key = new URL(url).pathname;
     if (opts?.method === "PUT") bucket.set(key, opts.body);
@@ -422,5 +425,19 @@ r = await call(resume); assert(r.status === 200 && String(r.data) === "%PDF-1.7 
 doc = "<html>Sign in to continue</html>";
 r = await call(resume); assert(String(r.data) === "%PDF-1.7 second version", "and when the doc is no longer shared");
 r = await call(resume, { method: "POST" }); assert(r.status === 405, "resume is read-only");
+
+const music = (query) => call(resume, { query });
+r = await music({ music: "now" }); assert(r.status === 503 && !askedLastfm.length, "music: says so when it isn't set up");
+Object.assign(process.env, { LASTFM_USER: "made-up-listener", LASTFM_API_KEY: "made-up-lastfm-key" });
+r = await music({ music: "now" }); assert(r.data.items[0].now && r.data.items[0].name === "Paper Lanterns" && r.data.items[0].image && !r.data.items[0].at, "what's playing, without signing in", r);
+assert(!JSON.stringify(r).includes("made-up-lastfm-key") && /s-maxage=30/.test(r.headers["Cache-Control"]), "the key isn't sent to visitors, and the answer is kept a little while");
+r = await music({ music: "recent", page: "2" }); assert(r.data.more && r.data.items.length === 40 && r.data.items.every((s) => s.at && !s.now), "older songs, without what's on now again");
+r = await music({ music: "recent", page: "3" }); assert(!r.data.more, "until there are no more");
+r = await music({ music: "artists", period: "year" }); assert(r.data.items[0].plays === 412 && !r.data.items[0].image && askedLastfm.at(-1).period === "12month", "top artists over a year, without Last.fm's gray star", r);
+r = await music({ music: "albums" }); assert(r.data.items[0].artist && r.data.items[0].image && askedLastfm.at(-1).period === "1month", "top albums, over a month unless you say so");
+for (const q of [{ music: "constructor" }, { music: "songs", period: "toString" }, { music: "recent", page: "0" }, { music: "" }]) { r = await music(q); assert(r.status === 400, "no other lists", q); }
+trouble.on = true;
+r = await music({ music: "songs" }); assert(r.status === 502 && r.headers["Cache-Control"] === "no-store", "says so when Last.fm doesn't answer");
+trouble.on = false;
 console.error = errors;
 console.log("all API checks passed");

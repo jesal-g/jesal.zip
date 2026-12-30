@@ -8,6 +8,7 @@
   "rewrites": [
     { "source": "/resume.pdf", "destination": "/api/resume" },
     { "source": "/tracker/:section(drills|patterns|schedule|items|settings)", "destination": "/tracker" },
+    { "source": "/music/:section(artists|albums|songs)", "destination": "/music" },
     { "source": "/dashboards/:slug", "destination": "/dashboards" },
     { "source": "/dashboards/:slug/:post", "destination": "/api/dashboards?d=:slug&page=:post" }
   ],

@@ -3,6 +3,7 @@ import { APP_WINDOWS } from "./apps";
 import { navigate } from "./router";
 import { openWindow } from "./windows";
 import folder from "./icons/folder.png";
+import music from "./icons/music.png";
 import photo from "./icons/photo.png";
 import readme from "./icons/readme.png";
 import resume from "./icons/resume.png";
@@ -18,6 +19,7 @@ export const ITEMS = [
   { id: "resume", name: "resume.pdf", icon: resume, windows: ["resume"] },
   { id: "tracker", name: "Tracker", icon: tracker, windows: ["tracker", "drill"], start: "/tracker", secret: true },
   { id: "dashboards", name: "Dashboards", icon: folder, windows: ["dashboards"], start: "/dashboards/recipes" },
+  { id: "music", name: "Music", icon: music, windows: ["music"], start: "/music" },
 ];
 export const itemOf = (windowId) => ITEMS.find((item) => item.windows.includes(windowId));
 

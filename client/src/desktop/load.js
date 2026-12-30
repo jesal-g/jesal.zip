@@ -5,6 +5,7 @@ export const LOAD = {
   tracker: () => import("../tracker/TrackerApp"),
   drill: () => import("../tracker/drill/DrillApp"),
   dashboards: () => import("../dashboards/DashboardsApp"),
+  music: () => import("../music/MusicApp"),
 };
 
 // When the pointer reaches an app's icon it's probably next. If this fails, opening it tries again
