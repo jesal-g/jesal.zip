@@ -3,7 +3,8 @@ import Link from "../ui/Link";
 import { Open, OpenHeader } from "../ui/Open";
 import { Heading } from "../ui/Title";
 import { tint } from "../ui/colors";
-import { byOf, clock, colorOf, dayOf, plays, same, spotify, useList } from "./music";
+import Cover from "./Cover";
+import { byOf, clock, colorOf, dayOf, isBy, plays, same, spotify, useList } from "./music";
 
 const MOST = 8;
 const once = (songs) => songs.filter((s, i) => songs.findIndex((other) => same(other.name, s.name)) === i); // the last time for each
@@ -26,11 +27,11 @@ const Lines = ({ title, rows }) => rows.length > 0 && (
 // One song, album or artist, with where to listen to it
 const Entry = ({ item, label, onBack }) => {
   const artist = item.kind === "artist" ? item.name : byOf(item);
-  const songs = (useList("songs/all").items || []).filter((s) => same(byOf(s), artist));
-  const albums = (useList("albums/all").items || []).filter((a) => same(byOf(a), artist));
-  const recent = (useList("recent").items || []).filter((r) => r.at && same(byOf(r), artist) && (item.kind === "artist" || same(item.kind === "album" ? r.album : r.name, item.name)));
-  // ListenBrainz has no pictures of artists, so those get an album's
-  const image = item.image || recent.find((r) => r.image)?.image || (item.kind === "album" ? null : albums.find((a) => a.image)?.image);
+  const songs = (useList("songs/all").items || []).filter((s) => isBy(s, artist));
+  const albums = (useList("albums/all").items || []).filter((a) => isBy(a, artist));
+  const recent = (useList("recent").items || []).filter((r) => r.at && isBy(r, artist) && (item.kind === "artist" || same(item.kind === "album" ? r.album : r.name, item.name)));
+  // One without a picture of its own gets one of its songs' or albums'
+  const pictured = [item, ...recent, ...(item.kind === "album" ? [] : albums)].find((it) => it.image);
 
   return (
     <Open>
@@ -40,7 +41,7 @@ const Entry = ({ item, label, onBack }) => {
         <div className="grid content-start gap-3">
           <div className="relative aspect-square w-full max-w-[15rem] overflow-hidden rounded-lg" style={{ background: tint(colorOf(item)) }}>
             <span aria-hidden="true" className="absolute inset-0 grid place-items-center p-3 text-center font-title uppercase leading-tight [overflow-wrap:anywhere]">{item.name}</span>
-            {image && <img src={image} alt="" onError={(e) => (e.currentTarget.hidden = true)} className="absolute inset-0 h-full w-full object-cover" />}
+            {pictured && <Cover key={pictured.image} item={pictured} big />}
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button href={spotify(item)} target="_blank" rel="noopener noreferrer">{item.spotify ? "Open in Spotify" : "Find on Spotify"}</Button>

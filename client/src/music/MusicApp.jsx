@@ -10,6 +10,7 @@ import { NothingOpen } from "../ui/Open";
 import { Panes, SideButton } from "../ui/Panes";
 import { Loading, Nothing, Trouble } from "../ui/State";
 import { Chip } from "../ui/Tag";
+import Cover from "./Cover";
 import Entry from "./Entry";
 import { clock, colorOf, dayOf, idOf, plays, useList } from "./music";
 import { PERIODS, SECTIONS, sectionOf } from "./places";
@@ -41,7 +42,7 @@ const MusicApp = ({ url }) => {
   };
 
   const row = (it) => (
-    <Row key={idOf(it)} id={idOf(it)} active={it === current} onSelect={select} color={colorOf(it)} title={it.name} detail={it.artist}
+    <Row key={idOf(it)} id={idOf(it)} active={it === current} onSelect={select} color={colorOf(it)} picture={<Cover item={it} />} title={it.name} detail={it.artist}
       fact={section.tops ? plays(it.plays) : it.now ? "now" : clock(it.at)} />
   );
   const days = () => found.items.map((it, i) => {
@@ -69,7 +70,7 @@ const MusicApp = ({ url }) => {
             )}
             {found.items ? (
               <List innerRef={list} onSelect={select} aria-label={section.label}>
-                {!found.items.length && <Nothing>{section.tops ? "Nothing counted for this time yet." : "Nothing played yet."}</Nothing>}
+                {!found.items.length && <Nothing>{section.tops ? "Nothing played in this time." : "Nothing played yet."}</Nothing>}
                 {section.tops ? found.items.map(row) : days()}
                 {found.more && <li className="p-3 text-center"><Button look="second" onClick={found.next}>Show older</Button></li>}
               </List>

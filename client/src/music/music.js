@@ -51,6 +51,8 @@ export function useList(name, { fresh = false, skip = false } = {}) {
 // The main artist of a song or album
 export const byOf = (it) => it.lead || it.artist;
 
+export const isBy = (it, artist) => same(byOf(it), artist) || Boolean(it.artists?.some((name) => same(name, artist)));
+
 // A color for each artist, always the same one
 const NAMES = Object.keys(TINT).filter((c) => c !== "gray");
 export const colorOf = (it) => NAMES[[...(byOf(it) || it.name)].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 9973, 7) % NAMES.length];
