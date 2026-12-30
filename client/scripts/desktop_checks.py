@@ -133,7 +133,7 @@ async def clicks():
 
         async def gone():
             """Closes the messages, which is when something removed is really removed"""
-            while await N.locator("li").count():
+            while await N.locator("li:not([aria-hidden])").count():  # one that's sliding out is closed already
                 await N.get_by_role("button", name="Close this message").first.click()
             await s.page.wait_for_timeout(500)
         pick = lambda id: T.locator(f'button[data-id="{id}"]').click()
@@ -457,6 +457,7 @@ async def clicks():
         ok("a resting finger plays it bigger", await R.get_by_role("status").locator("video").count() == 1)
         await fourth.dispatch_event("pointerup", touch)
         await fourth.dispatch_event("click", {"bubbles": True})
+        await pg.wait_for_timeout(300)  # it goes back into its place first
         ok("and letting go doesn't open it", await R.get_by_role("status").locator("video").count() == 0 and "#" not in pg.url)
         await s.go("/dashboards/recipes", 1200)
         ok("it opens the way you left it", await wall.is_visible())
@@ -607,7 +608,9 @@ async def clicks():
         dock = pg.get_by_role("navigation", name="Dock")
         desk = pg.get_by_role("navigation", name="Desktop")
         README = s.window("README.md")
-        press = lambda what: pg.get_by_role("button", name=what, exact=True).click()
+        async def press(what):
+            await pg.get_by_role("button", name=what, exact=True).click()
+            await pg.wait_for_timeout(300)  # while the window moves
         # The cards on home, and the numbers on the icons
         due = lambda ps: [p for p in ps["problems"].values() if not p["mastered"] and p["next"] <= time.strftime("%Y-%m-%d")]
         waiting = len(due(await problems()))
@@ -674,7 +677,33 @@ async def clicks():
         await pg.mouse.move(700, 300)
         await pg.wait_for_timeout(400)
         await README.locator("h1").dblclick()
+        await pg.wait_for_timeout(300)
         ok("double-clicking the title bar puts it back", await s.box("README.md") == at)
+        kept = lambda: pg.evaluate("JSON.parse(sessionStorage.getItem('jesal.zip/windows/v1')).resume.box")
+        x, y, w, _ = await s.box("resume.pdf")
+        await s.drag(x + w / 2, y + 12, 2, 0)
+        ok("a click on a title bar that slips a little doesn't move the window", await kept() is None, await kept())
+        await pg.evaluate("document.querySelector('[data-window=resume] [aria-label^=Minimize]').click()")
+        await pg.wait_for_timeout(60)
+        await pg.evaluate("document.querySelector('[data-dock=resume]').click()")
+        await pg.wait_for_timeout(400)
+        ok("the dock brings a window back that's still minimizing", await s.window("resume.pdf").is_visible())
+        ok("only a mouse gets hover styles", await pg.evaluate("""() => {
+            const bare = (rules, mouse) => [...rules].reduce((n, r) => n + (r.media ? bare(r.cssRules, mouse || r.media.mediaText.includes("hover")) : r.selectorText?.includes(":hover") && !mouse ? 1 : 0), 0);
+            return [...document.styleSheets].reduce((n, sheet) => n + bare(sheet.cssRules), 0);
+        }""") == 0)
+        kept_notice = await pg.evaluate("""async () => {
+            const { notify } = await import("/src/desktop/notify.js");
+            const tab = (hidden) => { Object.defineProperty(document, "hidden", { value: hidden, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); };
+            notify("Removed something", { undo() {} });
+            tab(true);
+            await new Promise((r) => setTimeout(r, 8500));
+            const there = document.querySelectorAll("[data-notice]").length;
+            tab(false);
+            return there;
+        }""")
+        ok("Undo waits while you're in another tab", kept_notice == 1)
+        await gone()
         await dock.get_by_label("Dashboards").click()
         await s.follow("/dashboards/recipes")
         await R.locator("button[data-id]:visible").nth(2).click()

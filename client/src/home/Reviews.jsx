@@ -19,8 +19,8 @@ const Reviews = ({ box }) => {
     <Card box={box} label="Reviews due today">
       <div className="flex h-full flex-col px-[18px] pb-4 pt-3.5">
         <div className="mb-2 flex items-baseline gap-3">
-          <BigTitle className="text-[42px] tabular-nums">{due.length}</BigTitle>
-          <span className="text-[15px]">review{due.length === 1 ? "" : "s"} due</span>
+          <BigTitle className="text-[2.625rem] tabular-nums">{due.length}</BigTitle>
+          <span className="text-[0.9375rem]">review{due.length === 1 ? "" : "s"} due</span>
         </div>
         {due.length ? (
           <ul>

@@ -9,18 +9,28 @@ import MenuBar from "./MenuBar";
 import NotFound from "./NotFound";
 import Notices from "./Notices";
 import { useDesktopSize } from "./layout";
+import { LOAD } from "./load";
 import { useUrl } from "./router";
 import { useSession } from "./session";
 import SignIn from "./SignIn";
 import { useTabIcon } from "./tabIcon";
 import { useWindows } from "./windows";
+import Window from "./Window";
+import { Loading } from "../ui/State";
 
 // p5 is most of the bundle; load it separately so windows show right away
 const ReactiveBackground = lazy(() => import("./ReactiveBackground"));
-const APPS = {
-  tracker: lazy(() => import("../tracker/TrackerApp")),
-  drill: lazy(() => import("../tracker/drill/DrillApp")),
-  dashboards: lazy(() => import("../dashboards/DashboardsApp")),
+const APPS = Object.fromEntries(Object.entries(LOAD).map(([id, load]) => [id, lazy(load)]));
+
+// An app's window while the app itself loads, so there's something the moment you open it
+const Starting = ({ id, url }) => {
+  const parts = new URL(url, window.location.href).pathname.split("/").filter(Boolean);
+  const names = id === "tracker" && parts.length < 2 ? ["tracker", "today"] : id === "drill" ? ["tracker", "drills"] : parts.slice(0, 2);
+  return (
+    <Window id={id} title={names.join("/")} path={[{ label: "jesal.zip", href: "/" }, ...names.map((label) => ({ label }))]}>
+      <Loading />
+    </Window>
+  );
 };
 
 // The whole site: one background, the menu bar and the dock, the files on home, and a window for each app you've opened.
@@ -48,7 +58,7 @@ const Desktop = () => {
         {APP_WINDOWS.filter((id) => windows[id].live && (signedIn || lapsed || !PRIVATE.includes(id))).map((id) => {
           const App = APPS[id];
           return (
-            <Suspense key={`${id}-${visit}`} fallback={null}>
+            <Suspense key={`${id}-${visit}`} fallback={<Starting id={id} url={windows[id].url} />}>
               <App url={windows[id].url} />
             </Suspense>
           );

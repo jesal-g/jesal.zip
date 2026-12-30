@@ -29,7 +29,7 @@ const Recipe = ({ box }) => {
         </span>
         <span className={`flex min-w-0 flex-col gap-0.5 ${wide ? "flex-1 justify-center px-5 py-3 sm:px-6" : "px-4 pb-3.5 pt-3"}`}>
           <span className="text-small">From {signedIn || lapsed ? "your" : "my"} {recipe.name}</span>
-          <BigTitle className={`line-clamp-4 group-hover:underline ${wide && !small ? "text-[28px]" : "text-xl"}`}>{recipe.title}</BigTitle>
+          <BigTitle className={`line-clamp-4 group-hover:underline ${wide && !small ? "text-[1.75rem]" : "text-xl"}`}>{recipe.title}</BigTitle>
           {wide && facts && <span className="mt-1.5 text-sm">{facts}</span>}
         </span>
       </a>

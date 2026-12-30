@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
 import Sketch from "react-p5";
+import { APP_WINDOWS } from "./apps";
+import { useDesktopSize } from "./layout";
 import { useCalm } from "./motion";
+import { useFront, useWindows } from "./windows";
 
 // const colors = [
 //   [6, 141, 157], // blue-munsell
@@ -38,10 +41,15 @@ const ReactiveBackground = () => {
   const colsRef = useRef(Math.floor(widthRef.current / scale) + 2);
   const toffRef = useRef(0); // noise time offset; a ref so re-renders don't reset it
   const sketch = useRef(null);
-  const still = useCalm();
+  const calm = useCalm();
+  const { phone } = useDesktopSize();
+  const windows = useWindows();
+  const front = useFront();
+  const covered = Boolean(front && windows[front].open && (windows[front].max || (phone && APP_WINDOWS.includes(front))));
+  const still = calm || covered;
   const stillRef = useRef(still);
 
-  // With less motion it draws one picture and stops
+  // With less motion it draws one picture and stops. It also stops behind a window that covers it, to save battery
   useEffect(() => {
     stillRef.current = still;
     if (still) sketch.current?.noLoop();

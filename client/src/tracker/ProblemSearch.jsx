@@ -38,7 +38,7 @@ const ProblemSearch = ({ catalog, onPick, label, placeholder = "Search NeetCode,
           {!catalog && <li className="text-sm text-gray-600">Loading…</li>}
           {results.map((p) => (
             <li key={p.id}>
-              <button onClick={() => pick(p)} className="text-left text-sm w-full rounded px-2 py-1 hover:bg-gray-100">
+              <button onClick={() => pick(p)} className="text-left text-sm w-full rounded px-2 py-1 hover:bg-gray-100 active:bg-gray-200">
                 <b>{p.title}</b>{" "}
                 <span className="text-small text-gray-600">
                   {[levelName(p), p.pattern].filter(Boolean).join(" · ")}
@@ -50,7 +50,7 @@ const ProblemSearch = ({ catalog, onPick, label, placeholder = "Search NeetCode,
             <li>
               <button
                 onClick={() => pick({ id: extra, site: "neetcode", title: titleFromSlug(extra) })}
-                className="text-left text-sm w-full rounded px-2 py-1 hover:bg-gray-100"
+                className="text-left text-sm w-full rounded px-2 py-1 hover:bg-gray-100 active:bg-gray-200"
               >
                 Use <b>{extra}</b> <span className="text-small text-gray-600">(not in the list)</span>
               </button>

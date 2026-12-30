@@ -1,3 +1,4 @@
+import { PRESS } from "./Button";
 import Link from "./Link";
 import { Chip } from "./Tag";
 
@@ -26,7 +27,7 @@ export const PickedChips = ({ picked, says, labelOf, onToggle, onClear }) =>
       <span className="mr-1">{says}</span>
       {[...picked].map((id) => (
         <button key={id} type="button" onClick={() => onToggle(id)} aria-label={`Remove filter ${labelOf(id)}`}
-          className="rounded-full bg-blue-600 px-2.5 py-1 text-white hover:bg-blue-700">
+          className={`rounded-full bg-blue-600 px-2.5 py-1 text-white hover:bg-blue-700 active:bg-blue-800 ${PRESS}`}>
           {labelOf(id)} ×
         </button>
       ))}

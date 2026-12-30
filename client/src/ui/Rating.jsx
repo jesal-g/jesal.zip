@@ -1,3 +1,4 @@
+import { PRESS } from "./Button";
 import { dot, tint } from "./colors";
 import { RATINGS, ratingOf } from "./ratings";
 import { Dot } from "./Tag";
@@ -12,7 +13,7 @@ export const RatingButtons = ({ onRate, when, disabled = false }) => (
     {RATINGS.map((r) => (
       <button key={r.result} type="button" onClick={() => onRate(r.result)}
         disabled={typeof disabled === "function" ? disabled(r.result) : disabled}
-        className="grid min-w-0 content-start rounded border px-2.5 py-1.5 text-left text-sm text-gray-900 hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:grayscale"
+        className={`grid min-w-0 content-start rounded border px-2.5 py-1.5 text-left text-sm text-gray-900 ${PRESS} hover:brightness-95 enabled:active:brightness-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:grayscale`}
         style={{ background: tint(r.color), borderColor: dot(r.color) }}>
         <span className="font-bold">{r.label}</span>
         {when && <span className="text-small text-gray-800"><When says={when(r.result)} /></span>}

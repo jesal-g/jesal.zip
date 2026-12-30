@@ -11,7 +11,7 @@ const COLOR = { close: "bg-light-red", minimize: "bg-light-yellow", expand: "bg-
 const DotButton = ({ sign, label, run }) => (
   <button type="button" aria-label={label} onClick={run} disabled={!run}
     className="group/dot grid h-10 w-9 shrink-0 place-items-center focus:outline-none sm:h-7 sm:w-5">
-    <span className={`grid h-3.5 w-3.5 place-items-center rounded-full group-focus-visible/dot:ring-2 group-focus-visible/dot:ring-white sm:h-3 sm:w-3 ${run ? COLOR[sign] : "bg-gray-600"}`}>
+    <span className={`grid h-3.5 w-3.5 place-items-center rounded-full group-active/dot:brightness-75 group-focus-visible/dot:ring-2 group-focus-visible/dot:ring-white sm:h-3 sm:w-3 ${run ? COLOR[sign] : "bg-gray-600"}`}>
       {run && (
         <svg viewBox="0 0 8 8" aria-hidden="true" className="h-2.5 w-2.5 fill-none stroke-black/70 stroke-1 opacity-0 group-hover/dots:opacity-100 group-focus-visible/dot:opacity-100">
           <path d={SIGNS[sign]} />
