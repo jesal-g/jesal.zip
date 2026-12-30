@@ -1,3 +1,4 @@
+import { setUnzipped } from "../home/zip";
 import { APP_WINDOWS } from "./apps";
 import { navigate } from "./router";
 import { openWindow } from "./windows";
@@ -29,6 +30,7 @@ export function addressOf(item, windows) {
 // The files are on home, so opening one goes there
 export function openFile(id) {
   if (window.location.pathname !== "/") navigate("/");
+  setUnzipped();
   openWindow(id);
   // Once it's on screen: on a phone the files are one after another, so go to it
   requestAnimationFrame(() => {

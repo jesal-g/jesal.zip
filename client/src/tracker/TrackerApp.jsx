@@ -11,7 +11,8 @@ import SettingsPane from "./SettingsPane";
 import { DRILLS } from "./drills";
 import { describe } from "./catalog";
 import { onLeetHost } from "./host";
-import { LOG, SECTIONS, addressOf, countOf, sectionOf } from "./sections";
+import { LOG, SECTIONS, addressOf, sectionOf } from "./places";
+import { countOf } from "./sections";
 import { useTracker } from "./useTracker";
 
 // What's open is after the # in the address, like the recipes
@@ -96,7 +97,7 @@ function nameOf(t, id, section) {
   const entry = t.inbox.find((e) => e.id === id);
   if (entry) return describe(t.catalog, { id: entry.slug, site: entry.site || "neetcode" }).title;
   const p = t.all.find((x) => x.id === id) || (section === "drills" ? DRILLS : section === "patterns" ? t.patterns.entries : []).find((x) => x.id === id);
-  return p?.title || "";
+  return p?.title || (section === "patterns" && t.catalog?.lookup(id)?.title) || "";
 }
 
 export default TrackerApp;

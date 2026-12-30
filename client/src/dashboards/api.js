@@ -6,7 +6,7 @@ const at = (slug, id) => `/api/dashboards?d=${encodeURIComponent(slug)}${id ? `&
 export const getDashboards = () => call("/api/dashboards").then((r) => r.dashboards);
 // For home (api/_lib/home.js). seen: when you last opened each dashboard, or null for a visitor
 export const getHome = (day, seen) => call(`/api/dashboards?home=${day}${seen ? `&mine=${Object.entries(seen).map((one) => one.join(":")).join()}` : ""}`);
-export const getDashboard = (slug) => call(at(slug));
+export const getDashboard = (slug, options) => call(at(slug), options);
 export const editItem = (slug, id, change) => call(at(slug, id), { method: "PATCH", body: change }).then((r) => r.item);
 export const addLink = (slug, link) => call(at(slug), { method: "POST", body: { link } }); // { item, already?, needsAi }
 export const writeRecipe = (slug, id) => call(at(slug), { method: "POST", body: { write: id } }).then((r) => r.item);
