@@ -699,7 +699,7 @@ async def clicks():
                 else if (w && small) flashes++;
             }
             document.querySelector("[data-dock=resume]").click();
-            return flashes;
+            return small ? flashes : "it didn't move";
         }""")
         ok("a window doesn't flash at full size once it's in the dock", flashes == 0, flashes)
         ok("only a mouse gets hover styles", await pg.evaluate("""() => {

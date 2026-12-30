@@ -57,8 +57,9 @@ export function useWindowMotion(box, id, win, iconOf) {
     motion.currentTime = done;
     run.current = motion;
     motion.onfinish = () => {
+      // Only one that's leaving says it's done. Saying it after opening too would cut the next minimize short
       if (to === HERE) run.current = null;
-      setLeaving(false);
+      else setLeaving(false);
     };
   };
 
