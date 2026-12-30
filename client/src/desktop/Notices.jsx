@@ -1,19 +1,26 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { dot } from "../ui/colors";
 import { MENU, useDesktopSize } from "./layout";
 import { dismiss, undoNotice, useNotices } from "./notify";
 import "./notices.css";
 
-// How long one stays, in seconds. The clock starts over once you stop pointing at it
+const hidden = () => document.hidden;
+const onHidden = (fn) => {
+  document.addEventListener("visibilitychange", fn);
+  return () => document.removeEventListener("visibilitychange", fn);
+};
+
+// How long one stays, in seconds. The clock starts over once you stop pointing at it, or come back from another tab
 const stays = ({ undo, tone }) => (undo ? 8 : tone === "bad" ? 8 : 4);
 
 const Notice = ({ notice }) => {
   const [held, setHeld] = useState(false);
+  const away = useSyncExternalStore(onHidden, hidden);
   useEffect(() => {
-    if (held) return;
+    if (held || away) return;
     const timer = setTimeout(() => dismiss(notice.id), stays(notice) * 1000);
     return () => clearTimeout(timer);
-  }, [held, notice]);
+  }, [held, away, notice]);
   const hold = { onPointerEnter: (e) => e.pointerType === "mouse" && setHeld(true), onPointerLeave: () => setHeld(false), onFocus: () => setHeld(true), onBlur: () => setHeld(false) };
   const button = "shrink-0 rounded px-2 py-1.5 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
 
