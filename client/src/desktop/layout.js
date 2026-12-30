@@ -58,12 +58,12 @@ export function usualBox(id, { w, h, bar }, cards = {}) {
   if (w < 1000) return stacked(id, all, cards, bar);
   const beside = cards.reviews ? "reviews" : cards.recipe ? "recipe" : null; // next to the photo
   const under = cards.reviews && cards.recipe; // the recipe under the resume
-  const left = Math.round(between(all.w * 0.444, 420, 760));
+  const left = Math.round(between(all.w * 0.36, 420, 600));
   const page = Math.min(PAGE, all.w - GAP - left);
   const x = all.x + Math.round((all.w - left - GAP - page) / 2); // all of it together in the middle
-  const low = Math.round(between(all.h * 0.406, 190, 380));
-  // README keeps enough above it for everything in it; its name grows with its width
-  const bottom = Math.min(low, Math.max(170, all.h - GAP - Math.round(250 + left * 0.23)));
+  // README is only as tall as what's in it needs; its name grows with its width. The row under it gets up to half
+  const hello = Math.round(225 + left * 0.2);
+  const bottom = Math.round(between(all.h - GAP - hello, 170, Math.min(480, all.h * 0.5)));
   const photo = beside ? Math.round(left * 0.406) : left;
   const row = { ...all, y: all.y + all.h - bottom, h: bottom };
   const strip = Math.round(between(all.h * 0.26, 140, 240));
