@@ -14,7 +14,7 @@ export default {
         light: { red: "#ef4444", yellow: "#eab308", green: "#68d391" }, // a window's three dots
       },
       fontSize: {
-        small: ["13px", "20px"], // the smallest text there is
+        small: ["0.8125rem", "1.25rem"], // the smallest text there is: 13px, and more when the browser's text is larger
       },
       // What's in a window lays itself out by the window's width, not the browser's: @sm/window:, @lg/window:
       containers: { sm: "600px", lg: "960px", xl: "1400px" },

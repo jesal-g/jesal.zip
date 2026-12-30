@@ -24,7 +24,7 @@ const ComingUp = ({ t }) => {
               <b>{dayText(day, t.today)}</b>
               <span className="block text-small text-gray-600">{names.length} review{names.length === 1 ? "" : "s"}</span>
             </dt>
-            <dd className="font-sans text-[15px] leading-snug">{names.slice(0, 4).join(", ")}{names.length > 4 && ` and ${names.length - 4} more`}</dd>
+            <dd className="font-sans text-[0.9375rem] leading-snug">{names.slice(0, 4).join(", ")}{names.length > 4 && ` and ${names.length - 4} more`}</dd>
           </div>
         ))}
       </dl>

@@ -14,7 +14,7 @@ const Icon = ({ src, size }) => <img src={src} alt="" width={size} height={size}
 // The number on an icon's corner. What it means is in the icon's label
 const Badge = ({ badge, small }) =>
   badge && (
-    <span aria-hidden="true" className={`absolute rounded-full px-[5px] text-center text-xs font-bold tabular-nums text-white ${small ? "-right-[7px] -top-1 h-[19px] min-w-[19px] !leading-[19px]" : "-right-[5px] -top-[5px] h-5 min-w-5 !leading-5"}`} style={{ background: dot("red") }}>
+    <span aria-hidden="true" className={`absolute rounded-full px-[5px] text-center text-xs font-bold tabular-nums text-white ${small ? "-right-[7px] -top-1 h-[19px] min-w-[19px] !leading-[1.1875rem]" : "-right-[5px] -top-[5px] h-5 min-w-5 !leading-5"}`} style={{ background: dot("red") }}>
       {badge.count > 99 ? "99+" : badge.count}
     </span>
   );
@@ -99,14 +99,14 @@ export const DesktopIcons = () => {
   const { signedIn, lapsed } = useSession();
   const badges = useBadges();
   return (
-    <nav aria-label="Desktop" className="absolute right-3.5 top-[50px] flex w-[108px] flex-col gap-5 font-mono text-gray-900">
+    <nav aria-label="Desktop" className="absolute right-3.5 top-[calc(1.75rem+22px)] flex w-[108px] flex-col gap-5 font-mono text-gray-900">
       {ITEMS.filter((item) => signedIn || lapsed || !item.secret).map((item) => (
         <Opener key={item.id} item={item} windows={windows} aria-label={badges[item.id] ? `${item.name}, ${badges[item.id].says}` : undefined} className="group flex flex-col items-center gap-1.5 focus:outline-none">
           <span className="relative block">
             <Icon src={item.icon} size={60} />
             <Badge badge={badges[item.id]} />
           </span>
-          <span className="rounded bg-white/85 px-[7px] py-px text-small leading-[18px] group-hover:bg-blue-600 group-hover:text-white group-active:bg-blue-700 group-active:text-white group-focus-visible:bg-blue-600 group-focus-visible:text-white">{item.name}</span>
+          <span className="rounded bg-white/85 px-[7px] py-px text-small leading-[1.125rem] group-hover:bg-blue-600 group-hover:text-white group-active:bg-blue-700 group-active:text-white group-focus-visible:bg-blue-600 group-focus-visible:text-white">{item.name}</span>
         </Opener>
       ))}
     </nav>

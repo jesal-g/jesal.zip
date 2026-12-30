@@ -3,7 +3,7 @@ import Link from "../ui/Link";
 import { useCards } from "../home/news";
 import TitleBar from "./TitleBar";
 import { itemOf } from "./items";
-import { MENU, PHONE_DOCK, PHONE_MENU, fitBox, resizeBox, smallest, useDesktopSize, usualBox } from "./layout";
+import { PHONE_DOCK, PHONE_MENU, fitBox, resizeBox, smallest, useDesktopSize, usualBox } from "./layout";
 import { navigate } from "./router";
 import { useWindowMotion } from "./useWindowMotion";
 import { closeWindow, minimizeWindow, placeWindow, raiseWindow, toggleExpand, useIsFront, useWindow } from "./windows";
@@ -90,7 +90,7 @@ const Window = ({ id, title, tab, path, status, children }) => {
   };
 
   const flows = size.phone && !app && !win.max; // the files on a phone's home screen: one after another, as tall as they need
-  const place = win.max ? { x: 0, y: MENU, w: size.w, h: size.h - MENU } : fitBox(moving || win.box || usualBox(id, size, cards), size);
+  const place = win.max ? { x: 0, y: size.bar, w: size.w, h: size.h - size.bar } : fitBox(moving || win.box || usualBox(id, size, cards), size);
   const full = size.phone || win.max;
 
   // Dragging the title bar moves the window; dragging an edge or corner resizes it. A click that slips a little isn't

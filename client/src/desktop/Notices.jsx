@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { dot } from "../ui/colors";
-import { MENU, useDesktopSize } from "./layout";
+import { useDesktopSize } from "./layout";
 import { dismiss, undoNotice, useNotices } from "./notify";
 import "./notices.css";
 
@@ -37,10 +37,10 @@ const Notice = ({ notice }) => {
 
 // Top right under the menu bar, like a Mac. On a phone it's over the menu bar, so it never covers what you're doing
 const Notices = () => {
-  const { phone } = useDesktopSize();
+  const { phone, bar } = useDesktopSize();
   const notices = useNotices();
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none absolute right-2 z-30 w-[calc(100%-1rem)] sm:right-4 sm:w-[23rem]" style={{ top: phone ? 6 : MENU + 6 }}>
+    <div role="status" aria-live="polite" className="pointer-events-none absolute right-2 z-30 w-[calc(100%-1rem)] sm:right-4 sm:w-[23rem]" style={{ top: phone ? 6 : bar + 6 }}>
       <ul aria-label="Messages" className="grid gap-2">{notices.map((n) => <Notice key={n.id} notice={n} />)}</ul>
     </div>
   );

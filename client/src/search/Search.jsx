@@ -91,12 +91,12 @@ const Box = () => {
             role="combobox" aria-label="Search everything" aria-expanded="true" aria-controls="found" aria-activedescendant={current && idOf(current.key)} aria-autocomplete="list"
             autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck="false" enterKeyHint="go"
             className="min-w-0 flex-1 bg-transparent py-3.5 text-lg !outline-none !ring-0 placeholder:text-gray-600 sm:text-xl" />
-          {phone && <button type="button" onClick={cancel} className="shrink-0 rounded px-2 py-2 text-[15px] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">Cancel</button>}
+          {phone && <button type="button" onClick={cancel} className="shrink-0 rounded px-2 py-2 text-[0.9375rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">Cancel</button>}
         </div>
         <div ref={list} id="found" role="listbox" aria-label="Found" className="min-h-0 overflow-y-auto overscroll-contain border-t border-gray-200 empty:hidden">
           {groups.map((g) => (
             <div key={g.id} role="group" aria-label={g.label}>
-              <p aria-hidden="true" className="flex justify-between gap-3 border-b border-gray-200 bg-gray-100 px-4 py-[5px] text-small leading-[19px] text-gray-700">
+              <p aria-hidden="true" className="flex justify-between gap-3 border-b border-gray-200 bg-gray-100 px-4 py-[5px] text-small leading-[1.1875rem] text-gray-700">
                 <span>{g.label}</span>
                 {g.total > g.entries.length && <span className="tabular-nums">{g.entries.length} of {g.total}</span>}
               </p>
@@ -123,7 +123,7 @@ const Found = ({ entry, on, onPoint }) => {
       <span className="grid w-5 shrink-0 place-items-center">
         {entry.icon ? <img src={entry.icon} alt="" className="h-5 w-5 object-contain [image-rendering:pixelated]" /> : <Dot color={entry.color} />}
       </span>
-      <span className="min-w-0 flex-1 line-clamp-2 text-[15px] leading-snug [overflow-wrap:anywhere]">{entry.title}</span>
+      <span className="min-w-0 flex-1 line-clamp-2 text-[0.9375rem] leading-snug [overflow-wrap:anywhere]">{entry.title}</span>
       <span className={`max-w-[45%] shrink-0 truncate text-small ${on ? "text-white" : "text-gray-600"}`}>{entry.detail}</span>
     </Tag>
   );

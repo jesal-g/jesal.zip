@@ -81,7 +81,7 @@ const PhoneBar = ({ name, items, session, when }) => {
   const row = "block w-full px-4 py-3 text-left hover:bg-gray-100 active:bg-gray-200 focus:outline-none focus-visible:bg-gray-100";
 
   return (
-    <header ref={bar} className="absolute inset-x-0 top-0 z-10 flex h-11 items-center justify-between border-b border-gray-200 bg-white pl-3 pr-1.5 font-mono text-[15px] text-gray-900">
+    <header ref={bar} className="absolute inset-x-0 top-0 z-10 flex h-11 items-center justify-between border-b border-gray-200 bg-white pl-3 pr-1.5 font-mono text-[0.9375rem] text-gray-900">
       <a href="/" aria-label="Home" className="flex h-11 w-14 items-center rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
         <img src={zip} alt="" className="h-[21px] w-7 [image-rendering:pixelated]" />
       </a>
