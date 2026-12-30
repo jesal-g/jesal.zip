@@ -432,6 +432,7 @@ process.env.LISTENBRAINZ_USER = "made up/listener";
 r = await music({ music: "now" }); assert(r.data.items[0].now && r.data.items[0].name === "Paper Lanterns" && !r.data.items[0].at && r.data.items[0].spotify === "https://open.spotify.com/track/madeup0" && r.data.items[0].image === "https://coverartarchive.org/release/made-up-0/1000-500.jpg", "what's playing, without signing in", r);
 assert(askedMusic[0].path.startsWith("/1/user/made%20up%2Flistener/") && /s-maxage=30/.test(r.headers["Cache-Control"]), "asks for his name only, and the answer is kept a little while");
 r = await music({ music: "recent" }); assert(r.data.more && r.data.items.length === 41 && r.data.items[0].now, "recent songs, after what's on now");
+assert(r.data.items.filter((s) => s.name === "Night Bus").every((s) => s.lead === "The Made Ups"), "a guest doesn't change whose song it is, even when ListenBrainz doesn't know the song");
 const pages = [r.data.items.slice(1)];
 while (r.data.more) { r = await music({ music: "recent", before: String(pages.at(-1).at(-1).at / 1000) }); pages.push(r.data.items); }
 assert(pages.length === 3 && pages.flat().every((s) => s.at && !s.now) && new Set(pages.flat().map((s) => s.at)).size === 120, "older songs until there are no more, none twice", pages.map((p) => p.length));

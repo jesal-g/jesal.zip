@@ -15,15 +15,15 @@ const user = () => encodeURIComponent(process.env.LISTENBRAINZ_USER);
 
 const cover = ({ caa_id: id, caa_release_mbid: release } = {}) => (id && release ? `https://coverartarchive.org/release/${release}/${id}-500.jpg` : undefined);
 // "Someone feat. Someone Else" is still by Someone
-const lead = (artists, artist) => {
-  const first = artists?.[0]?.artist_credit_name;
+const lead = (artists, artist, names) => {
+  const first = artists?.[0]?.artist_credit_name || names?.[0];
   return first && first !== artist ? first : undefined;
 };
 
 function song({ listened_at: at, track_metadata: t }) {
   const known = t.mbid_mapping || {}, sent = t.additional_info || {};
   const spotify = [sent.spotify_id, sent.origin_url, ...(known.url_rels || []).map((x) => x.url)].find((url) => /^https:\/\/open\.spotify\.com\/track\/\w+$/.test(url || ""));
-  return { kind: "song", name: t.track_name, artist: t.artist_name, lead: lead(known.artists, t.artist_name), album: t.release_name || undefined, image: cover(known), spotify, ...(at ? { at: at * 1000 } : { now: true }) };
+  return { kind: "song", name: t.track_name, artist: t.artist_name, lead: lead(known.artists, t.artist_name, sent.artist_names), album: t.release_name || undefined, image: cover(known), spotify, ...(at ? { at: at * 1000 } : { now: true }) };
 }
 
 // before: only songs from before this time, in seconds

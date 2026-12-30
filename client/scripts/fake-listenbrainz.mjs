@@ -9,7 +9,7 @@ const credit = (artist) => artist.split(" feat. ").map((name, i, all) => ({ arti
 const art = (album) => ({ caa_id: 1000 + ALBUMS.indexOf(album), caa_release_mbid: `made-up-${ALBUMS.indexOf(album)}` });
 const listen = ([name, artist, album], n, at) => ({
   ...(at ? { listened_at: at } : {}),
-  track_metadata: { track_name: name, artist_name: artist, release_name: album, additional_info: n === 0 ? { origin_url: "https://open.spotify.com/track/madeup0" } : {}, ...(n % 7 === 3 ? {} : { mbid_mapping: { artists: credit(artist), ...art(album) } }) },
+  track_metadata: { track_name: name, artist_name: artist, release_name: album, additional_info: { artist_names: artist.split(" feat. "), ...(n === 0 ? { origin_url: "https://open.spotify.com/track/madeup0" } : {}) }, ...(n % 7 === 3 ? {} : { mbid_mapping: { artists: credit(artist), ...art(album) } }) },
 });
 
 export function fakeListenbrainz(url) {
