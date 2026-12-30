@@ -4,8 +4,8 @@ import { call } from "../tracker/api";
 const at = (slug, id) => `/api/dashboards?d=${encodeURIComponent(slug)}${id ? `&id=${encodeURIComponent(id)}` : ""}`;
 
 export const getDashboards = () => call("/api/dashboards").then((r) => r.dashboards);
-// For home (api/_lib/home.js). seen: when you last opened each dashboard, or null for a visitor
-export const getHome = (day, seen) => call(`/api/dashboards?home=${day}${seen ? `&mine=${Object.entries(seen).map((one) => one.join(":")).join()}` : ""}`);
+// For home (api/_lib/home.js). turn: which recipe. seen: when you last opened each dashboard, or null for a visitor
+export const getHome = (turn, seen) => call(`/api/dashboards?home=${turn}${seen ? `&mine=${Object.entries(seen).map((one) => one.join(":")).join()}` : ""}`);
 export const getDashboard = (slug, options) => call(at(slug), options);
 export const editItem = (slug, id, change) => call(at(slug, id), { method: "PATCH", body: change }).then((r) => r.item);
 export const addLink = (slug, link) => call(at(slug), { method: "POST", body: { link } }); // { item, already?, needsAi }

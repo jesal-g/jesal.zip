@@ -632,6 +632,14 @@ async def clicks():
         await pg.wait_for_timeout(300)
         waiting += 1
         ok("Undo puts it back there too", await reviews.locator("h2").inner_text() == str(waiting), await reviews.locator("h2").inner_text())
+        seen = []
+        for _ in range(5):
+            await s.go("/", 900)
+            seen.append(await recipe.get_by_role("link").get_attribute("href"))
+        ok("every reload shows another recipe", len(set(seen)) == 5, seen)
+        await s.follow("/tracker")
+        await s.follow("/")
+        ok("but coming back to home keeps the one you saw", await recipe.get_by_role("link").get_attribute("href") == seen[-1])
         its = await recipe.get_by_role("link").get_attribute("href")
         await recipe.get_by_role("link").click()
         await pg.wait_for_timeout(500)
