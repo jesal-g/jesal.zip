@@ -61,7 +61,7 @@ const DashboardsApp = ({ url }) => {
             {!state.dashboards.length && <Nothing>Nothing here yet.</Nothing>}
             {state.dashboards.map((d) => (
               <li key={d.slug}>
-                <a href={`${HOME}/${d.slug}`} className="grid w-36 justify-items-center gap-1 rounded p-3 text-center hover:bg-gray-100 focus-visible:bg-gray-100">
+                <a href={`${HOME}/${d.slug}`} className="grid w-36 justify-items-center gap-1 rounded p-3 text-center hover:bg-gray-100 active:bg-gray-200 focus-visible:bg-gray-100">
                   <img src={folder} alt="" className="h-20 w-20 [image-rendering:pixelated]" />
                   <span className="mt-1">{d.title}</span>
                   <span className="text-small text-gray-600">{d.count} saved</span>

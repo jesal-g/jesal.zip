@@ -250,12 +250,12 @@ const Item = ({ item, dashboard, canEdit, ai, onAskAi, onName, groups, getVideo,
           <div className="mt-4 flex flex-wrap items-center gap-1.5">
             {item.tags.map((t) => (
               <button key={t} type="button" onClick={() => onTag(t)} title={`Show everything tagged ${tagLabel(dashboard, t)}`}
-                className="rounded-full bg-white/70 px-2.5 py-1 text-small hover:bg-white">
+                className="rounded-full bg-white/70 px-2.5 py-1 text-small hover:bg-white active:bg-gray-200">
                 {tagLabel(dashboard, t)}
               </button>
             ))}
             {canEdit && (
-              <button type="button" onClick={() => setEditing(true)} className="rounded-full border border-dashed border-gray-700 px-2.5 py-1 text-small hover:bg-white/60">
+              <button type="button" onClick={() => setEditing(true)} className="rounded-full border border-dashed border-gray-700 px-2.5 py-1 text-small hover:bg-white/60 active:bg-white">
                 {item.tags.length ? "Change tags" : "Add tags"}
               </button>
             )}

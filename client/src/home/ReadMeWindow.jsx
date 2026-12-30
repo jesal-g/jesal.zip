@@ -124,7 +124,7 @@ const ReadMeWindow = () => {
         </p>
         <p className="mt-3 flex gap-4">
           {SOCIAL.map(({ href, name, Icon }) => (
-            <a key={name} href={href} target="_blank" rel="noopener noreferrer" aria-label={name} title={name} className="rounded text-3xl hover:text-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <a key={name} href={href} target="_blank" rel="noopener noreferrer" aria-label={name} title={name} className="rounded text-3xl hover:text-blue-600 active:text-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
               <Icon aria-hidden="true" />
             </a>
           ))}

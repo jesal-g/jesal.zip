@@ -22,7 +22,7 @@ const Notice = ({ notice }) => {
     return () => clearTimeout(timer);
   }, [held, away, notice]);
   const hold = { onPointerEnter: (e) => e.pointerType === "mouse" && setHeld(true), onPointerLeave: () => setHeld(false), onFocus: () => setHeld(true), onBlur: () => setHeld(false) };
-  const button = "shrink-0 rounded px-2 py-1.5 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
+  const button = "shrink-0 rounded px-2 py-1.5 hover:bg-gray-100 active:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
 
   return (
     <li {...hold} role={notice.tone === "bad" ? "alert" : undefined}

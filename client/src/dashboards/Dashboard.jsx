@@ -55,7 +55,7 @@ const LIST_ICON = "M2 4h12M2 8h12M2 12h12";
 const PICTURES_ICON = "M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z";
 const ViewButton = ({ on, onClick, label, icon }) => (
   <button type="button" onClick={onClick} aria-pressed={on} aria-label={label} title={label}
-    className={`grid w-10 place-items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${on ? "bg-gray-800 text-white" : "bg-white text-gray-700 hover:bg-gray-100"}`}>
+    className={`grid w-10 place-items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${on ? "bg-gray-800 text-white" : "bg-white text-gray-700 hover:bg-gray-100 active:bg-gray-200"}`}>
     <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d={icon} /></svg>
   </button>
 );

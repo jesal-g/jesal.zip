@@ -119,7 +119,7 @@ const Found = ({ entry, on, onPoint }) => {
   };
   return (
     <Tag id={idOf(entry.key)} role="option" aria-selected={on} tabIndex={-1} href={entry.href} type={entry.href ? undefined : "button"} onClick={open} onPointerMove={onPoint}
-      className={`flex w-full items-center gap-3 border-b border-gray-100 px-4 py-2.5 text-left focus:outline-none ${on ? "bg-blue-600 text-white" : ""}`}>
+      className={`flex w-full items-center gap-3 border-b border-gray-100 px-4 py-2.5 text-left focus:outline-none ${on ? "bg-blue-600 text-white active:bg-blue-700" : "active:bg-gray-200"}`}>
       <span className="grid w-5 shrink-0 place-items-center">
         {entry.icon ? <img src={entry.icon} alt="" className="h-5 w-5 object-contain [image-rendering:pixelated]" /> : <Dot color={entry.color} />}
       </span>

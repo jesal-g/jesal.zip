@@ -34,7 +34,7 @@ export const SideButton = ({ active, color, label, count, href, ...rest }) => {
   const Tag = href ? "a" : "button";
   return (
     <Tag {...(href ? { href, "aria-current": active ? "page" : undefined } : { type: "button", "aria-pressed": active })} {...rest}
-      className={`flex shrink-0 items-center gap-2 rounded px-2.5 py-2 text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 @lg/window:w-full @lg/window:py-1 ${active ? "bg-blue-600 text-white" : "hover:bg-gray-200"}`}>
+      className={`flex shrink-0 items-center gap-2 rounded px-2.5 py-2 text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 @lg/window:w-full @lg/window:py-1 ${active ? "bg-blue-600 text-white active:bg-blue-700" : "hover:bg-gray-200 active:bg-gray-300"}`}>
       {color && <Dot color={color} />}
       <span className="flex-1 whitespace-nowrap @lg/window:whitespace-normal">{label}</span>
       {count !== undefined && <span className={`tabular-nums ${active ? "text-white" : "text-gray-600"}`}>{count}</span>}
@@ -48,4 +48,4 @@ export const SideFilters = ({ children }) => (
 );
 
 // Something to do rather than somewhere to go, like "Add a link"
-export const SIDE_ACTION = "flex shrink-0 items-center whitespace-nowrap rounded px-2.5 py-2 text-left text-sm text-gray-700 hover:bg-gray-200 @lg/window:py-1";
+export const SIDE_ACTION = "flex shrink-0 items-center whitespace-nowrap rounded px-2.5 py-2 text-left text-sm text-gray-700 hover:bg-gray-200 active:bg-gray-300 @lg/window:py-1";

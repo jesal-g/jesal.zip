@@ -8,7 +8,7 @@ import { useUrl } from "./router";
 import { useSession } from "./session";
 import { useFront, useHomeSeen, useWindows } from "./windows";
 
-const Icon = ({ src, size }) => <img src={src} alt="" width={size} height={size} draggable="false" className="block [image-rendering:pixelated]" />;
+const Icon = ({ src, size }) => <img src={src} alt="" width={size} height={size} draggable="false" className="block [image-rendering:pixelated] group-active:brightness-75" />;
 
 // The number on an icon's corner. What it means is in the icon's label
 const Badge = ({ badge, small }) =>
@@ -105,7 +105,7 @@ export const DesktopIcons = () => {
             <Icon src={item.icon} size={60} />
             <Badge badge={badges[item.id]} />
           </span>
-          <span className="rounded bg-white/85 px-[7px] py-px text-small leading-[18px] group-hover:bg-blue-600 group-hover:text-white group-focus-visible:bg-blue-600 group-focus-visible:text-white">{item.name}</span>
+          <span className="rounded bg-white/85 px-[7px] py-px text-small leading-[18px] group-hover:bg-blue-600 group-hover:text-white group-active:bg-blue-700 group-active:text-white group-focus-visible:bg-blue-600 group-focus-visible:text-white">{item.name}</span>
         </Opener>
       ))}
     </nav>

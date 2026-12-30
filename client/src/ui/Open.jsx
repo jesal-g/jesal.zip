@@ -13,7 +13,7 @@ export const Open = ({ className = "", ...rest }) => <article tabIndex={-1} clas
 export const OpenHeader = ({ color, label, title, back = "list", onBack, backAlways = false, actions, facts, children }) => (
   <header className="px-4 pb-5 pt-3 @sm/window:px-6" style={{ background: tint(color) }}>
     <div className={`${onBack || actions ? "flex" : "hidden @lg/window:flex"} min-h-9 items-center justify-between gap-2 text-sm`}>
-      {onBack && <button type="button" onClick={onBack} className={`-ml-2 rounded px-2 py-2 hover:bg-white/60 ${backAlways ? "" : "@lg/window:hidden"}`}>‹ Back to {back}</button>}
+      {onBack && <button type="button" onClick={onBack} className={`-ml-2 rounded px-2 py-2 hover:bg-white/60 active:bg-white ${backAlways ? "" : "@lg/window:hidden"}`}>‹ Back to {back}</button>}
       <span className="hidden @lg/window:block">{label}</span>
       <span className="-mr-2 flex gap-1">{actions}</span>
     </div>
@@ -23,7 +23,7 @@ export const OpenHeader = ({ color, label, title, back = "list", onBack, backAlw
   </header>
 );
 
-export const HeaderButton = (props) => <button type="button" className="rounded px-2 py-2 hover:bg-white/60" {...props} />;
+export const HeaderButton = (props) => <button type="button" className="rounded px-2 py-2 hover:bg-white/60 active:bg-white" {...props} />;
 
 // When nothing is open: the name of where you are
 export const NothingOpen = ({ title, children }) => (
