@@ -61,7 +61,7 @@ const TrackerApp = ({ url }) => {
   };
 
   return (
-    <Window id="tracker" title={`tracker/${label.replace(" ", "-")}`} tab={`${section === "today" ? "tracker" : label} · jesal.zip`} path={path} status={t.loaded ? status() : ""}>
+    <Window id="tracker" title={`tracker/${label.replace(" ", "-")}`} tab={`${known || (section === "today" ? "tracker" : label)} · jesal.zip`} path={path} status={t.loaded ? status() : ""}>
       <div className="flex h-full flex-col">
         {((t.loaded && t.loadError) || t.catalogFailed || (t.loaded && t.legacyCount > 0)) && (
           <div className="grid shrink-0 gap-2 border-b border-gray-200 p-3">

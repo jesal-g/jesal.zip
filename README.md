@@ -127,6 +127,13 @@ A dashboard is a list of saved posts. The page draws whatever its template says
 - **New saves:** `POST /api/dashboard-sync?d=recipes` with `Authorization: Bearer <SYNC_KEY>` adds posts that
   aren't there yet. `GET` lists the ids it already has, and the ones still missing a caption or a video. Set `SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
 
+## Pages, tabs and previews
+
+- A wrong address gets `404.html`, which loads the same desktop with a "file not found" window (`src/desktop/NotFound.jsx`).
+- A tab says what's open, then jesal.zip. Its icon is in each page's HTML file, and `src/desktop/tabIcon.js` switches it.
+- `public/card.png` is the picture people see when jesal.zip is shared. `python3 scripts/preview_card.py` takes it again.
+  The tracker and dashboards only show their name, and a public recipe its own (`api/_lib/page.js`).
+
 ## Notices
 
 `notify()` in `src/desktop/notify.js` shows a short message in the top right. Give it `undo` whenever something can be put back.

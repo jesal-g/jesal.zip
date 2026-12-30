@@ -272,7 +272,7 @@ const Dashboard = ({ dashboard, items: saved, setItems, canEdit, api, open }) =>
   ];
 
   return (
-    <Window id="dashboards" title={`dashboards/${dashboard.slug}`} tab={`${dashboard.title.toLowerCase()} · jesal.zip`} path={path}
+    <Window id="dashboards" title={`dashboards/${dashboard.slug}`} tab={`${current?.title || dashboard.title.toLowerCase()} · jesal.zip`} path={path}
       status={dashboard.recipe ? `${counts.written} of ${counts.all} written out` : `${counts.all} ${many}`}>
       <Panes at={kind} open={Boolean(current)} whole={pictures} sideLabel="Categories" label={`List of ${many}`}
         side={<>
