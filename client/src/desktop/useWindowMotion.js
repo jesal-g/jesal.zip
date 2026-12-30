@@ -52,12 +52,14 @@ export function useWindowMotion(box, id, win, iconOf) {
   };
   // done: how far along it already is, in ms
   const play = (from, to, ms, done = 0) => {
-    const motion = box.current.animate([from, to], { duration: ms, easing: EASE });
+    // One that's leaving stays as small as it got until it's hidden, or it would flash at full size for a moment
+    const motion = box.current.animate([from, to], { duration: ms, easing: EASE, fill: to === HERE ? "none" : "forwards" });
     motion.currentTime = done;
     run.current = motion;
     motion.onfinish = () => {
-      run.current = null;
-      setLeaving(false);
+      // Only one that's leaving says it's done. Saying it after opening too would cut the next minimize short
+      if (to === HERE) run.current = null;
+      else setLeaving(false);
     };
   };
 
@@ -65,6 +67,7 @@ export function useWindowMotion(box, id, win, iconOf) {
     box.current.inert = leaving; // you can already use what's behind it
     const old = size.current;
     size.current = null;
+    if (!shown && !leaving) stop(); // it's hidden now
     if (before.current === shown) {
       if (old && moves()) play(at(old, stop().real, 1), HERE, EXPAND);
       return;
