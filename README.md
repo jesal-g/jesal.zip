@@ -57,7 +57,9 @@ writing classes on the page.
 | `BigTitle`, `Heading` | The one big name in a window (Mona Sans, capitals, dark), and the heading of a part of it. |
 | `Tag`, `Chip`, `Dot` | A small fact, a filter you switch on and off, and a category's color. |
 | `RatingButtons`, `History` | Rating an attempt Failed, Struggled or Clean, and the last few as dots. |
-| `Message` | Something to know that stays in the page. |
+| `Message` | Something to know that stays in the page. Saved, added, removed and failed are notices (below). |
+| `Loading`, `Trouble`, `Nothing` | What a window says while it loads, when it didn't, and when a list is empty. |
+| `Wrong` | What's wrong with what you typed, next to it. |
 | `Panes`, `SideButton` | How the tracker and the dashboards are laid out: names on the left, a list, and what's open. One at a time in a narrow window. |
 | `List`, `Row`, `Strip` | The list in the middle, one thing in it, and the gray strip that starts a part of it. |
 | `Tabs` | Parts of one thing that take turns in a narrow window, like Recipe and Video. |
@@ -124,6 +126,12 @@ A dashboard is a list of saved posts. The page draws whatever its template says
   moments of the video, and gives it a proper name and category (`api/_lib/naming.js`). What you change by hand stays. **Edit** has a button to ask again.
 - **New saves:** `POST /api/dashboard-sync?d=recipes` with `Authorization: Bearer <SYNC_KEY>` adds posts that
   aren't there yet. `GET` lists the ids it already has, and the ones still missing a caption or a video. Set `SYNC_KEY` (24+ random characters) in Vercel; it's off until then.
+
+## Notices
+
+`notify()` in `src/desktop/notify.js` shows a short message in the top right. Give it `undo` whenever something can be put back.
+For something that can't come back once it's gone, like a post with its stored video, use `removeLater()`: it's hidden right away and
+only removed when the notice is gone, or when the page closes. Nothing asks "are you sure" any more.
 
 ## Tracker
 

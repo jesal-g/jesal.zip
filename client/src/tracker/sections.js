@@ -2,7 +2,7 @@ import { DRILLS } from "./drills";
 import { describe } from "./catalog";
 import { LEVELS, colorOf } from "./levels";
 import { NC150, SEAN } from "./patterns";
-import { daysBetween, lateness, levelText, localDate, niceDate } from "./srs";
+import { daysBetween, levelText, localDate, niceDate, relative } from "./srs";
 
 // The names on the left, in order. Each has an address: /tracker is Today, the rest are /tracker/<id>.
 // The same list is in desktop/apps.js, and in vercel.json for the live site.
@@ -71,7 +71,7 @@ const today_ = (t) => {
       const p = { id: entry.slug, site: entry.site || "neetcode" };
       return rowOf({ ...p, ...describe(t.catalog, p) }, t.problems[entry.slug], { id: `new:${entry.id}`, entry, group: "rate", fact: solvedText(entry, t.today) });
     }),
-    ...(t.onBreak ? [] : t.due).map((p) => trackedRow(p, { group: "due", fact: lateness(p.next, t.today), alert: p.next < t.today, late: p.next < t.today })),
+    ...(t.onBreak ? [] : t.due).map((p) => trackedRow(p, { group: "due", fact: relative(p.next, t.today), alert: p.next < t.today, late: p.next < t.today })),
   ];
   return {
     rows,

@@ -1,20 +1,13 @@
-import { useEffect, useState } from "react";
 import { useKept } from "../desktop/kept";
 import Button from "../ui/Button";
 import Link from "../ui/Link";
 import { RATINGS } from "../ui/ratings";
 import { Field, Input, Select, TextArea } from "../ui/fields";
-import { niceDate, replay } from "./srs";
+import { levelText, niceDate, replay } from "./srs";
 
 // Edit one problem's attempt history and note. Saving recomputes its level and
 // next review from the edited history.
 const EditPanel = ({ record, onSave, onCancel, onRemove }) => {
-  const [sure, setSure] = useState(false);
-  useEffect(() => {
-    if (!sure) return;
-    const id = setTimeout(() => setSure(false), 4000);
-    return () => clearTimeout(id);
-  }, [sure]);
   // What you've changed so far. If the problem was rated since, that was about an older version, so it's dropped
   const was = JSON.stringify([record.attempts, record.note]);
   const [typed, setTyped] = useKept(`edit/${record.id}`, null);
@@ -60,16 +53,13 @@ const EditPanel = ({ record, onSave, onCancel, onRemove }) => {
       </Field>
       {preview && (
         <p className="font-sans text-sm text-gray-700">
-          After saving: level {preview.mastered ? "done" : `${preview.stage}/5`},{" "}
-          {preview.mastered ? "mastered" : `next review ${niceDate(preview.next)}`}.
+          After saving: {levelText(preview)}{!preview.mastered && `, next review ${niceDate(preview.next)}`}.
         </p>
       )}
       <div className="flex flex-wrap gap-2">
         <Button onClick={save} disabled={!valid}>Save</Button>
         <Button look="second" onClick={() => { setTyped(null); onCancel(); }}>Cancel</Button>
-        <Button look="danger" onClick={sure ? () => { setTyped(null); onRemove(); } : () => setSure(true)} className="ml-auto">
-          {sure ? "Remove it for good?" : "Remove from tracker"}
-        </Button>
+        <Button look="danger" onClick={() => { setTyped(null); onRemove(); }} className="ml-auto">Remove</Button>
       </div>
     </div>
   );

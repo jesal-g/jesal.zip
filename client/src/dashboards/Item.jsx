@@ -11,10 +11,11 @@ import { Chip } from "../ui/Tag";
 import { Heading } from "../ui/Title";
 import { HeaderButton, Open, OpenHeader } from "../ui/Open";
 import { Tabs } from "../ui/Tabs";
-import { Check, Field, Input, Select } from "../ui/fields";
+import { Check, Field, Input, Select, Wrong } from "../ui/fields";
 import { tagLabel } from "./filters";
 import { isWide, isYouTube, sourceOf } from "./source";
 import { MAX_TAG } from "./templates";
+import { notify } from "../desktop/notify";
 import { useIsFront } from "../desktop/windows";
 import "./post.css";
 
@@ -122,7 +123,6 @@ const EditForm = ({ item, dashboard, groups, onSave, onName, onRemove, onClose }
   const [kind, setKind] = useState(item.kind);
   const [tags, setTags] = useState(item.tags);
   const [own, setOwn] = useState("");
-  const [sure, setSure] = useState(false);
   const [error, setError] = useState("");
   const toggle = (id) => setTags((now) => (now.includes(id) ? now.filter((t) => t !== id) : [...now, id]));
   // "chicken" typed by hand is the Chicken tag, not a second one
@@ -185,13 +185,11 @@ const EditForm = ({ item, dashboard, groups, onSave, onName, onRemove, onClose }
           <Button look="second" onClick={addOwn} disabled={!own.trim()} className="shrink-0">Add tag</Button>
         </div>
       </fieldset>
-      {error && <p role="alert" className="font-sans text-red-700">{error}</p>}
+      <Wrong>{error}</Wrong>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!title.trim()}>Save</Button>
         <Button look="second" onClick={onClose}>Cancel</Button>
-        <Button look="danger" onClick={sure ? run(onRemove) : () => setSure(true)} className="ml-auto">
-          {sure ? "Remove it for good?" : "Remove from dashboard"}
-        </Button>
+        <Button look="danger" onClick={onRemove} className="ml-auto">Remove</Button>
       </div>
     </form>
   );
@@ -204,22 +202,16 @@ const notWritten = (item) => {
 
 // Copies the address of this post. Whoever opens it sees it right away, and its name shows when you send it
 const CopyLink = ({ slug, id }) => {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
   const copy = async () => {
     const link = `${window.location.origin}/dashboards/${slug}/${id}`;
     try {
       await navigator.clipboard.writeText(link);
-      setCopied(true);
+      notify("Link copied", { about: "copy" });
     } catch {
       window.prompt("Copy this link:", link); // the browser didn't allow it
     }
   };
-  return <HeaderButton onClick={copy} aria-live="polite">{copied ? "Copied" : "Copy link"}</HeaderButton>;
+  return <HeaderButton onClick={copy}>Copy link</HeaderButton>;
 };
 
 // One saved post, opened: name, video, and the recipe when the caption has one

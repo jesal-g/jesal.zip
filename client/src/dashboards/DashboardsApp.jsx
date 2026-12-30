@@ -4,7 +4,7 @@ import folder from "../desktop/icons/folder.png";
 import { useSession } from "../desktop/session";
 import Dashboard from "./Dashboard";
 import * as api from "./api";
-import Button from "../ui/Button";
+import { Loading, Nothing, Trouble } from "../ui/State";
 
 const HOME = "/dashboards";
 const slugOf = (url) => (url.match(/^\/dashboards\/([a-z0-9-]+)/) || [])[1] || null;
@@ -54,16 +54,11 @@ const DashboardsApp = ({ url }) => {
   return (
     <Window id="dashboards" title={`dashboards${current ? `/${current}` : ""}`} tab={`${current || "dashboards"} · jesal.zip`} path={path}>
       <div className="h-full overflow-y-auto p-5 @sm/window:p-8">
-        {(state.view === "loading" || state.view === "dashboard") && <p role="status">Loading…</p>}
-        {state.view === "error" && (
-          <div className="grid justify-items-start gap-3">
-            <p>{state.message}</p>
-            <Button onClick={load}>Try again</Button>
-          </div>
-        )}
+        {(state.view === "loading" || state.view === "dashboard") && <Loading />}
+        {state.view === "error" && <Trouble onRetry={load}>{state.message}</Trouble>}
         {state.view === "hub" && (
           <ul className="flex flex-wrap gap-6">
-            {!state.dashboards.length && <li className="font-sans text-gray-700">Nothing here yet.</li>}
+            {!state.dashboards.length && <Nothing>Nothing here yet.</Nothing>}
             {state.dashboards.map((d) => (
               <li key={d.slug}>
                 <a href={`${HOME}/${d.slug}`} className="grid w-36 justify-items-center gap-1 rounded p-3 text-center hover:bg-gray-100 focus-visible:bg-gray-100">

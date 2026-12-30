@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.min.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { PAGE } from "../desktop/layout";
-import Button from "../ui/Button";
-import Message from "../ui/Message";
+import { Loading, Trouble } from "../ui/State";
 import "./pdf.css";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -86,15 +85,8 @@ const PdfPages = ({ src, label }) => {
 
   return (
     <div ref={box} role="group" aria-label={label}>
-      {failed && (
-        <div className="p-4">
-          <Message tone="bad">
-            <span className="min-w-0 flex-1">The resume didn&apos;t load.</span>
-            <Button look="second" onClick={load}>Try again</Button>
-          </Message>
-        </div>
-      )}
-      {!doc && !failed && <p role="status" className="p-5 text-sm">Loading…</p>}
+      {failed && <Trouble onRetry={load}>The resume didn&apos;t load.</Trouble>}
+      {!doc && !failed && <Loading />}
       {doc && width > 0 && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} number={i + 1} width={width} />)}
     </div>
   );

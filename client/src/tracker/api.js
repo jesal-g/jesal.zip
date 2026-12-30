@@ -6,6 +6,7 @@ export const whenRefused = (fn) => (refused = fn); // session.js: asks you to si
 export async function call(path, options = {}) {
   const res = await fetch(path, {
     credentials: "same-origin",
+    keepalive: options.method === "DELETE", // it still arrives when the page closes (desktop/notify.js)
     headers: options.body ? { "Content-Type": "application/json" } : undefined,
     ...options,
     body: options.body ? JSON.stringify(options.body) : undefined,

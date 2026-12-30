@@ -9,18 +9,20 @@ export const SEAN = 2;
 function usePatternList() {
   const [list, setList] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
+    setFailed(false);
     fetch("/pattern-list.json")
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then(setList)
       .catch(() => setFailed(true));
-  }, []);
-  return { list, failed };
+  }, [tries]);
+  return { list, failed, retry: () => setTries((n) => n + 1) };
 }
 
 // custom: {id: {id, site, pattern}} from /api/patterns. Gives back every problem and the patterns in order
 export function usePatterns(catalog, problems, custom) {
-  const { list, failed } = usePatternList();
+  const { list, failed, retry } = usePatternList();
   const entries = useMemo(() => {
     if (!list) return [];
     const byId = new Map();
@@ -49,5 +51,5 @@ export function usePatterns(catalog, problems, custom) {
     return [...base, ...extra];
   }, [list, entries]);
 
-  return { entries, patterns, loading: !list && !failed, failed };
+  return { entries, patterns, loading: !list && !failed, failed, retry };
 }

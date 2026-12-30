@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Button from "../ui/Button";
-import { Field, Input } from "../ui/fields";
+import { Field, Input, Wrong } from "../ui/fields";
 import * as api from "./api";
 
 // Google Authenticator sign-in. onSignedIn() runs after the session cookie is set.
@@ -37,7 +37,7 @@ const LoginForm = ({ onSignedIn }) => {
           className="w-full !text-2xl tracking-[0.3em]"
         />
       </Field>
-      {error && <p role="alert" className="font-sans text-red-700">{error}</p>}
+      <Wrong>{error}</Wrong>
       <Button type="submit" disabled={code.length !== 6 || busy} className="justify-self-start">{busy ? "Checking…" : "Sign in"}</Button>
       <p className="font-sans text-sm text-gray-600">This device stays signed in for 60 days.</p>
     </form>

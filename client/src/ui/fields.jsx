@@ -19,6 +19,9 @@ export const Check = ({ children, className = "", ...rest }) => (
   </label>
 );
 
+// What went wrong with what you typed, next to it
+export const Wrong = ({ children }) => children ? <p role="alert" className="font-sans text-sm text-red-700">{children}</p> : null;
+
 // A name above a box
 export const Field = ({ label, className = "", children }) => (
   <label className={`grid min-w-0 gap-1 text-sm ${className}`}>

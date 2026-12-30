@@ -35,7 +35,7 @@ const ProblemSearch = ({ catalog, onPick, label, placeholder = "Search NeetCode,
       </Field>
       {q.trim() && (
         <ul className="grid gap-1">
-          {!catalog && <li className="text-sm text-gray-600">Loading problem list…</li>}
+          {!catalog && <li className="text-sm text-gray-600">Loading…</li>}
           {results.map((p) => (
             <li key={p.id}>
               <button onClick={() => pick(p)} className="text-left text-sm w-full rounded px-2 py-1 hover:bg-gray-100">
