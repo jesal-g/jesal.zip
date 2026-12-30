@@ -822,7 +822,10 @@ async def clicks():
         await pg.keyboard.press("ArrowUp")
         ok("the arrows go through them", first != second and await found() == first, (first, second))
         await pg.keyboard.press("Enter")
-        await pg.wait_for_timeout(700)
+        try:  # a slow computer can take a second to draw the whole list
+            await pg.wait_for_function("document.activeElement.dataset.pattern === 'Sliding Window'", timeout=5000)
+        except Exception:
+            pass
         ok("a pattern opens in the list", await pg.locator("button[data-pattern='Sliding Window']").get_attribute("aria-expanded") == "true" and await pg.evaluate("document.activeElement.dataset.pattern") == "Sliding Window", pg.url)
         # One NeetCode has that isn't in the pattern list
         lone = await pg.evaluate("""async () => {
@@ -832,15 +835,15 @@ async def clicks():
         }""")
         await pg.keyboard.press("Control+k")
         await pg.keyboard.type(lone[1])
-        await pg.wait_for_timeout(300)
+        await pg.wait_for_timeout(1000)
         await pg.keyboard.press("Enter")
-        await pg.wait_for_timeout(700)
+        await pg.wait_for_timeout(1500)
         ok("a problem that's in no list opens too, ready to log", (await title.inner_text()).upper() == lone[1].upper() and await article.get_by_role("button", name="Clean").count() == 1, (lone, await title.inner_text()))
         await pg.keyboard.press("Control+k")
         await pg.keyboard.type("gochujang bowl 2")
-        await pg.wait_for_timeout(300)
+        await pg.wait_for_timeout(1000)
         await pg.keyboard.press("Enter")
-        await pg.wait_for_timeout(700)
+        await pg.wait_for_timeout(1500)
         ok("a recipe opens in its dashboard", pg.url.startswith(BASE + "/dashboards/recipes#") and await R.get_by_role("heading", name="Crispy Gochujang Chicken Bowl 2").count() == 1, pg.url)
         await pg.keyboard.press("Control+k")
         await pg.keyboard.type("resume")
