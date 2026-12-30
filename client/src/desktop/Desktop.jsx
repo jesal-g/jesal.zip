@@ -3,6 +3,7 @@ import Home from "../home/Home";
 import { APP_WINDOWS, PRIVATE, appFor } from "./apps";
 import { useKeepUp } from "../home/news";
 import { useUnzipped } from "../home/zip";
+import Search from "../search/Search";
 import { Dock } from "./Dock";
 import MenuBar from "./MenuBar";
 import NotFound from "./NotFound";
@@ -56,6 +57,7 @@ const Desktop = () => {
       </main>
       {(unzipped || !here) && <Dock />}
       <SignIn />
+      <Search />
       <Notices />
     </div>
   );

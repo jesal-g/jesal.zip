@@ -22,7 +22,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from playwright.async_api import async_playwright
+from playwright.async_api import Error as PlaywrightError, async_playwright
 
 PORT = int(os.environ.get("PORT", "5199"))
 BASE = f"http://localhost:{PORT}"
@@ -41,7 +41,10 @@ def ok(what, passed, got=""):
 async def stay_local(ctx):
     """Nothing outside this computer: Instagram's player and analytics just don't load"""
     async def bucket(r):
-        await r.fulfill(response=await r.fetch(url=BASE + "/made-up-bucket" + urllib.parse.urlparse(r.request.url).path))
+        try:
+            await r.fulfill(response=await r.fetch(url=BASE + "/made-up-bucket" + urllib.parse.urlparse(r.request.url).path))
+        except PlaywrightError:
+            pass  # the page closed while its picture was on the way
 
     await ctx.route("**/*", lambda r: bucket(r) if "r2.cloudflarestorage.com" in r.request.url else r.continue_() if re.match(r"(http://localhost|data:|blob:)", r.request.url) else r.abort())
 
@@ -724,6 +727,79 @@ async def clicks():
         other = await pg.context.new_page()
         await other.goto(BASE + "/tracker")
         await other.locator('section[data-window="tracker"]').wait_for()
+        # Search, by keyboard alone
+        find = pg.get_by_role("dialog", name="Search")
+        found = lambda: find.locator("[aria-selected=true]").inner_text()
+        await s.go("/", 1200)
+        asked = []
+        pg.on("request", lambda r: asked.append(r.url.replace(BASE, "")))
+        await pg.wait_for_timeout(300)
+        ok("search loads nothing until you open it", not [u for u in asked if "pattern-list" in u or "?d=" in u], asked)
+        await pg.keyboard.press("Control+k")
+        await find.wait_for()
+        ok("Ctrl+K opens search, ready to type", await pg.evaluate("document.activeElement.getAttribute('role')") == "combobox")
+        ok("and starts with the pages", await find.get_by_role("group").count() == 1 and await find.get_by_role("option", name="Schedule").count() == 1)
+        await pg.keyboard.type("search a 2d")
+        await find.get_by_role("group", name="Problems").wait_for()
+        await pg.keyboard.press("Enter")
+        await pg.wait_for_timeout(900)
+        ok("Enter opens a problem in the tracker", pg.url.startswith(BASE + "/tracker/") and "SEARCH" in await title.inner_text() and await find.count() == 0, pg.url)
+        await pg.keyboard.press("Control+k")
+        await pg.keyboard.type("sliding window")
+        await pg.wait_for_timeout(300)
+        ok("results are grouped, the closest first", [await g.get_attribute("aria-label") for g in await find.get_by_role("group").all()][:2] == ["Patterns", "Problems"])
+        first = await found()
+        await pg.keyboard.press("ArrowDown")
+        second = await found()
+        await pg.keyboard.press("ArrowUp")
+        ok("the arrows go through them", first != second and await found() == first, (first, second))
+        await pg.keyboard.press("Enter")
+        await pg.wait_for_timeout(700)
+        ok("a pattern opens in the list", await pg.locator("button[data-pattern='Sliding Window']").get_attribute("aria-expanded") == "true" and await pg.evaluate("document.activeElement.dataset.pattern") == "Sliding Window", pg.url)
+        # One NeetCode has that isn't in the pattern list
+        lone = await pg.evaluate("""async () => {
+          const [c, p] = await Promise.all(["/neetcode-catalog.json", "/pattern-list.json"].map((u) => fetch(u).then((r) => r.json())));
+          const listed = new Set(p.rows.map((r) => r[0]));
+          return c.rows.find((r) => !listed.has(r[0]) && r[1].length > 20).slice(0, 2);
+        }""")
+        await pg.keyboard.press("Control+k")
+        await pg.keyboard.type(lone[1])
+        await pg.wait_for_timeout(300)
+        await pg.keyboard.press("Enter")
+        await pg.wait_for_timeout(700)
+        ok("a problem that's in no list opens too, ready to log", (await title.inner_text()).upper() == lone[1].upper() and await article.get_by_role("button", name="Clean").count() == 1, (lone, await title.inner_text()))
+        await pg.keyboard.press("Control+k")
+        await pg.keyboard.type("gochujang bowl 2")
+        await pg.wait_for_timeout(300)
+        await pg.keyboard.press("Enter")
+        await pg.wait_for_timeout(700)
+        ok("a recipe opens in its dashboard", pg.url.startswith(BASE + "/dashboards/recipes#") and await R.get_by_role("heading", name="Crispy Gochujang Chicken Bowl 2").count() == 1, pg.url)
+        await pg.keyboard.press("Control+k")
+        await pg.keyboard.type("resume")
+        await pg.keyboard.press("Enter")
+        await pg.wait_for_timeout(500)
+        ok("a file opens on home", pg.url == BASE + "/" and await pg.evaluate("document.activeElement.dataset.window") == "resume", pg.url)
+        await pg.keyboard.press("Control+k")
+        await pg.keyboard.type("zzqq")
+        await pg.wait_for_timeout(500)
+        ok("it says when there's nothing", "Nothing found" in await find.get_by_role("status").inner_text())
+        await pg.keyboard.press("Escape")
+        ok("Escape closes it and you're back where you were", await find.count() == 0 and await pg.evaluate("document.activeElement.dataset.window") == "resume")
+        await pg.keyboard.press("Control+k")
+        await pg.keyboard.type("merge dicts")
+        await pg.wait_for_timeout(500)
+        await find.get_by_role("group", name="Drills").get_by_role("option").first.click()
+        await D.locator(".monaco-editor .view-lines").wait_for(timeout=30000)
+        ok("a drill opens as a drill", "/tracker/drill?id=" in pg.url, pg.url)
+        await D.locator(".view-lines").click()
+        await pg.keyboard.press("Control+k")
+        await pg.wait_for_timeout(200)
+        ok("in the editor those keys are the editor's", await find.count() == 0)
+        await bar.get_by_role("button", name="Search").click()
+        ok("the menu bar opens it from there", await find.count() == 1)
+        await pg.keyboard.press("Escape")
+        await s.go("/tracker")
+        await T.wait_for()
         await pg.evaluate("window.__same = 1")
         await bar.get_by_role("button", name="Sign out").click()
         await pg.wait_for_timeout(700)
@@ -798,6 +874,20 @@ async def visitor_clicks():
         ok("and no numbers anywhere", not [x for x in [await a.get_attribute("aria-label") or await a.inner_text() for a in await pg.locator("nav[aria-label=Dock] a, nav[aria-label=Desktop] a").all()] if any(c.isdigit() for c in x)])
         ok("home doesn't ask for anything private, or every saved post", not [u for u in asked if u.startswith(("/api/problems", "/api/settings", "/api/inbox", "/api/dashboards?d="))], [u for u in asked if "/api/" in u])
         ok("and doesn't ask you to sign in", await pg.get_by_role("dialog", name="Sign in").count() == 0)
+        find = pg.get_by_role("dialog", name="Search")
+        asked.clear()
+        await pg.keyboard.press("Control+k")
+        await pg.wait_for_timeout(1200)
+        names = await find.inner_text()
+        ok("a visitor's search has the public pages only", "resume.pdf" in names and "Recipes" in names and not any(x in names for x in ("Tracker", "Schedule", "Workouts", "Settings")), names)
+        await pg.keyboard.type("bowl")
+        await pg.wait_for_timeout(300)
+        ok("and public recipes", [await g.get_attribute("aria-label") for g in await find.get_by_role("group").all()] == ["Recipes"])
+        await pg.keyboard.press("Control+a")
+        await pg.keyboard.type("two sum")
+        await pg.wait_for_timeout(300)
+        ok("but no problems, and it never asks for them", "Nothing found" in await find.inner_text() and not [u for u in asked if "problems" in u or "patterns" in u or "catalog" in u or "practice" in u], asked)
+        await pg.keyboard.press("Escape")
         ok("no errors for a visitor", not s.errors, s.errors)
 
 
@@ -840,6 +930,14 @@ async def phone_clicks():
         await s.go("/tracker/settings")
         name = await T.get_by_role("link", name="Settings").bounding_box()
         ok("the section you're on is in sight", name["x"] >= 0 and name["x"] + name["width"] <= 390, name)
+        await pg.get_by_role("button", name="Menu").click()
+        await pg.get_by_role("button", name="Search", exact=True).click()
+        find = pg.get_by_role("dialog", name="Search")
+        await find.get_by_role("combobox").fill("lemon orzo")
+        await find.get_by_role("option", name="Lemon Orzo").first.tap()
+        await pg.wait_for_timeout(900)
+        ok("search works from the menu on a phone", "/dashboards/recipes#" in pg.url and await find.count() == 0, pg.url)
+        await s.follow("/tracker/patterns")
         await s.go("/dashboards/recipes#Fake0000001")
         await path.get_by_role("link", name="recipes").click()
         ok("closing a recipe from the path works there too", pg.url == BASE + "/dashboards/recipes")

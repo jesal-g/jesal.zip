@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import zip from "../assets/winrar_crop.png";
+import { Magnifier } from "../search/Search";
+import { KEYS, openSearch } from "../search/store";
 import { appFor, NAMES, PRIVATE } from "./apps";
 import { useDesktopSize } from "./layout";
 import { choose, useMenu } from "./menu";
@@ -45,6 +47,7 @@ const MenuBar = () => {
         ))}
       </nav>
       <div className="flex shrink-0 items-center gap-[22px]">
+        <button type="button" onClick={openSearch} title={`Search (${KEYS})`} className={`flex items-center gap-[7px] ${LOOK}`}><Magnifier className="h-3.5 w-3.5" />Search</button>
         <button type="button" onClick={session.run} className={LOOK}>{session.label}</button>
         <time className="tabular-nums">{w >= 820 && `${day} `}{time}</time>
       </div>
@@ -86,6 +89,7 @@ const PhoneBar = ({ name, items, session, when }) => {
       <button ref={button} type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="h-11 w-14 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">Menu</button>
       {open && (
         <nav aria-label="Menu" className="absolute right-0 top-11 w-60 overflow-hidden rounded-bl-lg border-b border-l border-gray-200 bg-white shadow-lg">
+          <button type="button" onClick={pick(openSearch)} className={row}>Search</button>
           {items.map((item) => <button key={item.name} type="button" onClick={pick(() => choose(item))} className={row}>{item.label}</button>)}
           <button type="button" onClick={pick(session.run)} className={row}>{session.label}</button>
           <p className="border-t border-gray-200 px-4 py-2 text-small text-gray-600">{when}</p>

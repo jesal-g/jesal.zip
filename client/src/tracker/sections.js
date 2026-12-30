@@ -4,19 +4,6 @@ import { LEVELS, colorOf } from "./levels";
 import { NC150, SEAN } from "./patterns";
 import { daysBetween, levelText, localDate, niceDate, relative } from "./srs";
 
-// The names on the left, in order. Each has an address: /tracker is Today, the rest are /tracker/<id>.
-// The same list is in desktop/apps.js, and in vercel.json for the live site.
-export const SECTIONS = [
-  { id: "today", label: "Today" },
-  { id: "drills", label: "Drills" },
-  { id: "patterns", label: "Patterns" },
-  { id: "schedule", label: "Schedule" },
-  { id: "items", label: "All items" },
-];
-export const addressOf = (id) => (id === "today" ? "/tracker" : `/tracker/${id}`);
-export const sectionOf = (pathname) => /^\/tracker\/([a-z]+)/.exec(pathname)?.[1] || "today";
-export const LOG = "log-attempt"; // the address of the page for logging anything is /tracker#log-attempt
-
 // A row of a list, the same shape in every section:
 //   id, title, detail, fact, alert, color  what the row shows (ui/List.jsx)
 //   dots       attempts to show as dots, for how the last tries went
@@ -156,10 +143,13 @@ const BUILD = { today: today_, drills, patterns, schedule, items };
 // What a section lists: {rows, filters, check?, sorts?, topics?}
 export const listOf = (section, t) => BUILD[section]?.(t);
 
-// Any saved problem as a row, for one that's open but not in the list
-export const rowFor = (t, id) => {
+// Any saved problem as a row, for one that's open but not in the list. In Patterns, any problem at all
+export const rowFor = (t, id, section) => {
   const p = t.all.find((x) => x.id === id);
-  return p ? trackedRow(p, {}) : null;
+  if (p) return trackedRow(p, {});
+  // One you found with search that isn't in the pattern list. Logging it puts it there
+  const found = section === "patterns" && t.catalog?.lookup(id);
+  return found ? rowOf({ ...found, url: describe(t.catalog, found).url }, undefined, { group: found.pattern }) : null;
 };
 
 export const countOf = (t) => ({

@@ -16,7 +16,8 @@ import { fits, tagCounts, toggled } from "../ui/filters";
 import AddToPattern from "./AddToPattern";
 import ItemPane from "./ItemPane";
 import TodayPane from "./TodayPane";
-import { LOG, addressOf, dayText, listOf, rowFor } from "./sections";
+import { LOG, addressOf, patternIn } from "./places";
+import { dayText, listOf, rowFor } from "./sections";
 import { niceDate, relative } from "./srs";
 
 const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -67,6 +68,20 @@ const SectionView = ({ t, section, names, at, settings, open, logInput }) => {
     setTopic("");
   };
 
+  // An address of a whole pattern: open it in the list, with nothing filtered out
+  const pattern = patternIn(open);
+  const listing = t.patterns.loading;
+  useEffect(() => {
+    if (!pattern || listing) return;
+    clearAll();
+    setOpened((now) => ({ ...now, [pattern]: true }));
+    requestAnimationFrame(() => {
+      const heading = frame.current?.querySelector(`button[data-pattern="${CSS.escape(pattern)}"]`);
+      heading?.scrollIntoView({ block: "start" });
+      heading?.focus({ preventScroll: true });
+    });
+  }, [pattern, listing]);
+
   // The rows in the order they're on screen
   const parts = (() => {
     if (section === "today") return ["rate", "due"].map((id) => ({ id, rows: sorted.filter((r) => r.group === id) }));
@@ -83,7 +98,7 @@ const SectionView = ({ t, section, names, at, settings, open, logInput }) => {
   // Today opens the first review by itself where there's room for it beside the list. Not a new solve: those arrive
   // a moment later, and what you're about to rate shouldn't change under your pointer
   const logging = section === "today" && open === LOG;
-  const chosen = logging ? null : rows.find((r) => r.id === open) || (open && rowFor(t, open)) || null;
+  const chosen = logging ? null : rows.find((r) => r.id === open) || (open && rowFor(t, open, section)) || null;
   const first = section === "today" && wide && !open ? shown.find((r) => r.group === "due") || shown[0] : null;
   const current = chosen || first || null;
   // What's open stays in sight in the list, and after a rating the keyboard moves on to the next one
@@ -179,7 +194,7 @@ const SectionView = ({ t, section, names, at, settings, open, logInput }) => {
         return (
           <Fragment key={g.id}>
             <li className="border-b border-gray-200 bg-gray-100">
-              <button type="button" onClick={() => setOpened({ ...opened, [g.id]: !isOpen })} aria-expanded={isOpen} disabled={filtering}
+              <button type="button" onClick={() => setOpened({ ...opened, [g.id]: !isOpen })} aria-expanded={isOpen} disabled={filtering} data-pattern={g.id}
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 enabled:hover:bg-gray-200">
                 <span aria-hidden="true" className="w-3 text-gray-600">{isOpen ? "▾" : "▸"}</span>
                 <span className="min-w-0 flex-1">{g.id}</span>

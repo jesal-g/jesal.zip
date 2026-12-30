@@ -37,6 +37,10 @@ description.
   `Reviews.jsx` draw it, and `usualBox()` in `layout.js` says where. Reviews come from `/api/problems`; the recipe and the number
   of new saves from `/api/dashboards?home=<day>` (`api/_lib/home.js`), so home never loads every post. "New" means saved since
   you last opened that dashboard in this browser. Visitors get one public recipe, no reviews and no numbers.
+- **Search** (Cmd+K on a Mac, Ctrl+K elsewhere, or Search in the menu bar) is `src/search/`. `store.js` opens it and loads its
+  lists the first time you do, `pages.js`, `posts.js` and `practice.js` say what can be found and where each one opens, and
+  `match.js` decides what comes first. Visitors only get the public pages and public dashboards. In the drill editor the keys
+  belong to the editor.
 - **`session.js`** knows whether you're signed in, for the whole desktop and every open tab, and **`SignIn.jsx`** is the one
   window that asks. Pages don't handle signing in: a private one isn't started until you're in (`PRIVATE` in `apps.js`), and
   when the server refuses something the window comes up on top of what you have open.

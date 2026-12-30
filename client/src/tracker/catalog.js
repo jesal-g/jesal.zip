@@ -26,34 +26,48 @@ export function slugFromInput(text) {
   return SLUG.test(slug) && slug.length <= 120 ? slug : null;
 }
 
+// Loaded once for the whole site. A failed try isn't kept
+const once = (url, make) => {
+  let loading = null;
+  return () =>
+    (loading ||= fetch(url)
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then(make)
+      .catch((e) => {
+        loading = null;
+        throw e;
+      }));
+};
+
+function makeCatalog(c) {
+  const toProblem = (r) => ({
+    id: r[0],
+    site: "neetcode",
+    title: r[1],
+    diff: r[2] || null,
+    pattern: r[3] === null ? null : c.patterns[r[3]],
+  });
+  const bySlug = new Map(c.rows.map((r) => [r[0], r]));
+  const lookup = (slug) => (bySlug.has(slug) ? toProblem(bySlug.get(slug)) : null);
+  // Title search; every typed word has to appear in the title or slug
+  const search = (q, limit = 8) => {
+    const words = q.trim().toLowerCase().split(/[\s-]+/).filter(Boolean);
+    if (!words.length) return [];
+    return c.rows
+      .filter((r) => words.every((w) => r[1].toLowerCase().includes(w) || r[0].includes(w)))
+      .slice(0, limit)
+      .map(toProblem);
+  };
+  return { lookup, search, count: c.count, all: () => c.rows.map(toProblem) };
+}
+export const loadCatalog = once("/neetcode-catalog.json", makeCatalog);
+export const loadPatternList = once("/pattern-list.json", (list) => list);
+
 export function useCatalog() {
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    fetch("/neetcode-catalog.json")
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((c) => {
-        const toProblem = (r) => ({
-          id: r[0],
-          site: "neetcode",
-          title: r[1],
-          diff: r[2] || null,
-          pattern: r[3] === null ? null : c.patterns[r[3]],
-        });
-        const bySlug = new Map(c.rows.map((r) => [r[0], r]));
-        const lookup = (slug) => (bySlug.has(slug) ? toProblem(bySlug.get(slug)) : null);
-        // Title search; every typed word has to appear in the title or slug
-        const search = (q, limit = 8) => {
-          const words = q.trim().toLowerCase().split(/[\s-]+/).filter(Boolean);
-          if (!words.length) return [];
-          return c.rows
-            .filter((r) => words.every((w) => r[1].toLowerCase().includes(w) || r[0].includes(w)))
-            .slice(0, limit)
-            .map(toProblem);
-        };
-        setCatalog({ lookup, search, count: c.count });
-      })
-      .catch(() => setFailed(true));
+    loadCatalog().then(setCatalog, () => setFailed(true));
   }, []);
   return { catalog, failed };
 }

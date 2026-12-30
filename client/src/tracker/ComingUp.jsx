@@ -1,6 +1,7 @@
 import Link from "../ui/Link";
 import { Heading } from "../ui/Title";
-import { addressOf, dayText } from "./sections";
+import { addressOf } from "./places";
+import { dayText } from "./sections";
 
 // The next three days with reviews
 const ComingUp = ({ t }) => {

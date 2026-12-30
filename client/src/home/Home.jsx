@@ -12,11 +12,13 @@ import ImageWindow from "./ImageWindow";
 import ReadMeWindow from "./ReadMeWindow";
 import ResumeWindow from "./ResumeWindow";
 import UncompressWindow from "./UncompressWindow";
-import { FADE, UNZIP, isUnzipped, setUnzipped } from "./zip";
+import { FADE, UNZIP, setUnzipped, useUnzipped } from "./zip";
 
 // The files on the desktop. here: home is the page you're on; otherwise an app is in front of it.
 const Home = ({ here }) => {
-  const [state, setState] = useState(isUnzipped() ? "open" : "zipped"); // "zipped" -> "opening" -> "open"
+  const unzipped = useUnzipped();
+  const [opening, setOpening] = useState(false);
+  const state = unzipped ? "open" : opening ? "opening" : "zipped";
   const [wasOpen] = useState(state === "open"); // only fade in when you've just unzipped it
   const timer = useRef(null);
   const still = useCalm();
@@ -24,22 +26,18 @@ const Home = ({ here }) => {
   const windows = useWindows();
   const seen = useHomeSeen();
 
-  const open = () => {
-    setUnzipped();
-    setState("open");
-  };
   const unzip = () => {
-    if (still) return open();
-    setState("opening");
-    timer.current = setTimeout(open, UNZIP * 1000);
+    if (still) return setUnzipped();
+    setOpening(true);
+    timer.current = setTimeout(setUnzipped, UNZIP * 1000);
   };
   const cancel = () => {
     clearTimeout(timer.current);
-    setState("zipped");
+    setOpening(false);
   };
   // Going to another page counts as opening it, so coming home goes straight to the desktop
   useEffect(() => {
-    if (!here) open();
+    if (!here) setUnzipped();
   }, [here]);
   useEffect(
     () => () => {
