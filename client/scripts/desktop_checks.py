@@ -938,7 +938,7 @@ async def visitor_clicks():
         await pg.evaluate("localStorage.setItem('jesal.zip/signed-in', 'yes')")  # the sign-in ran out since last time
         await s.go("/", 2000)
         cards = pg.locator("[data-widget]")
-        ok("a visitor's home has two cards, a recipe and what's playing", await cards.count() == 2 and "From my recipes" in await cards.inner_text(), await cards.count())
+        ok("a visitor's home has two cards, a recipe and what's playing", await cards.count() == 2 and "From my recipes" in " ".join(await cards.all_inner_texts()), await cards.count())
         ok("and no numbers anywhere", not [x for x in [await a.get_attribute("aria-label") or await a.inner_text() for a in await pg.locator("nav[aria-label=Dock] a, nav[aria-label=Desktop] a").all()] if any(c.isdigit() for c in x)])
         ok("home doesn't ask for anything private, or every saved post", not [u for u in asked if u.startswith(("/api/problems", "/api/settings", "/api/inbox", "/api/dashboards?d="))], [u for u in asked if "/api/" in u])
         ok("and doesn't ask you to sign in", await pg.get_by_role("dialog", name="Sign in").count() == 0)
