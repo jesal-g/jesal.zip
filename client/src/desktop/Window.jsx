@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "../ui/Link";
 import { useCards } from "../home/news";
 import TitleBar from "./TitleBar";
 import { itemOf } from "./items";
-import { calm } from "./motion";
 import { MENU, PHONE_DOCK, PHONE_MENU, fitBox, resizeBox, smallest, useDesktopSize, usualBox } from "./layout";
 import { navigate } from "./router";
+import { useWindowMotion } from "./useWindowMotion";
 import { closeWindow, minimizeWindow, placeWindow, raiseWindow, toggleExpand, useIsFront, useWindow } from "./windows";
 import "./window.css";
 
@@ -22,17 +22,6 @@ const EDGES = [
 ];
 
 const dockIcon = (id) => document.querySelector(`[data-dock="${itemOf(id).id}"]`);
-
-// Shrinks a window into its icon in the dock, or grows it back out
-function slide(box, id, away) {
-  const icon = dockIcon(id)?.getBoundingClientRect();
-  if (calm() || !icon || !box.animate) return Promise.resolve();
-  const from = box.getBoundingClientRect();
-  const x = icon.left + icon.width / 2 - (from.left + from.width / 2);
-  const y = icon.top + icon.height / 2 - (from.top + from.height / 2);
-  const frames = [{ transform: "none", opacity: 1 }, { transform: `translate(${x}px, ${y}px) scale(${icon.width / from.width})`, opacity: 0.2 }];
-  return box.animate(away ? frames : frames.reverse(), { duration: 220, easing: away ? "ease-in" : "ease-out" }).finished.catch(() => {});
-}
 
 // The parts before the last are links back
 const Path = ({ parts, className = "", linkClass = "" }) => (
@@ -87,20 +76,14 @@ const Window = ({ id, title, tab, path, status, children }) => {
     closeWindow(id);
     leave();
   };
-  const minimize = async () => {
-    await slide(box.current, id, true);
+  const minimize = () => {
     if (!app) minimizeWindow(id);
     else navigate("/"); // going home puts apps away and keeps them running
     dockIcon(id)?.focus({ preventScroll: true });
   };
   const expand = size.phone && app ? undefined : () => toggleExpand(id); // on a phone an app fills the screen already
 
-  // Coming back out of the dock
-  const away = useRef(win.min);
-  useLayoutEffect(() => {
-    if (away.current && !win.min && win.open) slide(box.current, id, false);
-    away.current = win.min;
-  }, [id, win.min, win.open]);
+  const leaving = useWindowMotion(box, win, () => dockIcon(id));
 
   const flows = size.phone && !app && !win.max; // the files on a phone's home screen: one after another, as tall as they need
   const place = win.max ? { x: 0, y: MENU, w: size.w, h: size.h - MENU } : fitBox(moving || win.box || usualBox(id, size, cards), size);
@@ -139,7 +122,7 @@ const Window = ({ id, title, tab, path, status, children }) => {
       tabIndex={-1}
       data-window={id}
       aria-label={title}
-      hidden={!win.open || win.min}
+      hidden={(!win.open || win.min) && !leaving}
       onPointerDownCapture={use}
       className={`site-window flex flex-col overflow-hidden bg-white font-mono text-gray-900 outline-none ${front ? "site-window-front" : "shadow-lg"} ${
         flows ? "relative rounded-lg" : size.phone ? "fixed inset-x-0" : `absolute ${win.max ? "" : "rounded-lg"}`
