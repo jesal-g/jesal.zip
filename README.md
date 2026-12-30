@@ -60,6 +60,7 @@ writing classes on the page.
 | `Message` | Something to know that stays in the page. |
 | `Panes`, `SideButton` | How the tracker and the dashboards are laid out: names on the left, a list, and what's open. One at a time in a narrow window. |
 | `List`, `Row`, `Strip` | The list in the middle, one thing in it, and the gray strip that starts a part of it. |
+| `Tabs` | Parts of one thing that take turns in a narrow window, like Recipe and Video. |
 | `Open`, `OpenHeader`, `NothingOpen` | What's open, its header in the color of its category, and what's there before you've opened anything. |
 | `ChipGroups`, `PickedChips` | Filters you can stack. `filters.js` does the counting. |
 
